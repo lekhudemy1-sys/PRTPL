@@ -870,17 +870,16 @@ async function addMonth(){
   const carry = p.key===last.sort_key+1;
   const source=rows.filter(r=>r.plant===plant && r.month_label===last.label).sort((a,b)=>a.sr-b.sr);
   const newRows=source.map(r=>{
-    const base={
-      plant, month_label:p.label, sort_key:p.key, sr:r.sr, mine_name:r.mine_name,
-      carry_fwd: carry ? Math.max(0,bal(r)) : 0, rake_program:0, endorsed:0, sanction:0, alloted:0, received:0
-    };
-    if(r.section!=null){ base.section=r.section; base.extra={}; }
-    // Remarks are permanent: carry them into the new month
-    if((r.extra||{}).remark){ base.extra={...(base.extra||{}), remark:r.extra.remark}; }
-    // BALCO IPP has no carry-forward; every other section carries its balance forward
     const carryOK = r.plant!=="BALCO" || r.section==null || r.section==="CPP";
-    base.carry_fwd = carry && carryOK ? Math.max(0,bal(r)) : 0;
-    return base;
+    const remark = (r.extra||{}).remark;
+    return {
+      plant, month_label:p.label, sort_key:p.key, sr:r.sr, mine_name:r.mine_name,
+      section: r.section ?? null,
+      carry_fwd: carry && carryOK ? Math.max(0,bal(r)) : 0,
+      rake_program:0, endorsed:0, sanction:0, alloted:0, received:0,
+      // Remarks are permanent: carry them into the new month
+      extra: remark ? {remark} : {}
+    };
   });
 
   setStatus("Saving new month…");
