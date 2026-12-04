@@ -480,6 +480,53 @@ let view = {tab:"BALCO", month:null, editing:false};
 
 function setStatus(s, cls){ const el=document.getElementById("status"); el.textContent=s; el.className="status "+(cls||""); }
 function bal(r){ return (+r.carry_fwd||0) + (+r.alloted||0) - (+r.received||0); }
+const balSnap = new Map(); // row id -> balance before its first unsaved edit
+
+/* Carry Fwd only applies to tables with a calculated balance (not BALCO E-AUCTION / IPP) */
+function carries(r){ return r.plant!=="BALCO" || r.section==null || r.section==="CPP"; }
+function nameKey(r){ return String(r.mine_name||"").trim().toLowerCase(); }
+/* same mine in the next month: match by sr+name, then name, then sr */
+function nextMonthRow(r){
+  const nk=(+r.sort_key)+1;
+  const c=rows.filter(x=>x.plant===r.plant && (+x.sort_key)===nk && (x.section??null)===(r.section??null));
+  return c.find(x=>x.sr===r.sr && nameKey(x)===nameKey(r)) || c.find(x=>nameKey(x)===nameKey(r)) || c.find(x=>x.sr===r.sr) || null;
+}
+async function patchRow(row, payload){
+  const saved = await sbWrite("PATCH", `id=eq.${row.id}`, payload, "return=representation");
+  if(!Array.isArray(saved) || !saved.length)
+    throw new Error(`Row ${row.id} was not updated. Check the table's permissions.`);
+  Object.keys(payload).forEach(k=>{ row[k]=saved[0][k]; });
+}
+/* Push a changed balance into the next month's Carry Fwd, and onward to later months.
+   A Carry Fwd typed by hand (different from the old balance) is left alone. Returns rows updated. */
+async function propagateCarry(row, oldBal, newBal){
+  let cur=row, o=Math.max(0,oldBal), n=Math.max(0,newBal), moved=0;
+  while(o!==n && carries(cur)){
+    const nx=nextMonthRow(cur);
+    if(!nx || !carries(nx) || (+nx.carry_fwd||0)!==o) break;
+    const nxOld=bal(nx);
+    await patchRow(nx,{carry_fwd:n});
+    moved++; cur=nx; o=Math.max(0,nxOld); n=Math.max(0,bal(nx));
+  }
+  return moved;
+}
+function currentList(){
+  const t=view.tab, m=view.month||"";
+  return t==="BALCO" ? secRows("CPP",m,"BALCO") : sectionsFor(t) ? allSecRows(t,m) : rowsOf();
+}
+function refreshKpis(){
+  const list=currentList(), tot=totalsOf(list), v=document.querySelectorAll("#kpis .v");
+  if(v.length<4) return;
+  v[0].textContent=fmt(tot.alloted); v[1].textContent=fmt(tot.received);
+  v[2].textContent=fmt(tot.balance); v[3].textContent=list.length;
+}
+function removeMsg(row){
+  const left=rows.filter(r=>r.plant===row.plant && r.month_label===row.month_label).length;
+  return `Remove "${row.mine_name}" from ${row.month_label}?` +
+    (left<=1 ? `\n\nThis is the last row of ${row.month_label}, so the whole month will be deleted.` : "");
+}
+window.addEventListener("beforeunload", e=>{ if(pendingEdits.size){ e.preventDefault(); e.returnValue=""; } });
+
 function esc(v){ return String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function fmt(n){ return Number(n||0).toLocaleString("en-IN"); }
 function label(code){ return code==="BALCO" ? "BALCO CPP" : code; }
@@ -585,44 +632,59 @@ async function loadAll(){
 
 /* ---------- Writes ---------- */
 function queueEdit(id, k, val){
-  const key = `${id}::${k}`;
-  pendingEdits.set(key, {id, k, val});
+  const row = rows.find(r=>String(r.id)===String(id));
+  if(!row) return;
+  const sid = String(id);
+  // remember the balance before the first unsaved edit so Save can cascade it to later months
+  if(!balSnap.has(sid)) balSnap.set(sid, bal(row));
+  // apply at once so renders, totals, image export and "New Month" all see the edited value
+  if(k.startsWith("x.")) row.extra = {...(row.extra||{}), [k.slice(2)]: val};
+  else row[colFor(k)] = val;
+  pendingEdits.set(`${sid}::${k}`, {id:sid, k});
   const btn=document.getElementById("saveAllBtn");
   btn.hidden=false; btn.disabled=false;
   btn.textContent=`💾 Save Changes (${pendingEdits.size})`;
   setStatus(`${pendingEdits.size} unsaved change(s)`, "");
+  refreshKpis();
 }
 
 async function saveAllChanges(){
-  if(!pendingEdits.size) return;
+  if(!pendingEdits.size) return true;
   const btn=document.getElementById("saveAllBtn");
   btn.disabled=true; setStatus("Saving changes…");
-  const edits=[...pendingEdits.values()];
+  document.querySelectorAll("#card input, #sectPanel input").forEach(i=>{ i.disabled=true; });
+  const groups=new Map(); // one PATCH per row
+  for(const {id,k} of pendingEdits.values()){
+    if(!groups.has(id)) groups.set(id,[]);
+    groups.get(id).push(k);
+  }
+  let ok=true, moved=0;
   try{
-    for(const edit of edits){
-      const {id,k,val}=edit;
-      const row=rows.find(r=>String(r.id)===String(id));
-      if(!row) continue;
-      const col = colFor(k);
-      const payload = k.startsWith("x.")
-        ? {extra:{...(row.extra||{}),[k.slice(2)]:val}}
-        : {[col]:val};
-      // return=representation lets us confirm the database actually changed a row
-      const saved = await sbWrite("PATCH", `id=eq.${id}`, payload, "return=representation");
-      if(!Array.isArray(saved) || !saved.length)
-        throw new Error(`Row ${id} was not updated. Check the table's permissions.`);
-      Object.assign(row, saved[0]);
-      pendingEdits.delete(`${id}::${k}`);
+    for(const [sid,keys] of groups){
+      const row=rows.find(r=>String(r.id)===sid);
+      const drop=()=>{ keys.forEach(k=>pendingEdits.delete(`${sid}::${k}`)); balSnap.delete(sid); };
+      if(!row){ drop(); continue; }
+      const payload={};
+      keys.forEach(k=>{
+        if(k.startsWith("x.")) payload.extra=row.extra||{};
+        else { const c=colFor(k); payload[c]=row[c]; }
+      });
+      await patchRow(row,payload);
+      const before=balSnap.get(sid);
+      if(before!==undefined) moved += await propagateCarry(row, before, bal(row));
+      drop();
       btn.textContent=`💾 Save Changes (${pendingEdits.size})`;
     }
-    setStatus("All changes saved ✓","ok");
+    setStatus("All changes saved ✓" + (moved ? ` · Carry Fwd updated in ${moved} later row(s)` : ""), "ok");
   }catch(err){
+    ok=false;
     setStatus("Save failed: "+err.message,"err");
     notice("Some changes may not have been saved. Click Save Changes to retry.\n"+err.message);
   }
   btn.disabled=false;
   btn.hidden=pendingEdits.size===0;
   render();
+  return ok;
 }
 
 async function addMine(){
@@ -645,8 +707,13 @@ async function addMine(){
 async function removeRow(id){
   setStatus("Saving…");
   try{
-    await sbWrite("DELETE", `id=eq.${id}`, null, "return=minimal");
-    rows = rows.filter(r=>r.id!==id);
+    // return=representation so a blocked delete (no DELETE policy) is detected, not silently ignored
+    const gone = await sbWrite("DELETE", `id=eq.${id}`, null, "return=representation");
+    if(!Array.isArray(gone) || !gone.length)
+      throw new Error("Supabase blocked the delete (no DELETE permission on backlog_rakes).\nOpen Supabase > SQL Editor and run:\n\ncreate policy \"allow delete\" on public.backlog_rakes for delete using (true);");
+    rows = rows.filter(r=>String(r.id)!==String(id));
+    [...pendingEdits.keys()].forEach(k=>{ if(k.startsWith(id+"::")) pendingEdits.delete(k); });
+    balSnap.delete(String(id));
     setStatus("Saved ✓","ok");
   }catch(err){ setStatus("Delete failed: "+err.message,"err"); notice("Delete failed:\n"+err.message); }
   render();
@@ -794,7 +861,7 @@ function render(){
   const tot=totalsOf(list);
   document.body.classList.toggle("editing", ed);
   const saveBtn=document.getElementById("saveAllBtn");
-  saveBtn.hidden=!ed || pendingEdits.size===0;
+  saveBtn.hidden=pendingEdits.size===0;
   saveBtn.disabled=false;
   saveBtn.textContent=pendingEdits.size ? `💾 Save Changes (${pendingEdits.size})` : "💾 Save Changes";
   document.getElementById("editToggle").checked = ed;
@@ -830,7 +897,7 @@ function render(){
     document.getElementById("tbody").innerHTML = list.map((r,i)=>{
       const b=bal(r);
       return `<tr style="--d:${i*25}ms">
-        <td class="sr">${r.sr}</td>
+        <td class="sr">${i+1}</td>
         <td class="mine">${ed?`<input type="text" data-i="${i}" data-k="name" value="${esc(r.mine_name)}">`:esc(r.mine_name)}</td>
         ${cols.map(c=>`<td class="${c.cls||""}">${ed?`<input type="number" min="0" data-i="${i}" data-k="${c.k}" value="${esc(r[DBCOL[c.k]])}">`:fmt(r[DBCOL[c.k]])}</td>`).join("")}
         <td class="bal ${b===0?"zero":""}">${fmt(b)}</td>
@@ -857,6 +924,7 @@ function switchTab(code){
 
 /* ---------- Add a month ---------- */
 async function addMonth(){
+  if(pendingEdits.size && !(await saveAllChanges())) return;
   const plant=view.tab;
   const months=monthsOf(plant);
   if(!months.length){ notice("This source has no month yet. Click + Add Source first."); return; }
@@ -992,8 +1060,8 @@ document.addEventListener("click", async e=>{
 
   const bdel=e.target.closest("[data-bdel]");
   if(bdel){
-    const id=+bdel.dataset.bdel; const row=rows.find(r=>r.id===id);
-    if(row && await dialog({title:"Remove row", msg:`Remove "${row.mine_name}" from ${row.month_label}?`})===true) removeRow(id);
+    const row=rows.find(r=>String(r.id)===bdel.dataset.bdel); const id=row ? row.id : null;
+    if(row && await dialog({title:"Remove row", msg:removeMsg(row)})===true) removeRow(id);
     return;
   }
 
@@ -1009,7 +1077,7 @@ document.addEventListener("click", async e=>{
   const del=e.target.closest("[data-del]");
   if(del){
     const row=rowsOf()[+del.dataset.del];
-    if(row && await dialog({title:"Remove row", msg:`Remove "${row.mine_name}" from ${view.month}?`})===true) removeRow(row.id);
+    if(row && await dialog({title:"Remove row", msg:removeMsg(row)})===true) removeRow(row.id);
   }
 });
 
