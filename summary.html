@@ -423,6 +423,16 @@ function dfmt(s){var p=s.split('-');return p[2]+' '+MON[+p[1]-1]+' '+p[0]}
 function daysIn(a,b){return Math.max(0,Math.round((Date.parse(b)-Date.parse(a))/864e5)+1)}
 function pcol(p){return COL[p]||'#7c3aed'}
 
+/* BALCO per-rake bands: the band is picked from each rake's share of the row amount
+   (row amount / rake count), and the new charge is that rate of the share, added back for all rakes */
+var OV_BANDS=[[25000,0.10],[50000,0.15],[Infinity,0.25]];
+var UL_BANDS=[[10000,0.10],[25000,0.15],[Infinity,0.25]];
+function bandCharge(v,bands){
+  if(!(v>0))return 0;
+  for(var i=0;i<bands.length;i++){if(v<=bands[i][0])return v*bands[i][1]}
+  return v*bands[bands.length-1][1];
+}
+
 /* ============ DATA ============ */
 function sel(base,key,table,query){
   var out=[],off=0;
@@ -478,9 +488,17 @@ function buildGroups(sheet,gj,hz,nalcoRows,ovMap,jhRows,balRows){
     if(uc(r.party)==='NALCO')nalcoSheetDates[r.sheet_date]=1;
     if(uc(r.party)==='JHABUA')jhSheetDates[r.sheet_date]=1;
     var rr=num(r.rr),ch=num(r.ch),fr=num(r.freight),uq=ch-rr;
+    var up0=uq<0?0:uq*fr,op0=num(r.o1)+num(r.o2)+num(r.o3),en0=num(r.ench);
+    /* BALCO: bands applied per rake (row amount split evenly across its rakes), ENCH at 10% */
+    if(uc(r.party)==='BALCO'){
+      var nk=Math.max(1,num(r.rakes));
+      up0=nk*bandCharge(up0/nk,UL_BANDS);
+      op0=nk*bandCharge(op0/nk,OV_BANDS);
+      en0=en0*0.10;
+    }
     groups.push({src:'sheet',date:r.sheet_date,party:r.party,area:r.area,siding:r.siding,
       rakes:num(r.rakes),rr:rr,ch:ch,uQty:uq>0?uq:0,oQty:uq<0?-uq:0,
-      up:uq<0?0:uq*fr,op:num(r.o1)+num(r.o2)+num(r.o3),en:num(r.ench),recs:[]});
+      up:up0,op:op0,en:en0,recs:[]});
   });
 
   /* JHABUA live rows (PJPB MIS, rows with an RR number) are used only on dates with no saved JHABUA sheet rows, same as NALCO */
