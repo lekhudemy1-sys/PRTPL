@@ -110,7 +110,7 @@ td:first-child{text-align:left;font-weight:700;background:#f7f3fd}
 </section>
 
 <section class="view" id="v-up">
-<div class="hero"><div><h1>Excel Upload</h1><div>Import the PJPB MIS workbook. Only rows that have an RR Number are saved.</div></div></div>
+<div class="hero"><div><h1>Excel Upload</h1><div>Import the PJPB MIS workbook. Only rows that have a Loading Date are saved.</div></div></div>
 <div class="pn"><h2><i class="fas fa-file-excel"></i> 1. Choose workbook</h2>
 <div class="drop" id="drop"><i class="fas fa-cloud-arrow-up"></i><div>Drop your MIS .xlsx here or click to browse</div><div class="mu">Columns the database doesn't know yet are saved automatically and shown in the Records Log.</div><input type="file" id="fileInput" accept=".xlsx,.xlsm,.xls,.csv" hidden></div><div class="st" id="uploadStatus"></div></div>
 <div class="pn" id="sheetsPanel" hidden><h2><i class="fas fa-layer-group"></i> 2. Sheets found</h2><div class="tw" style="max-height:45vh"><table id="sheetTbl"></table></div><p class="mu" style="margin-top:.5rem">PJPB sheets are pre-selected. Untick any you don't want imported.</p></div>
@@ -155,7 +155,8 @@ async function getSet(k){const{data}=await db.from(ST).select('field_key,field_v
 function rateOf(s,txt){let above=-4;for(const part of String(txt).split(',')){const[a,b]=part.split(':').map(x=>x.trim());if(a==='above'){above=n(b);continue}if(s<=n(a))return n(b)}return above}
 
 /* ---- calculation ---- */
-async function rows(from,to){const o=[];for(let f=0;;f+=1000){const{data,error}=await db.from('pjpb_mis_rows').select('area,source,loading_date,chargeable_wt,rr_weight,recv_qty,plant_end_gcv,loading_end_gcv,total_amount,final_charges').gte('loading_date',from).lt('loading_date',to).range(f,f+999);if(error)throw error;o.push(...data);if(data.length<1000)break}return o}
+// Only rows that have a Loading Date take part in any calculation.
+async function rows(from,to){const o=[];for(let f=0;;f+=1000){const{data,error}=await db.from('pjpb_mis_rows').select('area,source,loading_date,chargeable_wt,rr_weight,recv_qty,plant_end_gcv,loading_end_gcv,total_amount,final_charges').not('loading_date','is',null).gte('loading_date',from).lt('loading_date',to).order('id',{ascending:true}).range(f,f+999);if(error)throw error;o.push(...data);if(data.length<1000)break}return o}
 async function compute(k){
  const from=k+'-04',to=shift(k,3)+'-04',DAY=864e5,qs=new Date(from+'T00:00:00'),qe=new Date(to+'T00:00:00');
  const total=Math.round((qe-qs)/DAY),t0=new Date();t0.setHours(0,0,0,0);
@@ -452,7 +453,7 @@ function parseGrid(grid,sheetName){
   const name=label||`Column ${j+1}`,db=ALIAS[norm(name)];
   if(db&&!used.has(db)){used.add(db);cols.push({j,label:FIELD_BY_DB[db].label,db,type:FIELD_BY_DB[db].type,slug:null})}
   else{let slug=norm(name)||`col${j+1}`;if(seenSlug.has(slug))slug+=`_${j+1}`;seenSlug.add(slug);cols.push({j,label:name,db:null,type:null,slug})}}
- if(!used.has('rr_number'))return{sheetName,error:'No "RR Number" column found, so no rows can be imported'};
+ if(!used.has('loading_date'))return{sheetName,error:'No "Loading Date" column found, so no rows can be imported'};
  const period=periodFromName(sheetName),rows=[],extraLabels={};let skipped=0;
  for(const r of dataRows){
   if(!r.some(c=>c!=null&&String(c).trim()!==''))continue;
@@ -460,7 +461,7 @@ function parseGrid(grid,sheetName){
   for(const c of cols){const raw=r[c.j];if(raw==null||String(raw).trim()==='')continue;
    if(c.db){const k=coerce(c.type,raw);if(k.ok){rec[c.db]=k.value;continue}const slug=c.db+'_raw';extra[slug]=toText(raw);labels[slug]=c.label+' (raw)'}
    else{extra[c.slug]=toText(raw);labels[c.slug]=c.label}}
-  if(rec.rr_number==null||rec.rr_number==='0'){skipped++;continue}
+  if(rec.loading_date==null){skipped++;continue}
   rec.sheet_name=sheetName;rec.extra=extra;rows.push(rec);Object.assign(extraLabels,labels)}
  let finalPeriod=period;
  if(!finalPeriod){const cnt={};rows.forEach(r=>{if(r.loading_date){const q=r.loading_date.slice(0,7);cnt[q]=(cnt[q]||0)+1}});finalPeriod=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]?.[0]||null}
@@ -492,7 +493,7 @@ function renderSheets(){
   if(s.error)return `<tr><td></td><td>${esc(s.sheetName)}</td><td colspan="5" class="mu">${esc(s.error)}</td></tr>`;
   const imp=knownImports[s.sheetName],newCount=Object.keys(s.extraLabels).filter(k=>!registry[k]).length;
   return `<tr><td><input type="checkbox" data-sheet="${i}" ${s.selected?'checked':''}></td><td>${esc(s.sheetName)}</td><td>${s.period?plab(s.period):'<span class="new">unknown</span>'}</td><td>${s.headerRow}</td>
-  <td>${s.rows.length}${s.skipped?` <span class="mu">(${s.skipped} rows without RR Number skipped)</span>`:''}</td>
+  <td>${s.rows.length}${s.skipped?` <span class="mu">(${s.skipped} rows without Loading Date skipped)</span>`:''}</td>
   <td>${Object.keys(s.extraLabels).length}${newCount?` <span class="new">(${newCount} new)</span>`:''}</td>
   <td>${imp?'<span class="mu">Already imported, will be replaced</span>':'<span class="known">New</span>'}</td></tr>`}).join('');
  $('sheetTbl').innerHTML=head+`<tbody>${body}</tbody>`}
@@ -516,7 +517,7 @@ function renderPreview(){
  $('previewPanel').hidden=false;const rows=sel[0].rows.slice(0,15);
  $('previewTbl').innerHTML=`<thead><tr>${PCOLS.map(c=>`<th>${esc(FIELD_BY_DB[c].label)}</th>`).join('')}<th>Extra values</th></tr></thead><tbody>`+
   rows.map(r=>`<tr>${PCOLS.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')}<td class="mu">${Object.keys(r.extra).length}</td></tr>`).join('')+'</tbody>';
- $('importNote').textContent=`${sel.reduce((t,s)=>t+s.rows.length,0)} rows (with RR Number) from ${sel.length} sheet(s) will be saved.`}
+ $('importNote').textContent=`${sel.reduce((t,s)=>t+s.rows.length,0)} rows (with Loading Date) from ${sel.length} sheet(s) will be saved.`}
 async function importSelected(){
  const sel=selectedSheets();if(!sel.length)return toast('Tick at least one sheet');
  const existing=sel.filter(s=>knownImports[s.sheetName]).map(s=>s.sheetName);
