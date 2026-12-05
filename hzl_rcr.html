@@ -171,6 +171,8 @@ tr.t td{font-weight:700;background:rgba(26,127,255,.08);border-top:1px solid rgb
 .muted{color:var(--mut)}
 .chip{border:1px solid var(--line);background:var(--card);padding:3px 12px;border-radius:999px;cursor:pointer;font-weight:600;font-size:12px;transition:background .2s,border-color .2s}
 .chip:hover{border-color:rgba(26,127,255,.45)}
+.chip.on{background:linear-gradient(135deg,var(--blue),var(--grn));color:#fff;border-color:transparent}
+input[readonly]{background:rgba(120,140,170,.12);cursor:not-allowed}
 
 /* ---------- Charts ---------- */
 .ch{height:260px;position:relative}
@@ -264,6 +266,9 @@ td:first-child input{text-align:left;min-width:110px}
       <div class="card c6" id="inc"></div>
     </div>
     <div class="g">
+      <div class="card c12" id="allot"></div>
+    </div>
+    <div class="g">
       <div class="card c6"><h2>DO progress <span>DO qty vs lifted vs dispatched (MT)</span></h2><div class="ch"><canvas id="c1"></canvas></div></div>
       <div class="card c6"><h2>Expense split <span>share of total expense</span></h2><div class="ch"><canvas id="c3"></canvas></div></div>
       <div class="card c12"><h2>Income vs expense <span>by DO, ₹</span></h2><div class="ch"><canvas id="c4"></canvas></div></div>
@@ -294,8 +299,8 @@ const N=v=>{const n=+v;return Number.isFinite(n)?n:0};
 const pm=(a,q)=>q?a/q:0;
 const LAST={};
 
-let S={dos:[],lift:[],rr:[],cfg:{target:5,month:new Date().toISOString().slice(0,7),basis:'lift',pen:1,cap:64}};
-let sel='all',hide=0,tab='do',ch={},XB=null,entryOpen=false;
+let S={dos:[],lift:[],rr:[],legs:[],alloc:[],cfg:{target:5,month:new Date().toISOString().slice(0,7),basis:'lift',pen:1,cap:64}};
+let sel=[],hide=0,tab='do',ch={},XB=null,entryOpen=false,editR=null,editL=null,alloc='rr';
 const DO_RATES={t:'rate_transport',l:'rate_loading',s:'rate_shifting',m:'rate_misc',st:'rate_staff',inc:'rate_income'};
 const EX=[['t','Transportation'],['l','Loading charges at mines'],['s','Shifting & rake loading'],['m','Misc. liaisoning exp'],['st','Staff exp']];
 // Which quantity each expense line is calculated on: transport & loading on lifted qty, the rest on RR qty
@@ -359,21 +364,32 @@ async function pageAll(build){
   return out;
 }
 async function loadAll(){
-  const [d,m,r]=await Promise.all([
+  const [d,m,r,a]=await Promise.all([
     pageAll(()=>db.from('hzl_do').select('*').order('do_no')),
     pageAll(()=>db.from('hzl_movements').select('*').eq('direction','LIFT').order('id')),
-    pageAll(()=>db.from('hzl_rakes').select('*').order('rake_date'))
+    pageAll(()=>db.from('hzl_rakes').select('*').order('rake_date')),
+    pageAll(()=>db.from('hzl_rake_alloc').select('*').order('id'))
   ]);
   const st=await db.from('hzl_settings').select('value').eq('key','cfg').maybeSingle();
   if(st.data&&st.data.value)S.cfg={...S.cfg,...st.data.value};
   S.dos=d.map(x=>({id:Number(x.do_no),name:'DO '+x.do_no,mine:x.colliery||'',q:N(x.do_qty),
     t:N(x.rate_transport),l:N(x.rate_loading),s:N(x.rate_shifting),m:N(x.rate_misc),st:N(x.rate_staff),inc:N(x.rate_income)}));
-  S.lift=m.map(x=>({id:x.id,d:x.mv_date,do:Number(x.do_no),q:N(x.net_wt),veh:x.vehicle_no||''}));
+  S.lift=m.map(x=>({id:x.id,d:x.mv_date,do:Number(x.do_no),q:N(x.net_wt),veh:x.vehicle_no||'',src:x.source||''}));
   S.rr=r.map(x=>{
     const q=N(x.rr_qty);
     return{id:x.id,d:x.rake_date,no:x.rake_no,do:Number(x.do_no),n:N(x.wagons),q,
       c:x.chargeable_qty==null?q:N(x.chargeable_qty),r:x.received_qty==null?q:N(x.received_qty),
       ul:N(x.underload_amt),ol:N(x.overload_amt),gcv:N(x.gcv_amt),sh:N(x.shortage_amt)};
+  });
+  S.alloc=a.map(x=>({id:x.id,rid:Number(x.rake_id),do:Number(x.do_no),q:N(x.rr_qty),r:x.recv_qty==null?null:N(x.recv_qty)}));
+  // Legs: one per DO a rake is split into. A rake with no allocation keeps its own DO.
+  // Penalties sit on the first leg only, so they are not counted twice.
+  S.legs=[];
+  S.rr.forEach(rk=>{
+    const A=S.alloc.filter(x=>x.rid===rk.id);
+    if(A.length)A.forEach((x,i)=>S.legs.push({do:x.do,q:x.q,c:x.q,r:x.r==null?x.q:x.r,
+      ul:i?0:rk.ul,ol:i?0:rk.ol,gcv:i?0:rk.gcv,sh:i?0:rk.sh}));
+    else S.legs.push({do:rk.do,q:rk.q,c:rk.c,r:rk.r,ul:rk.ul,ol:rk.ol,gcv:rk.gcv,sh:rk.sh});
   });
 }
 async function refresh(){
@@ -393,9 +409,9 @@ function saveCfg(msg){
 </script>
 <script>
 /* ================= CALCULATIONS ================= */
-function calc(s){
-  return S.dos.filter(d=>s==='all'||d.id==s).map(d=>{
-    const L=S.lift.filter(x=>x.do===d.id), Rk=S.rr.filter(x=>x.do===d.id);
+function calc(s=[]){
+  return S.dos.filter(d=>!s.length||s.includes(d.id)).map(d=>{
+    const L=S.lift.filter(x=>x.do===d.id), Rk=S.legs.filter(x=>x.do===d.id);
     const o={d,lift:sm(L,'q'),rr:sm(Rk,'q'),chg:sm(Rk,'c'),rec:sm(Rk,'r'),
       ul:sm(Rk,'ul'),ol:sm(Rk,'ol'),gcv:sm(Rk,'gcv'),sh:sm(Rk,'sh')};
     o.mb=d.q-o.lift;
@@ -417,6 +433,32 @@ function tot(a){
 }
 const barHTML=(v,q)=>`<div class="bar"><i data-w="${q?Math.max(0,Math.min(100,v/q*100)):0}"></i></div>`;
 const cl=n=>n<0?'neg':'pos';
+
+/* ================= ALLOTMENT ================= */
+function allot(){
+  const B=[...S.rr].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  let head,body;
+  if(alloc==='rr'){
+    head=['Rake no.','Date','DO','RR qty','Received','RR − recv'];
+    body=B.map(r=>[esc(r.no),fD(r.d),r.do,f(r.q,2),f(r.r,2),f(r.q-r.r,2)]);
+  } else if(alloc==='do'){
+    const agg={};
+    B.forEach(r=>{const o=agg[r.do]||(agg[r.do]={n:0,q:0,r:0});o.n++;o.q+=r.q;o.r+=r.r});
+    head=['DO','Rakes','RR qty','Received','RR − recv'];
+    body=Object.keys(agg).sort((a,b)=>a-b).map(k=>['DO '+k,agg[k].n,f(agg[k].q,2),f(agg[k].r,2),f(agg[k].q-agg[k].r,2)]);
+  } else {
+    head=['Received','Rake no.','DO','RR qty','RR − recv'];
+    body=[...B].sort((a,b)=>b.r-a.r).map(r=>[f(r.r,2),esc(r.no),r.do,f(r.q,2),f(r.q-r.r,2)]);
+  }
+  const tabs=[['rr','RR no.'],['do','DO no.'],['recv','Recv']]
+    .map(t=>`<button class="chip ${alloc===t[0]?'on':''}" data-alloc="${t[0]}">${t[1]}</button>`).join(' ');
+  $('#allot').innerHTML=`<h2>Allotment <span>view by</span></h2>
+  <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">${tabs}</div>
+  <div class="tw"><table>
+    <tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>
+    ${body.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${head.length}" class="empty">No rakes yet.</td></tr>`}
+  </table></div>`;
+}
 
 /* ================= CHARTS ================= */
 function mk(id,cfg){
@@ -450,8 +492,8 @@ function animateBars(){
 /* ================= DASHBOARD ================= */
 function dash(){
   const act=S.dos;
-  if(sel!=='all'&&!act.some(d=>d.id==sel))sel='all';
-  const A=calc(sel),T=tot(A),all=calc('all');
+  sel=sel.filter(id=>act.some(d=>d.id===id));
+  const A=calc(sel),T=tot(A),all=calc([]);
   const now=new Date(),[y,mo]=S.cfg.month.split('-').map(Number);
   const dim=new Date(y,mo,0).getDate();
   const cur=now.getFullYear()*12+now.getMonth(),tm=y*12+mo-1;
@@ -461,22 +503,22 @@ function dash(){
 
   $('#day').innerHTML=`<b>Day ${el} of ${dim}</b>${left} days left in ${monthName}`;
 
-  $('#flt').innerHTML=`<label class="sel">Delivery order
-    <select id="doSel">
-      <option value="all">Overall</option>
-      ${act.map(d=>`<option value="${d.id}" ${sel==d.id?'selected':''}>${esc(d.name)} · ${esc(d.mine)}</option>`).join('')}
-    </select></label>`;
+  $('#flt').innerHTML=`<div class="sel" style="flex-wrap:wrap">
+    <span>Delivery orders</span>
+    <button class="chip ${!sel.length?'on':''}" data-doall>Overall</button>
+    ${act.map(d=>`<button class="chip ${sel.includes(d.id)?'on':''}" data-do="${d.id}">DO ${d.id} · ${esc(d.mine)}</button>`).join('')}
+  </div>`;
 
   const row=(n,a,isTot)=>`<tr${isTot?' class="t"':''}>
     <td>${n}</td><td>${esc(a.mine||'')}</td><td>${f(a.q)}</td>
     <td>${f(a.lift)}${barHTML(a.lift,a.q)}</td><td>${f(a.mb)}</td>
     <td>${f(a.rr)}${barHTML(a.rr,a.q)}</td><td>${f(a.sb)}</td></tr>`;
 
-  $('#pipe').innerHTML=`<h2>DO status <span>${sel==='all'?`<button class="chip" id="hideBtn">${hide?'Show DOs':'Hide DOs'}</button>`:esc(A[0]?A[0].d.mine+' mines':'')}</span></h2>
+  $('#pipe').innerHTML=`<h2>DO status <span>${!sel.length?`<button class="chip" id="hideBtn">${hide?'Show DOs':'Hide DOs'}</button>`:esc(A.map(a=>a.d.mine).join(', ')+' mines')}</span></h2>
   <div class="tw"><table>
     <tr><th>DO</th><th>Mine</th><th>DO qty</th><th>Lifted qty</th><th>Balance at mines</th><th>Dispatch by rake</th><th>Balance at siding</th></tr>
-    ${(sel==='all'&&hide)?'':A.map(a=>row(a.d.name,{mine:a.d.mine,q:a.d.q,lift:a.lift,mb:a.mb,rr:a.rr,sb:a.sb})).join('')}
-    ${sel==='all'?row('Total',{q:T.d.q,lift:T.lift,mb:T.mb,rr:T.rr,sb:T.sb},true):''}
+    ${(!sel.length&&hide)?'':A.map(a=>row(a.d.name,{mine:a.d.mine,q:a.d.q,lift:a.lift,mb:a.mb,rr:a.rr,sb:a.sb})).join('')}
+    ${!sel.length?row('Total',{q:T.d.q,lift:T.lift,mb:T.mb,rr:T.rr,sb:T.sb},true):''}
   </table></div>`;
 
   const tl=S.rr.filter(r=>r.d&&r.d.startsWith(S.cfg.month)&&all.some(a=>a.d.id==r.do)).length;
@@ -537,7 +579,7 @@ function dash(){
 
   $('#rib').innerHTML=`
     <div class="card hero ${net<0?'loss':''}">
-      <small>${net<0?'Net loss':'Net profit'} · ${sel==='all'?'overall':esc(A[0]?A[0].d.name:'')}</small>
+      <small>${net<0?'Net loss':'Net profit'} · ${!sel.length?'overall':esc(A.map(a=>a.d.name).join(', '))}</small>
       <div class="big ${cl(net)}">${sg(net)}₹<span data-k="net" data-n="${Math.abs(net)}">0</span></div>
       <div class="sub">
         <div>Income<b>${Rs(T.inc)}</b></div>
@@ -573,6 +615,7 @@ function dash(){
   I.push([net<0?'r':'g',net<0?'Running at a loss':`Earning ${Rs(pm(net,T.rr))} per MT`]);
   $('#ins').innerHTML=I.map(i=>`<span class="pill ${i[0]}">${esc(i[1])}</span>`).join('');
 
+  allot();
   animateNumbers();
   animateBars();
   drawCharts(A,T,net);
@@ -602,7 +645,9 @@ const fld=(l,i,t='number',x='')=>`<label class="fl">${l}<input id="${i}" type="$
 const dsel=(id,label='DO')=>`<label class="fl">${label}<select id="${id}">${S.dos.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></label>`;
 const LT=(rows,hd,fn)=>rows.length?`<div class="tw"><table>
   <tr>${hd.map(x=>`<th>${x}</th>`).join('')}<th></th></tr>
-  ${rows.map(x=>`<tr>${x.slice(1).map(c=>`<td>${c}</td>`).join('')}<td><button class="x" data-del="${fn}" data-id="${x[0]}" aria-label="Delete">✕</button></td></tr>`).join('')}
+  ${rows.map(x=>`<tr>${x.slice(1).map(c=>`<td>${c}</td>`).join('')}<td>
+    <button class="x" style="color:var(--blue)" data-edit="${fn.slice(3)}" data-id="${x[0]}" aria-label="Edit">✎</button>
+    <button class="x" data-del="${fn}" data-id="${x[0]}" aria-label="Delete">✕</button></td></tr>`).join('')}
 </table></div>`:`<div class="empty">No entries yet.</div>`;
 const g=i=>{const el=$('#'+i);return el?el.value:''};
 const numOrNull=i=>{const v=g(i);return v===''?null:+v};
@@ -633,7 +678,8 @@ function de(){
       ${dsel('lo')}
       ${fld('Qty lifted (MT)','lq','number','min="0"')}
       ${fld('Truck no.','lv','text','placeholder="CG10 AB 1234"')}
-      <button class="pb" id="addL">Add lifting</button>
+      <button class="pb" id="addL">${editL?'Update lifting':'Add lifting'}</button>
+      ${editL?'<button class="btn" id="cancelL">Cancel</button>':''}
     </div>`+LT(S.lift.map(x=>[x.id,x.d,dn(x.do),x.veh||'–',f(x.q,2)]).reverse(),['Date','DO','Truck no.','Qty (MT)'],'delL');
   }
 
@@ -648,15 +694,14 @@ function de(){
       ${fld('Plant received (MT)','rr_')}
       ${fld('Underload ₹','ru')}
       ${fld('Overload ₹','rol')}
-      ${fld('GCV ₹ (+bonus / −penalty)','rg')}
-      ${fld('Shortage / excess ₹','rs')}
+      ${fld('Shortage / excess ₹ (auto)','rs','number','readonly')}
     </div>
     <label class="fl note">Wagon-wise weights (optional, comma or space separated). If filled, RR qty is the sum of these.
       <textarea id="rwt" rows="2" style="margin-top:6px"></textarea>
     </label>
-    <p style="margin-top:12px"><button class="pb" id="addR">Add rake</button></p>`+
+    <p style="margin-top:12px;display:flex;gap:10px"><button class="pb" id="addR">${editR?'Update rake':'Add rake'}</button>${editR?'<button class="btn" id="cancelR">Cancel</button>':''}</p>`+
     LT(S.rr.map(x=>[x.id,x.d,esc(x.no)+' · '+dn(x.do),f(x.q,1)+' / '+f(x.c,1)+' / '+f(x.r,1)]).reverse(),
-      ['Date','Rake · DO','RR / chargeable / received (MT)'],'delR');
+      ['Date','Rake · DO','RR / chargeable / received (MT)'],'delR')+allocHTML();
   }
 
   if(tab==='xl'){
@@ -693,6 +738,8 @@ function de(){
 
   $('#ebody').innerHTML=h;
   if(tab==='xl')xlShow();
+  if(tab==='lift')fillLift();
+  if(tab==='rr')fillRake();
 }
 </script>
 <script>
@@ -732,27 +779,83 @@ async function delDO(id){
   if(await confirmM('Remove D.O.?',`Remove DO ${id} from the list? Its lifting and rake entries stay in the database.`,'Remove'))
     write(db.from('hzl_do').delete().eq('do_no',id),'D.O. removed');
 }
-function addL(){
+/* ----- Rake and lifting helpers ----- */
+const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null)el.value=v};
+const rakeQty=()=>{const w=parseWeights(g('rwt'));return w.length?+w.reduce((a,b)=>a+b,0).toFixed(2):+g('rq')};
+const nextRakeNo=()=>Math.max(0,...S.rr.map(r=>parseInt(r.no,10)||0))+1;
+// Shortage / excess = (RR qty − received) × DO income rate per MT. Positive = deduction.
+function autoShort(){
+  const q=rakeQty(), rc=g('rr_')===''?q:(+g('rr_')||0);
+  const d=S.dos.find(x=>x.id==g('ro'));
+  set('rs',((q-rc)*(d?d.inc:0)).toFixed(2));
+}
+function fillRake(){
+  const e=editR&&S.rr.find(x=>x.id==editR);
+  if(e)set('rn',e.no);
+  if(e){
+    set('rd',e.d);set('ro',e.do);set('rw',e.n);set('rq',e.q);
+    set('rc',e.c);set('rr_',e.r);set('ru',e.ul);set('rol',e.ol);
+  }
+  autoShort();
+}
+function fillLift(){
+  const e=editL&&S.lift.find(x=>x.id==editL);
+  if(e){set('ld',e.d);set('lo',e.do);set('lq',e.q);set('lv',e.veh);}
+}
+async function saveR(){
+  const w=parseWeights(g('rwt')), q=rakeQty();
+  if(!g('rd')||!g('rn').trim()||!(q>0)||!S.dos.length)return toast('Enter date, DO and RR qty or wagon weights.','err');
+  const row={rake_no:g('rn').trim(),rake_date:g('rd'),do_no:+g('ro'),
+    wagons:w.length||+g('rw')||0,wagon_weights:w.length?w:null,
+    rr_qty:q,chargeable_qty:numOrNull('rc'),received_qty:numOrNull('rr_'),
+    underload_amt:+g('ru')||0,overload_amt:+g('rol')||0,shortage_amt:+g('rs')||0};
+  const p=editR?db.from('hzl_rakes').update(row).eq('id',editR)
+              :db.from('hzl_rakes').insert({...row,gcv_amt:0});
+  if(await write(p,editR?'Rake updated':'Rake added')){editR=null;de()}
+}
+async function saveL(){
   const lq=+g('lq');
   if(!g('ld')||!(lq>0)||!S.dos.length)return toast('Enter date, DO and a quantity above zero.','err');
-  write(db.from('hzl_movements').insert({direction:'LIFT',do_no:+g('lo'),mv_date:g('ld'),net_wt:lq,
-    vehicle_no:g('lv').toUpperCase().replace(/\s+/g,' ').trim()||null,source:'MANUAL'}),'Lifting added');
+  const row={direction:'LIFT',do_no:+g('lo'),mv_date:g('ld'),net_wt:lq,
+    vehicle_no:g('lv').toUpperCase().replace(/\s+/g,' ').trim()||null,source:'MANUAL'};
+  if(editL)delete row.source;
+  const p=editL?db.from('hzl_movements').update(row).eq('id',editL)
+              :db.from('hzl_movements').insert(row);
+  if(await write(p,editL?'Lifting updated':'Lifting added')){editL=null;de()}
 }
 async function delL(id){
   if(await confirmM('Delete lifting entry?','This truck entry will be removed.','Delete'))
     write(db.from('hzl_movements').delete().eq('id',id),'Entry deleted');
 }
 function parseWeights(s){return s.split(/[\s,]+/).map(Number).filter(x=>x>0)}
-function addR(){
-  const w=parseWeights(g('rwt'));
-  const q=w.length?+w.reduce((a,b)=>a+b,0).toFixed(2):+g('rq');
-  if(!g('rd')||!g('rn').trim()||!(q>0)||!S.dos.length)return toast('Enter date, rake no., DO and RR qty or wagon weights.','err');
-  write(db.from('hzl_rakes').insert({
-    rake_no:g('rn').trim(),rake_date:g('rd'),do_no:+g('ro'),
-    wagons:w.length||+g('rw')||0,wagon_weights:w.length?w:null,
-    rr_qty:q,chargeable_qty:numOrNull('rc'),received_qty:numOrNull('rr_'),
-    underload_amt:+g('ru')||0,overload_amt:+g('rol')||0,gcv_amt:+g('rg')||0,shortage_amt:+g('rs')||0
-  }),'Rake added');
+/* ----- DO allocation (rakes that load more than one DO) ----- */
+function allocHTML(){
+  const opts=[...S.rr].reverse().map(r=>`<option value="${r.id}">${esc(r.no)} · ${fD(r.d)}</option>`).join('');
+  const rows=[...S.alloc].reverse().map(a=>{const rk=S.rr.find(r=>r.id===a.rid)||{};
+    return `<tr><td>${esc(rk.no||'?')}</td><td>${fD(rk.d)}</td><td>DO ${a.do}</td><td>${f(a.q,2)}</td><td>${f(a.r==null?a.q:a.r,2)}</td>
+    <td><button class="x" data-del="delA" data-id="${a.id}" aria-label="Delete">✕</button></td></tr>`}).join('');
+  return `<h3 style="margin:22px 0 8px;font-size:15px">DO allocation <span class="note" style="margin:0">for a rake that loads more than one DO</span></h3>
+  <div class="frm">
+    <label class="fl">RR no.<select id="al_rake"><option value="">Select RR no.</option>${opts}</select></label>
+    ${dsel('al_do')}
+    ${fld('RR qty for this DO (MT)','al_q','number','min="0"')}
+    ${fld('Received for this DO (MT)','al_r','number','min="0"')}
+    <button class="pb" id="addA">Add allocation</button>
+  </div>
+  <p class="note">Received is typed in for each DO. If left blank, the RR qty is used. Once a rake has allocations, its DO-wise figures come from these rows, not from the DO set on the rake.</p>
+  ${S.alloc.length?`<div class="tw"><table><tr><th>RR no.</th><th>Date</th><th>DO</th><th>RR qty (MT)</th><th>Received (MT)</th><th></th></tr>${rows}</table></div>`:'<div class="empty">No DO allocations yet.</div>'}`;
+}
+async function saveA(){
+  const rid=+g('al_rake'), q=+g('al_q'), rv=numOrNull('al_r');
+  if(!rid||!g('al_do')||!(q>0))return toast('Select RR no., DO and RR qty above zero.','err');
+  const rk=S.rr.find(r=>r.id===rid);
+  const sum=S.alloc.filter(a=>a.rid===rid).reduce((s,a)=>s+a.q,0)+q;
+  if(rk&&Math.abs(sum-rk.q)>0.01)toast(`Allocated ${f(sum,2)} MT, but this rake's RR qty is ${f(rk.q,2)} MT`,'info',6000);
+  await write(db.from('hzl_rake_alloc').insert({rake_id:rid,do_no:+g('al_do'),rr_qty:q,recv_qty:rv}),'DO allocation added');
+}
+async function delA(id){
+  if(await confirmM('Delete allocation?','This DO split for the rake will be removed.','Delete'))
+    write(db.from('hzl_rake_alloc').delete().eq('id',id),'Allocation deleted');
 }
 async function delR(id){
   if(await confirmM('Delete rake entry?','This rake record will be removed.','Delete'))
@@ -913,25 +1016,38 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button,a');
   if(!t)return;
   if(t.dataset.v)return showView(t.dataset.v);
-  if(t.dataset.tab){tab=t.dataset.tab;return de()}
+  if(t.dataset.tab){tab=t.dataset.tab;editR=editL=null;return de()}
+  if(t.dataset.edit){
+    if(t.dataset.edit==='R'){editR=+t.dataset.id;tab='rr'}
+    else{editL=+t.dataset.id;tab='lift'}
+    return de();
+  }
   if(t.dataset.del){
     const id=t.dataset.id;
     if(t.dataset.del==='delDO')return delDO(id);
     if(t.dataset.del==='delL')return delL(+id);
     if(t.dataset.del==='delR')return delR(+id);
+    if(t.dataset.del==='delA')return delA(+id);
   }
+  if('doall' in t.dataset){sel=[];return dash()}
+  if(t.dataset.do){const id=+t.dataset.do;sel=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id];return dash()}
+  if(t.dataset.alloc){alloc=t.dataset.alloc;return allot()}
   if(t.id==='hideBtn'){hide=!hide;return dash()}
   if(t.id==='addDO')return addDO();
   if(t.id==='saveDOs')return saveDOTab(t);
-  if(t.id==='addL')return addL();
-  if(t.id==='addR')return addR();
+  if(t.id==='addL')return saveL();
+  if(t.id==='addR')return saveR();
+  if(t.id==='addA')return saveA();
+  if(t.id==='cancelL'){editL=null;return de()}
+  if(t.id==='cancelR'){editR=null;return de()}
   if(t.id==='saveCfg')return saveCfgFromForm(t);
-  if(t.id==='impXl')return impXl();
+  if(t.id==='impXl')return impXl();0
 });
 document.addEventListener('change',e=>{
-  const t=e.target;
-  if(t.id==='doSel'){sel=t.value==='all'?'all':+t.value;return dash()}
-  if(t.id==='xlFile')return xlPick(t.files[0]);
+  if(e.target.id==='xlFile')return xlPick(e.target.files[0]);
+});
+document.addEventListener('input',e=>{
+  if(['rq','rr_','ro','rwt'].includes(e.target.id))autoShort();
 });
 
 /* ================= START ================= */
