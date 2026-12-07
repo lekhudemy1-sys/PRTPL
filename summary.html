@@ -356,6 +356,17 @@ tbody tr:nth-child(n+8){animation-delay:.14s}
 #tip b{display:block;margin-bottom:5px;color:#fff;font-family:var(--display)}
 footer{color:var(--muted);font-size:12px;text-align:center;margin:26px 0 4px;font-family:var(--mono)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Rake check */
+#rakeCheck{display:none;border-color:#fecaca;color:#b91c1c;background:#fff1f2}
+#rakeCheck.has-issues{display:inline-flex}
+.chk-overlay{position:fixed;inset:0;background:rgba(7,15,32,.58);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px}
+.chk-overlay.on{display:flex}
+.chk-modal{width:min(900px,100%);max-height:85vh;overflow:auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:18px;box-shadow:0 25px 80px #02061755;padding:20px}
+.chk-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.chk-head h2{margin:0;font-size:20px}.chk-close{border:0;border-radius:9px;padding:8px 12px;cursor:pointer}
+.chk-table{width:100%;border-collapse:collapse;font-size:13px}.chk-table th,.chk-table td{padding:10px;border-bottom:1px solid #dbe3ee;text-align:left}.chk-table th{background:#e8eef7;position:sticky;top:0}.chk-diff{color:#b91c1c;font-weight:800}
+
 </style>
 </head>
 <body>
@@ -382,6 +393,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin:26px 0 4px;fon
     <label>To <input type="date" id="to"></label>
     <button class="btn" id="reload" type="button"><i class="fas fa-rotate"></i> Refresh</button>
     <button class="btn ghost" id="png" type="button"><i class="fas fa-image"></i> Export PNG</button>
+    <button class="btn" id="rakeCheck" type="button"><i class="fas fa-triangle-exclamation"></i> Rake Check</button>
     <span id="status">Loading…</span>
   </div>
   <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
@@ -389,17 +401,22 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin:26px 0 4px;fon
   <footer id="foot"></footer>
 </div>
 <div id="tip" role="tooltip"></div>
+<div class="chk-overlay" id="rakeCheckOverlay" role="dialog" aria-modal="true" aria-labelledby="rakeCheckTitle">
+ <div class="chk-modal"><div class="chk-head"><h2 id="rakeCheckTitle">Daily Rake Loading — Summary Difference</h2><button class="chk-close" id="rakeCheckClose" type="button">Close ✕</button></div>
+ <div id="rakeCheckBody"></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
 (function(){
 'use strict';
 
-/* ============ CONNECTIONS (same projects and anon keys as the AMM pages) ============ */
+/* ============ CONNECTIONS ============ */
 var SB='https://pycmkjrmdieaqsbgrher.supabase.co';
 var KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc';
 var NSB='https://gcedsyxvfmlyujhftiyf.supabase.co';
 var NKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZWRzeXh2Zm1seXVqaGZ0aXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2Mjg5ODMsImV4cCI6MjExMDIwNDk4M30.QsFXFMT1zS62UIfdbgtpXJHEicCVglvXHqgvik5Q5Rk';
+var DSB='https://jzkrywwrsewchtiqsczk.supabase.co';
+var DKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp6a3J5d3dyc2V3Y2h0aXFzY3prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE1NDU0MzQsImV4cCI6MjEwNzEyMTQzNH0.IDwfVhqDI9uXfAALCVKBD0pNjsNVu38fW4eEueaKDSs';
 
 var ORDER=['NALCO','GUJRAT POWER','JHABUA','BALCO','HZL'];
 var EXTRA_PCT={HZL:5};
@@ -603,8 +620,51 @@ function partyList(groups){
 }
 
 /* ============ STATE ============ */
-var S={from:'',to:'',groups:[],warn:[],view:{l:'home'},hide:{up:false,op:false,en:false},loadId:0,area:''};
+var S={from:'',to:'',groups:[],warn:[],view:{l:'home'},hide:{up:false,op:false,en:false},loadId:0,area:'',daily:[],rakeIssues:[]};
 
+/* Daily Loading cross-check. entries = { 'SECL-0': {t,p,d,l}, ... }; d = Today loading.
+   SECL-7 (HZL RCR) and SECL-8 (KSK RCR) are not listed, so RCR is never counted. */
+var DL_MAP={
+  'SECL-0':'BALCO','SECL-1':'BALCO','SECL-2':'BALCO','SECL-3':'JHABUA','SECL-4':'GUJRAT POWER','SECL-5':'GUJRAT POWER','SECL-6':'HZL',
+  'MCL-0':'JHABUA','MCL-1':'JHABUA','MCL-2':'HZL','MCL-3':'NALCO','MCL-4':'NALCO','MCL-5':'NALCO','MCL-6':'NALCO',
+  'WCL-0':'GUJRAT POWER','WCL-1':'GUJRAT POWER','CCL-0':'HZL','CCL-1':'JHABUA','NCL-0':'JHABUA'
+};
+function dailyByDate(rows){
+  var by={},have={};
+  (rows||[]).forEach(function(r){
+    var dt=String(r.report_date||'').slice(0,10),e=r.entries;
+    if(typeof e==='string'){try{e=JSON.parse(e)}catch(_){e={}}}
+    e=e||{};var m=by[dt]||(by[dt]={});
+    Object.keys(DL_MAP).forEach(function(id){
+      var x=e[id];if(!x)return;var v;
+      if(hasN(x.d))v=num(x.d);
+      else if(hasN(x.p)&&hasN(x.l))v=num(x.l)-num(x.p);   /* saved with empty Today loading = 0 */
+      else return;
+      var p=DL_MAP[id];m[p]=(m[p]||0)+v;have[dt]=1;
+    });
+  });
+  return {by:by,have:have};
+}
+function rakeMismatches(){
+  if(!Array.isArray(S.daily))return null;      /* daily data unreadable: no check */
+  var D=dailyByDate(S.daily),sm={},dates={},out=[];
+  (S.groups||[]).forEach(function(g){
+    if(!g.rakes)return;var m=sm[g.date]||(sm[g.date]={});m[g.party]=(m[g.party]||0)+g.rakes;dates[g.date]=1;
+  });
+  Object.keys(D.by).forEach(function(d){dates[d]=1});
+  var po=function(p){var i=ORDER.indexOf(p);return i<0?99:i};
+  Object.keys(dates).sort().forEach(function(d){
+    var a=sm[d]||{},b=D.by[d]||{},ps={};
+    Object.keys(a).concat(Object.keys(b)).forEach(function(p){ps[p]=1});
+    Object.keys(ps).sort(function(x,y){return po(x)-po(y)||(x<y?-1:1)}).forEach(function(p){
+      var s=r2(a[p]||0),dl=r2(b[p]||0);
+      if(Math.abs(s-dl)>=0.005)out.push({date:d,party:p,summary:s,daily:dl,diff:r2(s-dl),none:!D.have[d]});
+    });
+  });
+  return out;
+}
+function updateRakeCheck(){var mm=rakeMismatches(),b=$('#rakeCheck');S.rakeIssues=mm||[];var dts={};S.rakeIssues.forEach(function(x){dts[x.date]=1});var n=Object.keys(dts).length;b.classList.toggle('has-issues',n>0);b.style.display=n?'inline-flex':'none';b.innerHTML='<i class="fas fa-triangle-exclamation"></i> Rake Check ('+n+(n===1?' date':' dates')+')';if(!n)$('#rakeCheckOverlay').classList.remove('on')}
+function openRakeCheck(){var rows=S.rakeIssues||[],h='';if(!rows.length){h='<p>No differences found.</p>'}else{h='<p>Summary rake totals and Daily Rake Loading totals differ for these date/party combinations.</p><table class="chk-table"><thead><tr><th>Date</th><th>Party</th><th>Summary rakes</th><th>Daily Loading rakes</th><th>Difference</th></tr></thead><tbody>';rows.forEach(function(x){h+='<tr><td>'+esc(x.date)+'</td><td>'+esc(x.party)+'</td><td>'+x.summary+'</td><td>'+(x.none?'No entry':x.daily)+'</td><td class="chk-diff">'+(x.diff>0?'+':'')+x.diff+'</td></tr>'});h+='</tbody></table>'}$('#rakeCheckBody').innerHTML=h;$('#rakeCheckOverlay').classList.add('on')}
 function load(){
   var from=$('#from').value,to=$('#to').value;
   if(!from||!to||from>to){setStatus('Pick a valid date range','err');return}
@@ -632,11 +692,13 @@ function load(){
     sel(NSB,NKEY,'mis_rake_log',q('rake_date')+'&order=rake_date.asc').then(function(r){
       return r.filter(function(x){return String(x.rr_number==null?'':x.rr_number).trim()!==''})
         .map(function(x){return {date:x.rake_date,rr_wt:x.rr_weight,recv_wt:x.received_wt,rr_no:x.rr_number}});
-    }).catch(fail('BALCO MIS'))
+    }).catch(fail('BALCO MIS')),
+    sel(DSB,DKEY,'amm_daily_entries',q('report_date')+'&order=report_date.asc').catch(function(e){warn.push('Daily Rake Loading: '+e.message);return null})
   ]).then(function(res){
     if(myId!==S.loadId)return;   /* a newer request has replaced this one */
     var ovMap={};res[4].forEach(function(o){ovMap[o.id]=o});
     S.groups=buildGroups(res[0],res[1],res[2],res[3],ovMap,res[5],res[6]);
+    S.daily=res[7];updateRakeCheck();
     S.warn=warn;
     setStatus(warn.length?'Loaded with warnings':'Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),warn.length?'err':'ok');
     render();
@@ -1089,6 +1151,9 @@ function init(){
   document.querySelector('[data-preset="mtd"]').classList.add('on');
   $('#reload').addEventListener('click',function(){S.view={l:'home'};load()});
   $('#png').addEventListener('click',exportPng);
+  $('#rakeCheck').addEventListener('click',openRakeCheck);
+  $('#rakeCheckClose').addEventListener('click',function(){$('#rakeCheckOverlay').classList.remove('on')});
+  $('#rakeCheckOverlay').addEventListener('click',function(e){if(e.target===this)this.classList.remove('on')});
   $('#from').addEventListener('change',function(){S.view={l:'home'};load()});
   $('#to').addEventListener('change',function(){S.view={l:'home'};load()});
   load();
