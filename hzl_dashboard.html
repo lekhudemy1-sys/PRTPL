@@ -378,8 +378,8 @@ body:not(.unlocked) .pro-tab{display:none}
 
     <div class="card c-short">
       <div class="card-header"><h3><i class="fas fa-balance-scale"></i> Shortage / Excess Coal</h3></div>
-     <div class="metric-row"><span class="metric-label">Avg Shrt / Excess (%)</span><input class="metric-value" id="normQty" readonly></div>
-<div class="metric-row"><span class="metric-label">Shortage / Excess MT per rake</span><input class="metric-value" id="avgShrt" readonly></div>
+      <div class="metric-row"><span class="metric-label">Avg Shrt / Excess (%)</span><input class="metric-value" id="avgShrt" readonly></div>
+      <div class="metric-row"><span class="metric-label">Shortage / Excess MT per rake</span><input class="metric-value" id="normQty" readonly></div>
       <div class="sub-title">Avg. Wt. GCV &amp; Per GCV Cost</div>
       <div class="dual-head"><span>Avg. Wt. GCV</span><span>Per GCV Cost</span></div>
       <div class="metric-row"><span class="metric-label">(SECL)</span><div class="pair"><input class="metric-value" id="seclGcv" readonly><input class="metric-value" id="seclGcvCost" readonly></div></div>
@@ -528,7 +528,7 @@ body:not(.unlocked) .pro-tab{display:none}
       <select class="field" data-addnew="area" id="lfArea" style="max-width:150px"><option value="">All Areas</option><option>SECL</option><option>WCL</option><option>CCL</option><option>MCL</option></select>
       <select class="field" data-addnew="unit" id="lfUnit" style="max-width:130px"><option value="">All Units</option><option>CPP</option><option>IPP</option><option>EAC</option></select>
       <select class="field" data-addnew="tranch" id="lfTranch" style="max-width:130px"><option value="">All Tranch</option><option>I</option><option>II</option><option>III</option><option>IV</option><option>V</option><option>VI</option><option>VII</option><option>VIII</option><option>IX</option></select>
-      <select class="field" data-addnew="grade" id="lfGrade" style="max-width:130px"><option value="">All Grades</option><option>G-07</option><option>G-08</option><option>G-09</option><option>G-10</option><option>G-11</option><option>G-12</option><option>G-13</option><option>G-14</option><option>G-15</option></select>
+      <select class="field" data-addnew="grade" id="lfGrade" style="max-width:160px"><option value="">All Grades</option><option>Korba G10</option><option>Korba G11</option><option>Govinda G8</option><option>Govinda G9</option><option>Govinda G10</option><option>Govinda G11</option><option>NUSS G13</option><option>Laikera G13</option><option>Laikera G14</option><option>SSG11</option><option>SSG13</option></select>
       <select class="field" data-addnew="box_type" id="lfBox" style="max-width:140px"><option value="">All Box Types</option><option>N+NHL</option><option>BOXN</option><option>BOXNHL</option><option>BCN</option></select>
       <input class="field" id="lfSiding" placeholder="Siding contains..." style="max-width:170px">
       <select class="field" id="lfMonth" title="Month" style="max-width:170px"><option value="">All Months</option></select>
@@ -929,10 +929,10 @@ const DB_COLS = [
 ];
 const NUMERIC_COLS = new Set(['sr_no','seniority_no','supply_box','load_box','sick_box','net_wt','recv_wt','grn_qty',
   'gcv_adb','gcv_arb','arb_tm','ch_wt','rr_wt','ul_qty','ul_paid_cil','ul_on_us','ol_qty','freight','ul_ch','ol_ch','pol_group','ehbc_group',
-  'enhc_charge','total_fright','dead_fr_qty','dead_fr_chg','landed_cost']);
+  'enhc_charge','total_fright','dead_fr_qty','dead_fr_chg','landed_cost','bonus_penalty','gcv_bonus_penalty_per_mt']);
 const DATE_COLS = new Set(['date','allot_date','rr_date']);
 const TIME_COLS = new Set(['time_pt','time_ct','time_dot']);
-const READONLY_DB = new Set(['bonus_penalty','gcv_bonus_penalty_per_mt','created_at','updated_at','id']);
+const READONLY_DB = new Set(['created_at','updated_at','id']);
 
 const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const HEADER_ALIASES = {};
@@ -985,6 +985,53 @@ function underloadCharge(ch, rr, freight) {
   if (!isNum(ch) || !isNum(rr) || !isNum(freight)) return null;
   const ul = Math.round((Number(ch) - Number(rr)) * 100) / 100;
   return Math.round(Math.max(0, ul) * Number(freight) * 100) / 100;
+}
+
+/* ---- GCV Bonus / Penalty (Excel Column U + W) ----
+   rate (₹/MT) = factor(GCV − base_by_grade) × SC
+   total       = rr_wt × rate
+   SC defaults to 24 (same as Excel B1). */
+const GCV_BASE = {
+  'KORBA G10': 3600, 'KORBA G11': 3600,
+  'GOVINDA G8': 3900, 'GOVINDA G9': 3800,
+  'GOVINDA G10': 3700, 'GOVINDA G11': 3600,
+  'NUSS G13': 4100,
+  'LAIKERA G13': 3100, 'LAIKERA G14': 3100,
+  'SSG11': 3500, 'SSG13': 3200
+};
+const GCV_SC_DEFAULT = 24;
+
+function gcvFactor(d) {
+  if (d > 400) return 2;
+  if (d > 300) return 1.5;
+  if (d > 200) return 1;
+  if (d > 100) return 0.5;
+  if (d > 0) return 0.25;
+  if (d >= -99) return 0;
+  if (d >= -199) return -0.25;
+  if (d >= -299) return -0.5;
+  if (d >= -399) return -1;
+  if (d >= -499) return -1.5;
+  return -3;
+}
+
+function resolveGcvBase(grade) {
+  if (!grade) return null;
+  const g = String(grade).trim().toUpperCase().replace(/\s+/g, ' ');
+  if (GCV_BASE[g] != null) return GCV_BASE[g];
+  for (const [k, v] of Object.entries(GCV_BASE)) {
+    if (g === k || g.endsWith(' ' + k.split(' ').pop()) || k.endsWith(' ' + g)) return v;
+  }
+  return null;
+}
+
+/** Returns { rate, total } or nulls when inputs incomplete */
+function calcGcvBonusPenalty(grade, gcv, rrWt, sc) {
+  const base = resolveGcvBase(grade);
+  if (base == null || !isNum(gcv) || !isNum(rrWt)) return { rate: null, total: null };
+  const rate = Math.round(gcvFactor(Number(gcv) - base) * (isNum(sc) ? Number(sc) : GCV_SC_DEFAULT) * 100) / 100;
+  const total = Math.round(Number(rrWt) * rate * 100) / 100;
+  return { rate, total };
 }
 
 /* ==================== UPLOAD EXCEL ==================== */
@@ -1049,6 +1096,13 @@ function loadSheet(name) {
     // Underload Charge = (Ch Wt - RR Wt) x Freight, when freight is given in the sheet
     const ulc = underloadCharge(data.ch_wt, data.rr_wt, data.freight);
     if (ulc != null) data.ul_ch = ulc;
+    // GCV Bonus / Penalty (Excel Col U + W)
+    {
+      const grade = data.grade || data.declared_grade || '';
+      const bp = calcGcvBonusPenalty(grade, data.gcv_arb, data.rr_wt, GCV_SC_DEFAULT);
+      if (bp.rate != null) data.gcv_bonus_penalty_per_mt = bp.rate;
+      if (bp.total != null) data.bonus_penalty = bp.total;
+    }
     parsedRows.push({ rowNo: r + 1, data, errors });
   }
   renderPreview(ignored);
@@ -1192,6 +1246,13 @@ function rowPatch(tr) {
     if (READONLY_DB.has(col) || col.startsWith('x:')) return;
     patch[col] = toDbValue(col, inp.value);
   });
+  // Always recalculate GCV bonus/penalty on save
+  {
+    const grade = patch.grade || patch.declared_grade || '';
+    const bp = calcGcvBonusPenalty(grade, patch.gcv_arb, patch.rr_wt, GCV_SC_DEFAULT);
+    patch.gcv_bonus_penalty_per_mt = bp.rate;
+    patch.bonus_penalty = bp.total;
+  }
   customPatch(tr, patch);
   return patch;
 }
@@ -1206,6 +1267,16 @@ $('logTbl').addEventListener('input', e => {
     if (isNum(ch) && isNum(rr)) cell('ul_qty').value = Math.round((Number(ch) - Number(rr)) * 100) / 100;
     const ulc = underloadCharge(ch, rr, fr);
     if (ulc != null) cell('ul_ch').value = ulc;
+  }
+  // Grade / GCV ARB / RR Wt edited: recalculate GCV bonus/penalty rate + total
+  if (tr && ['grade', 'declared_grade', 'gcv_arb', 'rr_wt'].includes(e.target.dataset.col)) {
+    const cell = c => tr.querySelector(`input[data-col="${c}"]`);
+    const grade = (cell('grade') && cell('grade').value) || (cell('declared_grade') && cell('declared_grade').value) || '';
+    const gcv = cell('gcv_arb') ? cell('gcv_arb').value : '';
+    const rr = cell('rr_wt') ? cell('rr_wt').value : '';
+    const bp = calcGcvBonusPenalty(grade, gcv, rr, GCV_SC_DEFAULT);
+    if (cell('gcv_bonus_penalty_per_mt')) cell('gcv_bonus_penalty_per_mt').value = bp.rate == null ? '' : bp.rate;
+    if (cell('bonus_penalty')) cell('bonus_penalty').value = bp.total == null ? '' : bp.total;
   }
 });
 // Save every edited row in one go
@@ -1346,7 +1417,7 @@ $('alertModal').addEventListener('click', e => {
 /* ==================== DATA ENTRY: NEW RECORD ==================== */
 const ENTRY_OPT = {
   area: ['SECL','WCL','CCL','MCL'], unit: ['CPP','IPP','EAC'], tranch: ['I','II','III','IV','V','VI','VII','VIII','IX'],
-  grade: ['G-07','G-08','G-09','G-10','G-11','G-12','G-13','G-14','G-15'], box: ['N+NHL','BOXN','BOXNHL','BCN']
+  grade: ['Korba G10','Korba G11','Govinda G8','Govinda G9','Govinda G10','Govinda G11','NUSS G13','Laikera G13','Laikera G14','SSG11','SSG13'], box: ['N+NHL','BOXN','BOXNHL','BCN']
 };
 const ENTRY_SECTIONS = [
   { title: 'Basic Details', icon: 'fa-circle-info', fields: [
@@ -1397,6 +1468,8 @@ const ENTRY_SECTIONS = [
     { key: 'grade', label: 'Grade', type: 'select', options: ENTRY_OPT.grade },
     { key: 'landed_cost', label: 'Landed cost', type: 'number', step: 0.01, unit: '₹' },
     { key: 'declared_grade', label: 'Loading Declared Grade', type: 'select', options: ENTRY_OPT.grade, optname: 'grade' },
+    { key: 'gcv_bonus_penalty_per_mt', label: 'GCV Bonus/Penalty (₹ / MT)', type: 'calc', tag: 'auto' },
+    { key: 'bonus_penalty', label: 'Bonus / Penalty (total ₹)', type: 'calc', tag: 'auto' },
     { key: 'remarks', label: 'Remarks', type: 'text' } ]}
 ];
 
@@ -1418,7 +1491,11 @@ function buildEntryForm() {
       }).join('')}</div>
     </div>`).join('');
 
-  ['supply_box', 'load_box', 'ch_wt', 'rr_wt', 'freight'].forEach(k => $('f_' + k).addEventListener('input', recalcForm));
+  ['supply_box', 'load_box', 'ch_wt', 'rr_wt', 'freight', 'gcv_arb', 'grade', 'declared_grade'].forEach(k => {
+    const el = $('f_' + k);
+    if (el) el.addEventListener('input', recalcForm);
+    if (el) el.addEventListener('change', recalcForm);
+  });
   ['time_pt', 'time_ct', 'time_dot'].forEach(k => {
     const el = $('f_' + k);
     el.addEventListener('input', () => {
@@ -1447,6 +1524,12 @@ function recalcForm() {
   // Underload Charge = Underload Qty x Freight (0 when RR Wt is more than Ch Wt)
   const ulc = underloadCharge(ch, rr, $('f_freight').value);
   $('f_ul_ch').value = ulc == null ? '' : ulc;
+  // GCV Bonus / Penalty (Excel Col U + W)
+  const grade = ($('f_grade') && $('f_grade').value) || ($('f_declared_grade') && $('f_declared_grade').value) || '';
+  const gcv = $('f_gcv_arb') ? $('f_gcv_arb').value : '';
+  const bp = calcGcvBonusPenalty(grade, gcv, rr, GCV_SC_DEFAULT);
+  if ($('f_gcv_bonus_penalty_per_mt')) $('f_gcv_bonus_penalty_per_mt').value = bp.rate == null ? '' : bp.rate;
+  if ($('f_bonus_penalty')) $('f_bonus_penalty').value = bp.total == null ? '' : bp.total;
 }
 
 let entryReady = false;
@@ -1524,6 +1607,13 @@ function formRow() {
   row.ul_qty = $('f_ul_qty').value === '' ? null : +$('f_ul_qty').value;
   row.ul_ch = $('f_ul_ch').value === '' ? null : +$('f_ul_ch').value;
   row.sr_no = +$('f_sr_no').value || null;
+  // Always recalculate GCV bonus/penalty on save
+  {
+    const grade = row.grade || row.declared_grade || '';
+    const bp = calcGcvBonusPenalty(grade, row.gcv_arb, row.rr_wt, GCV_SC_DEFAULT);
+    row.gcv_bonus_penalty_per_mt = bp.rate;
+    row.bonus_penalty = bp.total;
+  }
   row.extra = { ...LOADED_EXTRA, ...customFormValues() };
   return row;
 }
@@ -1917,9 +2007,8 @@ async function computeDashboard(period = PERIOD) {
     out['svc' + key] = areaRecv * SERVICE_RATE;
     out['svc' + key + 'Mt'] = areaRr ? out['svc' + key] / areaRr : 0;
     out['gcvPos' + key] = sumOf(aR, r => r.gcv_adb) - sumOf(aR, r => r.gcv_arb);
-    const arb = aR.filter(r => r.gcv_arb != null && r.rr_wt != null);
-    const arbRr = sumOf(arb, r => r.rr_wt);
-    out[key.toLowerCase() + 'Gcv'] = arbRr ? sumProd(arb, 'gcv_arb', 'rr_wt') / arbRr : 0;
+    const arb = aR.filter(r => r.gcv_arb != null);
+    out[key.toLowerCase() + 'Gcv'] = arb.length ? sumOf(arb, r => r.gcv_arb) / arb.length : 0;
     const arbT = sumOf(aR, r => r.gcv_arb);
     out[key.toLowerCase() + 'GcvCost'] = arbT ? sumOf(aR, r => r.landed_cost) / arbT : 0;
   });
