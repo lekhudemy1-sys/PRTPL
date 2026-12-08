@@ -647,10 +647,10 @@ body:not(.unlocked) .pro-tab{display:none}
   </div>
   <div class="panel">
     <h2><i class="fas fa-scale-balanced"></i> Shortage / Excess Rate</h2>
-    <p class="muted">Each row says: if the shortage / excess % is up to this limit, the rate per MT is applied. Rows are checked from top to bottom, so keep the limits in increasing order.</p>
+    <p class="muted">Each row applies when the shortage / excess % is more than the first limit and up to the second limit. Leave the first limit empty for no lower limit. Any value outside all rows uses the rate below.</p>
     <div class="tbl-wrap" style="max-height:none;margin-top:.8rem"><table class="tbl" id="bandTbl"></table></div>
     <div class="form-grid" style="margin-top:1rem">
-      <div class="form-group"><label for="fAboveRate">Rate when above the last limit (₹ / MT)</label><input type="number" step="0.01" id="fAboveRate"></div>
+      <div class="form-group"><label for="fAboveRate">Rate outside all ranges (₹ / MT)</label><input type="number" step="0.01" id="fAboveRate"></div>
     </div>
   </div>
   <div class="panel">
@@ -827,7 +827,7 @@ document.querySelectorAll('[data-view-back]').forEach(b => b.addEventListener('c
 
 /* ==================== GLOBAL SETTINGS: formulas, notice ==================== */
 const DEFAULT_FORMULAS = {
-  bands: [[0.05, 5], [0.3, 0], [0.5, -1], [1, -2], [1.5, -3]],
+  bands: [[null, 0.05, 5], [0.05, 0.3, 0], [0.3, 0.5, -1], [0.5, 1, -2], [1, 1.5, -3]],
   aboveRate: -4,
   qtyPerRake: 3900,
   penaltyPct: 5
@@ -841,7 +841,19 @@ async function loadGlobal() {
     (data || []).forEach(r => {
       const v = r.field_value;
       if (r.field_key === 'f_bands') {
-        try { const b = JSON.parse(v); if (Array.isArray(b) && b.length) FORMULAS.bands = b.map(x => [Number(x[0]), Number(x[1])]); } catch (e) {}
+        try {
+          const b = JSON.parse(v);
+          if (Array.isArray(b) && b.length) {
+            let prev = null;
+            FORMULAS.bands = b.map(x => {
+              const row = x.length >= 3
+                ? [x[0] == null ? null : Number(x[0]), Number(x[1]), Number(x[2])]
+                : [prev, Number(x[0]), Number(x[1])]; // old format: [upTo, rate]
+              prev = row[1];
+              return row;
+            });
+          }
+        } catch (e) {}
       }
       if (r.field_key === 'f_above_rate') FORMULAS.aboveRate = Number(v);
       if (r.field_key === 'f_qty_per_rake') FORMULAS.qtyPerRake = Number(v);
@@ -854,15 +866,18 @@ async function loadGlobal() {
 }
 
 function shortageRate(s) {
-  for (const [upTo, rate] of FORMULAS.bands) if (s <= upTo) return rate;
+  for (const [lo, hi, rate] of FORMULAS.bands) {
+    if ((lo == null || s > lo) && s <= hi) return rate;
+  }
   return FORMULAS.aboveRate;
 }
 
 function renderFormulas() {
-  $('bandTbl').innerHTML = `<thead><tr><th>If shortage / excess is up to (%)</th><th>Rate (₹ / MT)</th></tr></thead><tbody>` +
+  $('bandTbl').innerHTML = `<thead><tr><th>Shortage / excess more than (%)</th><th>and up to (%)</th><th>Rate (₹ / MT)</th></tr></thead><tbody>` +
     FORMULAS.bands.map((b, i) => `<tr>
-      <td><input type="number" step="0.01" data-band="${i}" data-k="upTo" value="${b[0]}"></td>
-      <td><input type="number" step="0.01" data-band="${i}" data-k="rate" value="${b[1]}"></td>
+      <td><input type="number" step="0.01" placeholder="No lower limit" data-band="${i}" data-k="lo" value="${b[0] ?? ''}"></td>
+      <td><input type="number" step="0.01" data-band="${i}" data-k="hi" value="${b[1]}"></td>
+      <td><input type="number" step="0.01" data-band="${i}" data-k="rate" value="${b[2]}"></td>
     </tr>`).join('') + '</tbody>';
   $('fAboveRate').value = FORMULAS.aboveRate;
   $('fQtyPerRake').value = FORMULAS.qtyPerRake;
@@ -870,12 +885,20 @@ function renderFormulas() {
 }
 
 async function saveFormulas() {
-  const upTo = [], rate = [];
+  const inputRows = {};
   document.querySelectorAll('#bandTbl input[data-band]').forEach(inp => {
     const i = +inp.dataset.band;
-    if (inp.dataset.k === 'upTo') upTo[i] = Number(inp.value); else rate[i] = Number(inp.value);
+    (inputRows[i] = inputRows[i] || {})[inp.dataset.k] = inp.value;
   });
-  FORMULAS.bands = upTo.map((u, i) => [u, rate[i]]);
+  const bands = Object.keys(inputRows).map(Number).sort((a, b) => a - b).map(i => {
+    const r = inputRows[i];
+    return [r.lo === '' || r.lo == null ? null : Number(r.lo), Number(r.hi), Number(r.rate)];
+  });
+  if (bands.some(([lo, hi]) => lo != null && lo >= hi)) {
+    toast('In each row, the lower limit must be less than the upper limit', true);
+    return;
+  }
+  FORMULAS.bands = bands;
   FORMULAS.aboveRate = Number($('fAboveRate').value);
   FORMULAS.qtyPerRake = Number($('fQtyPerRake').value);
   FORMULAS.penaltyPct = Number($('fPenPct').value);
