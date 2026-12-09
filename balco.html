@@ -1,1209 +1,570 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="claude:viewport-fit-sides" content="cover">
-<title>PRTPL Dashboard Scene</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Grotesk:wght@400;500;700&display=swap">
+<meta charset="UTF-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PERFORMANCE METER AMM BALCO</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
-/* Design plan
-   Style: the Electron app's own look (dark purple sky, orange haze, diagonal mountains, dark highway, yellow lane lines).
-   Layout: fixed canvas scene behind the shared shell (top bar, dashboard content, demo controls).
-   Colour: app accents (orange #ff4d00, cyan #00e5ff, purple #a855f7) with a sky per time slot.
-   Type: Orbitron for headings and numbers, Space Grotesk for body text. */
-
-:root {
-  color-scheme: dark;
-  --orange: #ff4d00; --cyan: #00e5ff; --purple: #a855f7; --gold: #ffcc00;
-  --accent: #ff4d00;
-  --fg: #eeeeee; --muted: #9a9aab; --surface: rgba(255,255,255,.035); --line: rgba(255,255,255,.1);
-  --bg: #0a0a1a;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body {
-  font: 14px/1.5 'Space Grotesk', system-ui, sans-serif; color: var(--fg); min-height: 100vh;
-  background: var(--bg);
-  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 230px max(16px, env(safe-area-inset-left, 0px));
-}
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-.wrap { position: relative; z-index: 1; max-width: none; margin: 0; }
-h1, h2, h3, .brand, .label, .value, .navlinks a, .signout, .chip { font-family: 'Orbitron', 'Space Grotesk', sans-serif; }
-
-/* Top bar, same layout as the app: logo left, uppercase links right */
-.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 6px; }
-.logo { display: flex; align-items: center; gap: 10px; }
-.mark { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #ff7a3d, var(--orange)); display: grid; place-items: center; color: #111; font: 900 16px 'Orbitron', sans-serif; box-shadow: 0 0 18px rgba(255,77,0,.35); }
-.brand { font-weight: 900; letter-spacing: .18em; font-size: 16px; color: #fff; }
-.navlinks { display: flex; flex-wrap: wrap; gap: 18px; margin-left: auto; }
-.navlinks a { color: #bbb; text-decoration: none; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; padding: 6px 0; border-bottom: 2px solid transparent; }
-.navlinks a[aria-current="page"] { color: var(--orange); border-bottom-color: var(--orange); }
-.navlinks a:hover { color: #fff; }
-.signout { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(255,77,0,.6); background: transparent; color: var(--orange); cursor: pointer; }
-.signout:hover { background: var(--orange); color: #111; }
-
-/* Page head */
-.page-head { margin: 30px 0 22px; text-align: center; }
-.page-head h1 { font-size: clamp(34px, 6vw, 64px); font-weight: 900; letter-spacing: .08em; background: linear-gradient(90deg, #fff, var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
-.page-head p { margin: 8px 0 0; color: var(--muted); letter-spacing: .04em; }
-
-/* KPI and panels: dark glass, thin edges, like the app's cards */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-.card { min-width: 0; padding: 18px 20px; border-radius: 12px; background: rgba(12,10,20,.62); border: 1px solid var(--line); }
-.card .label { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
-.card .value { font-size: 26px; font-weight: 700; margin-top: 8px; color: #fff; font-variant-numeric: tabular-nums; }
-.card .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
-.card h3 { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: #fff; margin: 0 0 12px; font-weight: 700; }
-.list { list-style: none; padding: 0; margin: 0; }
-.list li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
-.list li:first-child { border-top: 0; }
-.pill { font-size: 11px; font-weight: 700; letter-spacing: .08em; padding: 3px 10px; border-radius: 6px; background: var(--gold); color: #1a1200; white-space: nowrap; }
-.pill.ok { background: #35d07f; color: #03160c; }
-.bars { display: grid; gap: 9px; }
-.bar { display: grid; grid-template-columns: 96px 1fr 70px; gap: 10px; align-items: center; font-size: 13px; }
-.bar i { display: block; height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--orange), var(--gold)); box-shadow: 0 0 10px rgba(255,77,0,.4); }
-.bar span:last-child { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-/* Winter night: frosted text and panels */
-body[data-frost="on"] .page-head h1 { background: linear-gradient(90deg, #ffffff, var(--cyan)); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 12px rgba(170,225,255,.55)); }
-body[data-frost="on"] .card { background: rgba(190,220,255,.07); border-color: rgba(190,225,255,.3); }
-body[data-frost="on"] .card .value, body[data-frost="on"] .card h3 { color: #f2faff; text-shadow: 0 0 10px rgba(170,215,255,.6); }
-
-/* Demo controls (not part of the app) */
-.demo { margin-top: 26px; padding: 16px; border-radius: 12px; background: rgba(12,10,20,.7); border: 1px dashed rgba(255,255,255,.18); }
-.demo h3 { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: #fff; margin: 0 0 12px; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
-.row .label { color: var(--muted); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; width: 72px; }
-.chip { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; padding: 8px 12px; border-radius: 8px; cursor: pointer; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #ddd; }
-.chip[aria-pressed="true"] { background: var(--orange); color: #111; border-color: transparent; font-weight: 700; }
-.chip:hover:not(:disabled) { border-color: var(--orange); color: #fff; }
-.chip:disabled { opacity: .35; cursor: not-allowed; }
-.status { font-size: 13px; color: var(--muted); }
-.notice { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; display: none; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; background: #15121f; color: #fff; font-size: 13px; border: 1px solid rgba(255,77,0,.5); }
-.notice.show { display: flex; }
-.notice button { font: inherit; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; padding: 6px 10px; border-radius: 6px; border: 0; background: var(--orange); color: #111; cursor: pointer; font-weight: 700; }
-
-@media (max-width: 620px) { .navlinks { margin-left: 0; gap: 12px; } .row .label { width: 100%; } }
-
-/* ---- Pages (preview) ---- */
-[hidden] { display: none !important; }
-.view { margin-top: 8px; }
-.sec-title { font: 700 13px 'Orbitron', sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #fff; margin: 0 0 14px; }
-.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-.panel { min-width: 0; padding: 18px 20px; border-radius: 12px; background: rgba(12,10,20,.62); border: 1px solid var(--line); }
-.nav-card { display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: var(--fg); transition: border-color .2s; }
-.nav-card:hover { border-color: var(--orange); }
-.nav-card .tag { font: 700 11px 'Orbitron', sans-serif; letter-spacing: .16em; color: var(--orange); text-transform: uppercase; }
-.nav-card h2 { font: 900 20px 'Orbitron', sans-serif; letter-spacing: .06em; margin: 0; color: #fff; text-transform: uppercase; }
-.nav-card p { margin: 0; color: var(--muted); font-size: 13px; }
-.nav-card .stat { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); letter-spacing: .06em; }
-.nav-card .stat b { display: block; font: 700 22px 'Orbitron', sans-serif; color: #fff; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.soon { border: 1px dashed rgba(255,255,255,.2); border-radius: 12px; padding: 18px; color: var(--muted); font-size: 13px; display: grid; place-items: center; min-height: 120px; }
-.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-.tabs .chip { font-size: 11px; }
-.row-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 13px; }
-.row-item:first-child { border-top: 0; }
-.row-item .k { color: var(--muted); }
-.switch { width: 42px; height: 24px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255,255,255,.12); position: relative; cursor: pointer; flex: none; padding: 0; }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #ddd; transition: left .2s; }
-.switch[aria-checked="true"] { background: var(--orange); border-color: transparent; }
-.switch[aria-checked="true"]::after { left: 20px; background: #111; }
-.btn { font: 700 11px 'Orbitron', sans-serif; letter-spacing: .12em; text-transform: uppercase; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,77,0,.6); background: transparent; color: var(--orange); cursor: pointer; }
-.btn:hover { background: var(--orange); color: #111; }
-.btn.solid { background: var(--orange); color: #111; border-color: transparent; }
-.btn.danger { border-color: rgba(255,80,80,.6); color: #ff7a7a; }
-.btn.danger:hover { background: #ff5a5a; color: #111; }
-.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.range { width: 100%; accent-color: var(--orange); }
-select.field { font: inherit; padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,.06); color: var(--fg); border: 1px solid var(--line); }
-table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.tbl th { text-align: left; font: 700 10px 'Orbitron', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
-table.tbl td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-table.tbl td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tbl-wrap { overflow-x: auto; }
-.pill.ok { background: #35d07f; color: #03160c; }
-.pill.warn { background: var(--gold); color: #1a1200; }
-.pill.err { background: #ff5a5a; color: #fff; }
-.pill.info { background: var(--cyan); color: #00161a; }
-.pill.role { background: rgba(255,255,255,.12); color: #fff; }
-.code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #ffb199; }
-.lock { display: none; place-items: center; text-align: center; padding: 56px 20px; border-radius: 14px; background: rgba(12,10,20,.7); border: 1px solid rgba(255,77,0,.45); }
-.lock h2 { font: 900 22px 'Orbitron', sans-serif; letter-spacing: .08em; margin: 0 0 8px; color: #fff; }
-.lock p { margin: 0 0 16px; color: var(--muted); }
-body[data-server="no"] .sec-body { display: none; }
-.sec-lock { display: none; place-items: center; text-align: center; padding: 56px 20px; border-radius: 14px; background: rgba(12,10,20,.7); border: 1px solid rgba(255,77,0,.45); }
-.sec-lock h2 { font: 900 22px 'Orbitron', sans-serif; letter-spacing: .08em; margin: 0 0 8px; color: #fff; }
-.sec-lock p { margin: 0 0 16px; color: var(--muted); }
-body[data-server="no"] .sec-lock { display: grid; }
-.toast { position: fixed; right: 16px; top: 16px; z-index: 6; display: none; padding: 10px 14px; border-radius: 10px; background: #15121f; border: 1px solid rgba(255,77,0,.5); color: #fff; font-size: 13px; }
-.toast.show { display: block; }
-.stat-big { font: 700 26px 'Orbitron', sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
-.muted { color: var(--muted); }
-.note { font-size: 12px; color: var(--muted); margin-top: 10px; }
-body[data-frost="on"] .sec-title, body[data-frost="on"] .nav-card h2, body[data-frost="on"] .stat-big, body[data-frost="on"] .lock h2 { color: #f2faff; text-shadow: 0 0 10px rgba(170,215,255,.55); }
-body[data-frost="on"] .panel, body[data-frost="on"] .nav-card { background: rgba(190,220,255,.07); border-color: rgba(190,225,255,.3); }
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600;700&display=swap");
+:root{--bg:#f4eee6;--card:#fffdf9;--line:#e8d9c8;--ink:#3b2a1a;--mute:#7a6550;--brown:#6b4c2a;--brown2:#8b6239;--head:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;--body:"Instrument Sans","Segoe UI",system-ui,sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+html{font-size:clamp(12px,.52vw + 8px,14.5px)}
+body{font-family:var(--body);color:var(--ink);min-height:100vh;line-height:1.4;overflow-x:hidden;background:var(--bg)}
+.sidebar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:100;display:flex;align-items:center;gap:1rem;background:rgba(59,42,26,.94);backdrop-filter:blur(12px);color:#f5ebe0;border-radius:999px;padding:.35rem .5rem .35rem 1rem;box-shadow:0 12px 32px -10px rgba(59,42,26,.5);max-width:calc(100% - 1.5rem)}
+.party-name{font:700 1.05rem var(--head);display:flex;align-items:center;gap:.45rem;color:#fff;white-space:nowrap}
+.party-name .dot{width:8px;height:8px;border-radius:50%;background:#d4a017;box-shadow:0 0 0 3px rgba(212,160,23,.25)}
+nav{display:flex;gap:.3rem}
+.nav-item{display:flex;align-items:center;gap:.4rem;padding:.45rem .85rem;border-radius:999px;color:#fff;font-weight:500;font-size:.85rem;white-space:nowrap;text-decoration:none}
+.nav-item.on{background:rgba(212,160,23,.25);box-shadow:inset 0 0 0 1px rgba(212,160,23,.4)}
+a.nav-item:hover{background:rgba(255,255,255,.12)}
+.main{max-width:1480px;margin:0 auto;padding:4.5rem 1.15rem 1.4rem}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-bottom:1.15rem;padding:1rem 1.4rem;border-radius:20px;color:#fff;background:radial-gradient(500px 200px at 90% 0,rgba(212,160,23,.32),transparent 70%),linear-gradient(120deg,var(--brown),var(--brown2) 55%,#a67c3d);box-shadow:0 18px 36px -18px rgba(59,42,26,.55)}
+.topbar h1{font:700 clamp(1.15rem,1.2vw + .75rem,1.7rem) var(--head);letter-spacing:-.02em}
+.period{font-size:.82rem;font-weight:500;color:#e8d5b5}
+.report-stamp{margin-left:auto;font-size:.8rem;font-weight:600;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:.4rem .95rem}
+.card{--c:#8b6239;--t:#f7f0e6;--l:#d4b896;--d:#5c3d1e;position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1rem 1.1rem .9rem;box-shadow:0 10px 24px -14px rgba(59,42,26,.25);overflow:hidden;margin-bottom:1rem}
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--c),var(--l))}
+.g{--c:#a67c3d;--t:#f8f1e4;--l:#e0c9a0;--d:#6b4c2a}.a{--c:#c48a3a;--t:#fdf6e9;--l:#e8c98a;--d:#8b5e1e}.r{--c:#b85c38;--t:#fdf0eb;--l:#e8b0a0;--d:#7a3020}.k{--c:#6b4c2a;--t:#f5efe6;--l:#c9b090;--d:#3b2a1a}
+.card-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.6rem;flex-wrap:wrap}
+.card-header h3{font:700 .95rem var(--head);display:flex;align-items:center;gap:.5rem}
+.card-header h3 i{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:.8rem;color:#fff;background:linear-gradient(135deg,var(--c),var(--d))}
+.metric-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.38rem .2rem;border-bottom:1px dashed var(--line);border-radius:9px}
+.metric-row:last-child{border-bottom:0}
+.metric-label{flex:1;font-size:.78rem;font-weight:700}
+.metric-value{min-width:6.2rem;border-radius:10px;background:var(--t);font:700 .88rem var(--body);font-variant-numeric:tabular-nums;text-align:right;padding:.35rem .6rem;white-space:nowrap}
+.metric-value.neg{color:#9b2c1a;background:#fdeceb}
+.metric-value.hi{background:linear-gradient(120deg,var(--brown),var(--brown2));color:#f5ebe0}
+.pair{display:flex;gap:.3rem}.pair .metric-value:first-child{min-width:6.8rem}.pair .metric-value:last-child{min-width:5rem}
+.dual-head{display:flex;justify-content:flex-end;gap:.3rem;padding:0 .2rem .15rem}
+.dual-head span{font-size:.6rem;font-weight:700;text-transform:uppercase;color:var(--mute);text-align:center}
+.dual-head span:first-child{width:6.8rem}.dual-head span:last-child{width:5rem}
+.sub-title{margin:.7rem 0 .25rem;padding:.28rem .6rem;font-size:.65rem;font-weight:700;text-transform:uppercase;color:var(--c);background:var(--t);border-radius:999px;display:inline-block}
+.total-row{margin-top:.3rem;padding:.45rem .65rem;border-radius:12px;background:linear-gradient(120deg,var(--brown),var(--brown2))}
+.total-row .metric-label{color:#fff}.total-row .metric-value{background:rgba(255,230,180,.18);color:#ffe8b0}
+.area-table{width:100%;border-collapse:separate;border-spacing:4px}
+.area-table th{font:700 .68rem var(--body);color:#fff;background:var(--d);border-radius:8px;padding:.4rem}
+.area-table th:first-child{background:none}
+.row-label{font-size:.74rem;font-weight:700;text-align:left;padding:0 .2rem}
+.area-table .cell{border-radius:10px;background:var(--t);font:700 1rem var(--head);font-variant-numeric:tabular-nums;text-align:center;padding:.5rem .15rem}
+.avg-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem}
+.highlight-box{background:var(--t);border-radius:12px;padding:.45rem .5rem;text-align:center;border:1px solid var(--line)}
+.highlight-box .label{font-size:.62rem;font-weight:700;color:var(--mute)}.highlight-box .val{font:700 1.1rem var(--head)}
+.wrapx{overflow-x:auto;border-radius:12px;border:1px solid var(--line)}
+.mines-table,.trend-table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.mines-table{min-width:700px}.trend-table{min-width:880px}
+.mines-table th,.trend-table th{background:linear-gradient(120deg,var(--brown),var(--brown2));color:#fff;font-size:.68rem;text-transform:uppercase;font-weight:700;padding:.5rem .4rem;white-space:nowrap}
+.mines-table td,.trend-table td{border-bottom:1px solid var(--line);text-align:center;font-weight:700;font-size:.82rem;padding:.42rem .3rem;white-space:nowrap}
+.mines-table .row-label{padding:.42rem .65rem;min-width:10.5rem;background:#f7f0e6}
+.mines-table tbody tr:nth-child(even) td{background:#faf6f0}
+.trend-table td:first-child{text-align:left;color:var(--brown2)}
+.trend-table td.qtr{background:#f3e8d4;color:#5c3d1e}.trend-table td.low{background:#fdeceb;color:#9b2c1a}
+.trend-table tr.current{background:#f8f1e4}
+.upload-bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.btn{font:600 .8rem var(--body);border:0;border-radius:999px;padding:.5rem .95rem;background:linear-gradient(120deg,var(--brown),var(--brown2));color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem}
+.btn.ghost{background:#fff;color:var(--brown);box-shadow:inset 0 0 0 1px var(--line)}
+.month-pick{display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;font-weight:600;color:var(--brown)}
+.sel{font:600 .8rem var(--body);border:1px solid var(--line);border-radius:999px;padding:.4rem .8rem;background:#fff;color:var(--ink)}
+.upload-status{font-size:.78rem;color:var(--mute)}.upload-status.ok{color:#3d6b2a;font-weight:600}.upload-status.err{color:#9b2c1a;font-weight:600}
+.source-line{font-size:.8rem;font-weight:600;margin-top:.55rem}
+.upload-hint{font-size:.74rem;color:var(--mute);margin-top:.35rem;line-height:1.5}
+.grid-3{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:1rem}.grid-2{display:grid;grid-template-columns:1.45fr .95fr;gap:1rem}
+.grid-3>.card,.grid-2>.card{margin-bottom:0}.grid-3,.grid-2{margin-bottom:1rem}
+@media (max-width:1150px){.grid-3{grid-template-columns:1fr 1fr}.grid-3>.card:nth-child(3){grid-column:1/-1}}
+@media (max-width:780px){.grid-3,.grid-2{grid-template-columns:1fr}.sidebar{left:.4rem;right:.4rem;transform:none;border-radius:16px}.report-stamp{margin-left:0}}
+.footer-note{text-align:center;font-size:.78rem;color:var(--mute);padding:.5rem}
+@media print{.c-upload,.sidebar{display:none}.card{break-inside:avoid;box-shadow:none}}
+html{scroll-behavior:smooth}
+.filters{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin-bottom:.7rem}
+.f{display:flex;flex-direction:column;gap:.2rem;font-size:.72rem;font-weight:600;color:var(--mute)}
+.f .sel{border-radius:10px;min-width:8.5rem}
+.log-meta{display:flex;flex-wrap:wrap;gap:1.2rem;margin-bottom:.55rem;font-size:.8rem;color:var(--mute)}.log-meta b{color:var(--ink)}
+.log-wrap{overflow:auto;max-height:480px;border-radius:12px;border:1px solid var(--line)}
+.log-table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.log-table th{position:sticky;top:0;z-index:1;background:linear-gradient(120deg,var(--brown),var(--brown2));color:#fff;font-size:.66rem;text-transform:uppercase;font-weight:700;padding:.5rem .6rem;white-space:nowrap}
+.log-table td{padding:.35rem .6rem;text-align:center;font-size:.78rem;font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
+.log-table td.l{text-align:left}
+.log-table tbody tr:nth-child(even) td{background:#faf6f0}.log-table tbody tr:hover td{background:#f3e8d4}
+.log-empty{text-align:center;padding:1.4rem;color:var(--mute);font-size:.85rem}
 </style>
 </head>
-<body data-frost="off">
-<canvas id="scene" aria-hidden="true"></canvas>
-
-<div class="wrap">
-  <header class="topbar" aria-label="Main navigation">
-    <div class="logo"><span class="mark" aria-hidden="true">P</span><span class="brand">PRTPL</span></div>
-    <nav class="navlinks">
-      <a href="#dashboard" aria-current="page">Dashboard</a>
-      <a href="#navigation">Navigation</a>
-      <a href="#settings">Settings</a>
-      <a href="#security">Security</a>
-      <a href="#log">Log</a>
-    </nav>
-    <button class="signout" id="signout" type="button">Sign out</button>
-  </header>
-  <section class="demo" aria-label="Preview controls">
-    <h3>Preview controls (demo only)</h3>
-    <div class="row" id="seasonRow"><span class="label">Season</span></div>
-    <div class="row" id="timeRow"><span class="label">Time</span></div>
-    <div class="row">
-      <span class="label">Weather</span>
-      <button class="chip" id="snowNow" type="button">Snow burst</button>
-      <button class="chip" id="rainNow" type="button">Rain burst</button>
-      <button class="chip" id="sound" type="button" aria-pressed="false">Sound: off</button>
-      <button class="chip" id="live" type="button">Current time</button>
-      <button class="chip" id="fullscreen" type="button">Full screen</button>
-      <button class="chip" id="serverMode" type="button" aria-pressed="true">Security: server PC</button>
-    </div>
-    <div class="status" id="status"></div>
-  </section>
-
-  <section class="view" data-view="dashboard">
-  <section class="page-head">
-    <h1>Dashboard</h1>
-    <p>Fleet control centre · Updated 06 Dec 2026, 17:20 (example)</p>
-  </section>
-
-  <section class="kpis" aria-label="Key figures">
-    <div class="card"><div class="label">Expense this month</div><div class="value">₹ 14.2 L</div><div class="sub">Example figure</div></div>
-    <div class="card"><div class="label">Trips this month</div><div class="value">1,284</div><div class="sub">Example figure</div></div>
-    <div class="card"><div class="label">Km this month</div><div class="value">38,540</div><div class="sub">Example figure</div></div>
-    <div class="card"><div class="label">Vehicles</div><div class="value">168</div><div class="sub">Example figure</div></div>
-  </section>
-
-  <section class="two">
-    <div class="card">
-      <h3>Insurance expiring</h3>
-      <ul class="list">
-        <li><span>CG04JC1599</span><span class="pill">IN 6 DAYS</span></li>
-        <li><span>CG04HY0795</span><span class="pill">IN 19 DAYS</span></li>
-        <li><span>CG04PD3972</span><span class="pill ok">IN 74 DAYS</span></li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>Expense by in-charge</h3>
-      <div class="bars">
-        <div class="bar"><span>A. Singh</span><i style="width:82%"></i><span>₹ 5.8 L</span></div>
-        <div class="bar"><span>M. Singh</span><i style="width:64%"></i><span>₹ 4.5 L</span></div>
-        <div class="bar"><span>Ummed</span><i style="width:41%"></i><span>₹ 2.9 L</span></div>
-        <div class="bar"><span>Ganga</span><i style="width:24%"></i><span>₹ 1.7 L</span></div>
-      </div>
-    </div>
-  </section>
-
-  </section>
-
-  <section class="view" data-view="navigation" hidden>
-    <div class="grid3">
-      <a class="panel nav-card" href="#vehicle">
-        <span class="tag">Workspace 01</span><h2>Vehicle</h2>
-        <p>Register, drivers, in-charge changes, documents and insurance.</p>
-        <div class="stat">Vehicles on record<b>168</b></div>
-      </a>
-      <a class="panel nav-card" href="#maintenance">
-        <span class="tag">Workspace 02</span><h2>Maintenance</h2>
-        <p>Monthly expense sheets, diesel, chillar and month-end.</p>
-        <div class="stat">Open month<b>DEC 2026</b></div>
-      </a>
-      <a class="panel nav-card" href="#trip">
-        <span class="tag">Workspace 03</span><h2>Trip</h2>
-        <p>Daily trip entry by in-charge, with route colours.</p>
-        <div class="stat">Trips this month<b>1,284</b></div>
-      </a>
-    </div>
-    <div class="soon" style="margin-top:14px">More workspaces will appear here as they are added.</div>
-  </section>
-
-  <section class="view" data-view="settings" hidden>
-    <div class="grid2">
-      <div class="panel">
-        <h3 class="sec-title">Animation</h3>
-        <div class="row-item"><span>Background scene</span><button class="switch" role="switch" aria-checked="true" aria-label="Background scene"></button></div>
-        <div class="row-item"><span>Pause when PC is slow</span><button class="switch" role="switch" aria-checked="true" aria-label="Pause when slow"></button></div>
-        <div class="row-item"><span>Weather bursts (snow, rain)</span><button class="switch" role="switch" aria-checked="true" aria-label="Weather bursts"></button></div>
-        <div class="row-item"><span>Frame limit</span><select class="field"><option>30 fps</option><option>20 fps</option><option>15 fps</option></select></div>
-        <div class="row-item"><span>Follow Windows reduce-motion</span><button class="switch" role="switch" aria-checked="false" aria-label="Reduce motion"></button></div>
-      </div>
-      <div class="panel">
-        <h3 class="sec-title">Theme</h3>
-        <div class="row-item"><span>Change with time and season</span><button class="switch" role="switch" aria-checked="true" aria-label="Auto theme"></button></div>
-        <div class="row-item"><span>Fixed theme</span><select class="field"><option>Night</option><option>Dawn</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
-        <div class="row-item"><span>Ambient sound volume</span><input class="range" type="range" min="0" max="100" value="20" style="max-width:160px"></div>
-        <div class="row-item"><span>Preview text colour</span><span class="muted">Auto (follows theme)</span></div>
-      </div>
-      <div class="panel">
-        <h3 class="sec-title">Storage</h3>
-        <div class="row-item"><span class="k">Cache</span><span>42 MB</span></div>
-        <div class="row-item"><span class="k">Local data (Maintenance role)</span><span>18 MB</span></div>
-        <div class="row-item"><span class="k">Last sync</span><span>06 Dec 2026, 17:10 · Success</span></div>
-        <div class="row-item"><span class="k">Ask before syncing</span><button class="switch" role="switch" aria-checked="true" aria-label="Ask before syncing"></button></div>
-        <div class="row-item"><span class="k">Changes waiting to sync</span><span class="pill warn">3</span></div>
-        <div class="row-item"><span class="k">Conflicts</span><span class="pill ok">None</span></div>
-        <div class="btn-row" style="margin-top:12px"><button class="btn solid" type="button">Sync now</button><button class="btn" type="button">Review changes</button><button class="btn" type="button">Clear cache</button><button class="btn danger" type="button">Clear local data</button></div>
-        <p class="note">Clearing local data asks for permission first and does not delete anything on the server.</p>
-      </div>
-      <div class="panel">
-        <h3 class="sec-title">Account</h3>
-        <div class="row-item"><span class="k">Signed in as</span><span>Vicky</span></div>
-        <div class="row-item"><span class="k">Role</span><span class="pill role">Maintenance</span></div>
-        <div class="row-item"><span class="k">Version</span><span>1.2.0 · up to date</span></div>
-        <div class="btn-row" style="margin-top:12px"><button class="btn" type="button">Check for updates</button></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="view" data-view="security" hidden>
-    <div class="sec-lock" role="note">
-      <div>
-        <h2>Only for server PC</h2>
-        <p>Security is available on the PRTPL server computer. Open PRTPL there to manage access, the server and the database.</p>
-        <button class="btn" type="button" data-go="dashboard">Back to dashboard</button>
-      </div>
-    </div>
-    <div class="sec-body">
-      <div class="tabs" data-tabgroup="sec">
-        <button class="chip" type="button" data-tab="access" aria-pressed="true">Access</button>
-        <button class="chip" type="button" data-tab="server" aria-pressed="false">Server</button>
-        <button class="chip" type="button" data-tab="database" aria-pressed="false">Database</button>
-      </div>
-      <div data-panel="access" class="panel">
-        <div class="btn-row" style="justify-content:space-between;margin-bottom:12px"><h3 class="sec-title" style="margin:0">Users and roles</h3><button class="btn solid" type="button">Add user</button></div>
-        <div class="tbl-wrap"><table class="tbl">
-          <thead><tr><th>Name</th><th>Role</th><th>Pages</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            <tr><td>Lekh</td><td><span class="pill role">Admin</span></td><td>All pages</td><td><span class="pill ok">Active</span></td><td><button class="btn" type="button">Edit</button></td></tr>
-            <tr><td>Vicky</td><td><span class="pill role">Maintenance</span></td><td>Maintenance, Trip (view)</td><td><span class="pill ok">Active</span></td><td><button class="btn" type="button">Edit</button></td></tr>
-            <tr><td>Raghu</td><td><span class="pill role">Trip</span></td><td>Trip, Vehicle</td><td><span class="pill ok">Active</span></td><td><button class="btn" type="button">Edit</button></td></tr>
-            <tr><td>Ummed</td><td><span class="pill role">Viewer</span></td><td>All pages (edit needs password)</td><td><span class="pill ok">Active</span></td><td><button class="btn" type="button">Edit</button></td></tr>
-          </tbody>
-        </table></div>
-        <h3 class="sec-title" style="margin-top:18px">Access requests</h3>
-        <div class="row-item"><span>Angad asked for <b>Maintenance</b> · 17:02</span><span class="btn-row"><button class="btn solid" type="button">Approve</button><button class="btn" type="button">Deny</button></span></div>
-      </div>
-      <div data-panel="server" class="panel" hidden>
-        <h3 class="sec-title">Server status</h3>
-        <div class="row-item"><span>PostgreSQL</span><span class="pill ok">Running</span></div>
-        <div class="row-item"><span>Local API (127.0.0.1:8787)</span><span class="pill ok">Running</span></div>
-        <div class="row-item"><span>Tunnel (remote access)</span><span class="pill ok">Running</span></div>
-        <div class="row-item"><span>Watchdog</span><span class="pill info">On · checks every 20 s</span></div>
-        <div class="btn-row" style="margin:14px 0"><button class="btn solid" type="button">Start all</button><button class="btn danger" type="button">Stop all</button></div>
-        <h3 class="sec-title" style="margin-top:16px">System check</h3>
-        <div class="row-item"><span>PostgreSQL installed</span><span class="pill ok">OK</span></div>
-        <div class="row-item"><span>Database “prtpl” found</span><span class="pill ok">OK</span></div>
-        <div class="row-item"><span>Port 8787 free</span><span class="pill ok">OK</span></div>
-        <div class="row-item"><span>cloudflared.exe</span><span class="pill warn">Not found · install with winget</span></div>
-        <div class="row-item"><span>Backup folder D:\PRTPL-Backup</span><span class="pill warn">Last write 2 days ago</span></div>
-      </div>
-      <div data-panel="database" class="panel" hidden>
-        <h3 class="sec-title">Database</h3>
-        <div class="grid3" style="margin-bottom:14px">
-          <div class="panel"><div class="muted">Size</div><div class="stat-big">184 MB</div></div>
-          <div class="panel"><div class="muted">Vehicles</div><div class="stat-big">168</div></div>
-          <div class="panel"><div class="muted">Log rows</div><div class="stat-big">4,702</div></div>
-        </div>
-        <div class="row-item"><span class="k">Database</span><span>prtpl (PostgreSQL 16)</span></div>
-        <div class="row-item"><span class="k">Last backup</span><span>06 Dec 2026, 17:00</span></div>
-        <div class="row-item"><span class="k">Backup file for developer</span><span>D:\PRTPL-Backup\prtpl-live.db</span></div>
-        <div class="btn-row" style="margin-top:12px"><button class="btn solid" type="button">Back up now</button></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="view" data-view="log" hidden>
-    <div class="tabs" data-tabgroup="log">
-      <button class="chip" type="button" data-tab="activity" aria-pressed="true">Activity</button>
-      <button class="chip" type="button" data-tab="errors" aria-pressed="false">Errors</button>
-      <button class="chip" type="button" data-tab="sync" aria-pressed="false">Sync</button>
-      <button class="chip" type="button" data-tab="access" aria-pressed="false">Access</button>
-      <button class="chip" type="button" data-tab="updates" aria-pressed="false">Updates</button>
-    </div>
-    <div data-panel="activity" class="panel">
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Time</th><th>User</th><th>Page</th><th>What happened</th></tr></thead>
-        <tbody>
-          <tr><td class="num">17:10</td><td>Vicky</td><td>Maintenance</td><td>Saved 4 expense rows for DEC 2026</td></tr>
-          <tr><td class="num">16:48</td><td>Raghu</td><td>Trip</td><td>Added 12 trips for CG04JC1599 (Gevra – Kothari)</td></tr>
-          <tr><td class="num">16:31</td><td>Lekh</td><td>Vehicle</td><td>In-charge changed: CG04HY0795 A. Singh → M. Singh from 11 Dec</td></tr>
-          <tr><td class="num">15:02</td><td>Ummed</td><td>Vehicle</td><td>Viewed insurance list</td></tr>
-        </tbody>
-      </table></div>
-    </div>
-    <div data-panel="errors" class="panel" hidden>
-      <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Time</th><th>Code</th><th>Page</th><th>Message</th><th>Sent to admin</th></tr></thead>
-        <tbody>
-          <tr><td class="num">16:05</td><td class="code">E-SYNC-2107</td><td>Maintenance</td><td>Sync stopped: server did not answer in 30 s. Local changes kept.</td><td><span class="pill ok">Sent</span></td></tr>
-          <tr><td class="num">11:20</td><td class="code">E-DB-1042</td><td>Trip</td><td>Could not save trip: vehicle CG04JC9999 is not in the vehicle list.</td><td><span class="pill warn">Not sent</span></td></tr>
-          <tr><td class="num">09:12</td><td class="code">E-NET-0310</td><td>Dashboard</td><td>Server offline. Showing last synced data (06 Dec, 08:40).</td><td><span class="pill ok">Sent</span></td></tr>
-        </tbody>
-      </table></div>
-    </div>
-    <div data-panel="sync" class="panel" hidden>
-      <div class="row-item"><span>Last sync</span><span>06 Dec 2026, 17:10 · Success</span></div>
-      <div class="row-item"><span>Pending local changes</span><span class="pill warn">3 waiting</span></div>
-      <div class="row-item"><span>Conflicts</span><span class="pill ok">None</span></div>
-    </div>
-    <div data-panel="access" class="panel" hidden>
-      <div class="row-item"><span>Vicky signed in</span><span>06 Dec · 09:02</span></div>
-      <div class="row-item"><span>Angad asked for Maintenance access</span><span class="pill warn">Waiting</span></div>
-      <div class="row-item"><span>Raghu access to Trip granted</span><span class="pill ok">Granted</span></div>
-    </div>
-    <div data-panel="updates" class="panel" hidden>
-      <div class="row-item"><span>Version 1.2.0 installed</span><span>04 Dec · 02:26</span></div>
-      <div class="row-item"><span>Version 1.1.0 installed</span><span>21 Nov · 10:04</span></div>
-    </div>
-  </section>
-
-  <section class="view" data-view="vehicle" hidden><div class="soon">Vehicle page has its own theme. It is not part of this preview.</div></section>
-  <section class="view" data-view="maintenance" hidden><div class="soon">Maintenance page has its own theme. It is not part of this preview.</div></section>
-  <section class="view" data-view="trip" hidden><div class="soon">Trip page has its own theme. It is not part of this preview.</div></section>
-
+<body>
+<div class="sidebar">
+  <div class="party-name"><span class="dot"></span> BALCO AMM</div>
+  <nav>
+    <span class="nav-item on"><i class="fas fa-gauge-high"></i> Performance Meter</span>
+    <a class="nav-item" href="#log"><i class="fas fa-list"></i> Rake Log</a>
+  </nav>
 </div>
 
-<div class="toast" id="toast" role="status"></div>
-<div class="notice" id="notice" role="status">
-  <span id="noticeText">Scene paused to keep this PC responsive.</span>
-  <button id="resume" type="button">Turn scene on</button>
-</div>
+<main class="main" id="main">
+  <div class="topbar">
+    <div>
+      <h1 id="title">PERFORMANCE METER AMM BALCO</h1>
+      <div class="period">AMM BALCO · live from the BB MIS workbook</div>
+    </div>
+    <label class="month-pick" style="color:#fff"><i class="fas fa-calendar-days"></i> Month <select id="monthSel" class="sel"></select></label>
+    <div class="report-stamp" id="stamp">Performance Report</div>
+  </div>
 
+  <div class="card a c-upload">
+    <div class="card-header"><h3><i class="fas fa-file-excel"></i> Data Update</h3><span class="upload-status" id="status"></span></div>
+    <div class="upload-bar">
+      <label class="btn"><i class="fas fa-file-import"></i> Upload MIS Workbook<input type="file" id="xlsFile" accept=".xlsm,.xlsx" hidden></label>
+      <span class="month-pick" title="Optional. Leave empty to read the month from the sheet title."><i class="fas fa-calendar-plus"></i> Save upload as <input type="month" id="upMonth" class="sel"></span>
+      <button class="btn ghost" id="btnPng"><i class="fas fa-image"></i> Download PNG</button>
+    </div>
+    <div class="source-line" id="source"></div>
+    <div class="upload-hint">Upload the BB MIS workbook (.xlsm / .xlsx) once per month. The month is read from the sheet title (for example SEPTEMBER' 2026) and saved under that month, so every month is kept. Uploading the same month again replaces only that month. Use the <b>Month</b> list at the top to view any saved month. To save a workbook under a different month, pick it in <b>Save upload as</b> before uploading. The rake log of all saved months is at the bottom of this page.</div>
+  </div>
+
+  <div class="grid-3" id="row1"></div>
+  <div class="grid-3" id="row2"></div>
+  <div class="grid-2" id="row3"></div>
+
+  <div class="card g">
+    <div class="card-header"><h3><i class="fas fa-chart-line"></i> Monthly Trend</h3></div>
+    <div class="wrapx"><table class="trend-table"><thead><tr>
+      <th>Month</th><th>Rs.Per GCV Cost</th><th>Per Day Qty.</th><th>WT. GCV</th><th>Quarter</th><th>Quaterly Avg. Rs./- Gcv.</th><th>Quaterly Billing</th><th>Quaterly Avg. Qty.</th><th>AVG. WT. GCV</th><th>%</th>
+    </tr></thead><tbody id="trendBody"></tbody></table></div>
+  </div>
+  <div class="card k" id="log">
+    <div class="card-header"><h3><i class="fas fa-list"></i> MIS Rake Dispatch Log</h3></div>
+    <div class="filters">
+      <label class="f">Month<select id="fMonth" class="sel"><option value="">All months</option></select></label>
+      <label class="f">From date<input type="date" id="fFrom" class="sel"></label>
+      <label class="f">To date<input type="date" id="fTo" class="sel"></label>
+      <label class="f">Unit<select id="fUnit" class="sel"><option value="">All units</option></select></label>
+      <label class="f">Siding<select id="fSiding" class="sel"><option value="">All sidings</option></select></label>
+      <label class="f">RR number<input type="search" id="fQ" class="sel" placeholder="Search"></label>
+      <button class="btn ghost" id="btnReset"><i class="fas fa-rotate-left"></i> Reset</button>
+      <button class="btn" id="btnCsv"><i class="fas fa-file-csv"></i> CSV</button>
+    </div>
+    <div class="log-meta"><span>Rows <b id="nRows">0</b></span><span>Net wt <b id="sNet">0</b></span><span>Received wt <b id="sRec">0</b></span></div>
+    <div class="log-wrap"><table class="log-table"><thead><tr id="logHead"></tr></thead><tbody id="logBody"><tr><td class="log-empty">Loading log…</td></tr></tbody></table></div>
+  </div>
+  <div class="footer-note">PERFORMANCE METER AMM BALCO · saved month by month in Supabase · BB MIS workbook</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SEASONS = [
-  { id: "winter",  label: "Winter",  months: "Nov–Feb", accent: "#00e5ff", glow: [14, 0, "rgba(0,229,255,.12)"] },
-  { id: "summer",  label: "Summer",  months: "Mar–Jun", accent: "#ff4d00", glow: [86, 0, "rgba(255,77,0,.16)"] },
-  { id: "monsoon", label: "Monsoon", months: "Jul–Oct", accent: "#a855f7", glow: [50, 100, "rgba(168,85,247,.14)"] }
-];
-const TIMES = [
-  { id: "night",     label: "Night",     hours: "8 pm – 4 am",  sky: ["#020208", "#0a0a18", "#0f0a12"], dark: true },
-  { id: "dawn",      label: "Dawn",      hours: "4 am – 8 am",  sky: ["#140e26", "#3a1f2e", "#7a3320"], dark: true },
-  { id: "morning",   label: "Morning",   hours: "8 am – 12 pm", sky: ["#0d1830", "#2a2448", "#5a3426"], dark: true },
-  { id: "afternoon", label: "Afternoon", hours: "12 pm – 4 pm", sky: ["#0b1024", "#1a1530", "#3a2418"], dark: true },
-  { id: "evening",   label: "Evening",   hours: "4 pm – 8 pm",  sky: ["#0a0a1a", "#1a1025", "#2a1a15", "#1a0a08"], dark: true }
-];
-const CELESTIAL = {
-  night:     { x:.80, y:.20, type:"moon" },
-  dawn:      { x:.12, y:.56, type:"sun" },
-  morning:   { x:.30, y:.26, type:"sun" },
-  afternoon: { x:.70, y:.18, type:"sun" },
-  evening:   { x:.88, y:.46, type:"sun" }
-};
-const SUN_COL = { dawn:"#ff7a3d", morning:"#ffb36b", afternoon:"#ffd27a", evening:"#ff4d00" };
-const CAR_COLS = ["#ff4d00","#00e5ff","#a855f7","#ffcc00","#e8e8ee","#3b82f6","#22c55e"];
-
-const body = document.body, cvs = document.getElementById("scene"), ctx = cvs.getContext("2d");
-const seasonRow = document.getElementById("seasonRow"), timeRow = document.getElementById("timeRow");
-const statusEl = document.getElementById("status"), noticeEl = document.getElementById("notice");
-const snowBtn = document.getElementById("snowNow"), rainBtn = document.getElementById("rainNow"), soundBtn = document.getElementById("sound");
-
-const rand = (a, b) => a + Math.random() * (b - a);
-let W = 0, H = 0, DPR = 1, roadTop = 0, roadH = 0, sc = 1;
-const S = { season:"winter", time:"night", kind:null, burst:null, nextBurst:0, intensity:0,
-  sunX:.8, sunY:.2, sunType:"moon", stars:[], flakes:[], drops:[], embers:[], vehicles:[], peaks:[],
-  sound:false, sceneOff:false, spawnT:0 };
-
-function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 1.5);
-  W = window.innerWidth; H = window.innerHeight;
-  cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  roadH = Math.max(120, Math.min(190, H * 0.22));
-  roadTop = H - roadH; sc = roadH / 160;
-  S.stars = Array.from({ length: 40 }, () => ({ x: rand(0, W), y: rand(0, roadTop * .7), r: rand(.5, 1.4), p: rand(0, 6.3) }));
-  S.flakes = Array.from({ length: 45 }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(1, 2.4), v: rand(28, 58), ph: rand(0, 6.3) }));
-  S.drops = Array.from({ length: 90 }, () => ({ x: rand(0, W), y: rand(0, H), l: rand(10, 18) }));
-  S.embers = Array.from({ length: 18 }, () => ({ x: rand(0, W), y: rand(0, roadTop), r: rand(.8, 1.8), v: rand(8, 22), ph: rand(0, 6.3) }));
-  S.peaks = makePeaks();
-  if (S.vehicles.length === 0) S.vehicles = Array.from({ length: 3 }, () => newVehicle(true));
-  buildSprites();
-}
-
-// Diagonal mountain band, like the app's chevrons, drawn once per resize
-function makePeaks() {
-  const pts = [], step = Math.max(90, W / 9);
-  for (let x = -step; x <= W + step * 2; x += step) pts.push({ x, h: rand(.55, 1) });
-  return pts;
-}
-function drawMountains(t) {
-  const base = roadTop, top = roadTop - roadH * 1.9, off = (t * 6) % (W * .5);
-  ctx.fillStyle = "rgba(13,13,22,.85)";
-  ctx.beginPath(); ctx.moveTo(-40, base);
-  for (let i = 0; i < S.peaks.length; i++) {
-    const p = S.peaks[i], x = p.x - off, y = base - (base - top) * p.h * .6;
-    ctx.lineTo(x, y);
-    ctx.lineTo(x + W * .045, base - (base - top) * .2);
-  }
-  ctx.lineTo(W + 80, base); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "rgba(18,18,28,.85)";
-  ctx.beginPath(); ctx.moveTo(-40, base);
-  for (let i = 0; i < S.peaks.length; i++) {
-    const p = S.peaks[i], x = p.x - off * .6 + 50, y = base - (base - top) * p.h * .35;
-    ctx.lineTo(x, y); ctx.lineTo(x + W * .03, base - (base - top) * .05);
-  }
-  ctx.lineTo(W + 80, base); ctx.closePath(); ctx.fill();
-}
-
-// ---- Vehicles: cars and trucks only ----
-const CAR_SVG = `<svg viewBox="0 0 700 300" xmlns="http://www.w3.org/2000/svg">
-
-<defs>
-  <linearGradient id="paint" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stop-color="#66e0ff"/>
-    <stop offset="20%" stop-color="#159bff"/>
-    <stop offset="48%" stop-color="#0864c9"/>
-    <stop offset="75%" stop-color="#03418f"/>
-    <stop offset="100%" stop-color="#001e50"/>
-  </linearGradient>
-
-  <linearGradient id="window" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stop-color="#203d59"/>
-    <stop offset="45%" stop-color="#08131f"/>
-    <stop offset="100%" stop-color="#172c42"/>
-  </linearGradient>
-
-  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#f5faff"/>
-    <stop offset="50%" stop-color="#8798a9"/>
-    <stop offset="100%" stop-color="#263444"/>
-  </linearGradient>
-
-  <filter id="shadow">
-    <feGaussianBlur stdDeviation="7"/>
-  </filter>
-</defs>
-
-<!-- Shadow -->
-<ellipse cx="355" cy="247" rx="275" ry="17"
- fill="#000" opacity=".55" filter="url(#shadow)"/>
-
-<!-- Body -->
-<path d="
-M65 195
-L78 156
-Q87 135 120 127
-L190 113
-L252 57
-Q269 43 301 43
-L427 43
-Q454 44 477 66
-L535 120
-L604 136
-Q629 144 638 165
-L645 199
-Q646 216 626 222
-L87 222
-Q63 220 65 195Z"
-fill="url(#paint)" stroke="#7adfff" stroke-width="2"/>
-
-<!-- Roof/windows -->
-<path d="
-M205 112
-L267 62
-Q280 51 303 51
-L423 51
-Q447 53 466 72
-L513 115Z"
-fill="url(#window)" stroke="#8adfff" stroke-width="2"/>
-
-<!-- Window divider -->
-<path d="M361 53 L356 115"
-stroke="#54b9f4" stroke-width="4"/>
-
-<!-- Window highlights -->
-<path d="M277 64 L330 64 L325 78"
-fill="none" stroke="#8ddfff" stroke-width="2" opacity=".5"/>
-
-<path d="M379 63 L425 63 L456 83"
-fill="none" stroke="#8ddfff" stroke-width="2" opacity=".3"/>
-
-<!-- Body highlight -->
-<path d="M95 153 Q280 130 532 143"
-fill="none" stroke="#c2f5ff" stroke-width="3" opacity=".55"/>
-
-<!-- Lower sculpting -->
-<path d="M105 195 Q350 208 610 186"
-fill="none" stroke="#001b48" stroke-width="5" opacity=".7"/>
-
-<path d="M130 201 L550 201"
-fill="none" stroke="#66caff" stroke-width="2" opacity=".6"/>
-
-<!-- Doors -->
-<path d="M240 119 L226 201 M440 118 L454 201"
-stroke="#003f84" stroke-width="2"/>
-
-<!-- Door handles -->
-<rect x="273" y="139" width="28" height="5" rx="2.5" fill="#b6eaff"/>
-<rect x="472" y="139" width="28" height="5" rx="2.5" fill="#b6eaff"/>
-
-<!-- Front light -->
-<path d="M604 151 L631 162 L632 174 L601 169Z"
-fill="#e9ffff" stroke="#76eaff" stroke-width="2"/>
-
-<path d="M608 161 L628 167"
-stroke="#fff" stroke-width="3"/>
-
-<!-- Rear light -->
-<path d="M76 158 L91 151 L100 166 L88 176 L73 173Z"
-fill="#ff3151"/>
-
-<path d="M77 165 L91 160"
-stroke="#ffb3c1" stroke-width="3"/>
-
-<!-- Grille -->
-<path d="M635 179 L642 192 L620 194 L617 181Z"
-fill="#091522" stroke="#647b95"/>
-
-<path d="M621 185 L636 185 M620 189 L637 189"
-stroke="#879aaf" stroke-width="1"/>
-
-<!-- Wheels -->
-<g>
-  <circle cx="190" cy="215" r="48" fill="#080b10"/>
-  <circle cx="190" cy="215" r="39" fill="#252e3a" stroke="#647486" stroke-width="3"/>
-  <circle cx="190" cy="215" r="30" fill="url(#rim)"/>
-  <circle cx="190" cy="215" r="20" fill="#202a36"/>
-
-  <g stroke="#dceeff" stroke-width="5">
-    <path d="M190 187 V205"/>
-    <path d="M190 225 V243"/>
-    <path d="M162 215 H180"/>
-    <path d="M200 215 H218"/>
-    <path d="M170 195 L183 208"/>
-    <path d="M197 222 L210 235"/>
-    <path d="M210 195 L197 208"/>
-    <path d="M183 222 L170 235"/>
-  </g>
-
-  <circle cx="190" cy="215" r="9" fill="#9eb8d0"/>
-  <circle cx="190" cy="215" r="4" fill="#273647"/>
-</g>
-
-<g>
-  <circle cx="535" cy="215" r="48" fill="#080b10"/>
-  <circle cx="535" cy="215" r="39" fill="#252e3a" stroke="#647486" stroke-width="3"/>
-  <circle cx="535" cy="215" r="30" fill="url(#rim)"/>
-  <circle cx="535" cy="215" r="20" fill="#202a36"/>
-
-  <g stroke="#dceeff" stroke-width="5">
-    <path d="M535 187 V205"/>
-    <path d="M535 225 V243"/>
-    <path d="M507 215 H525"/>
-    <path d="M545 215 H563"/>
-    <path d="M515 195 L528 208"/>
-    <path d="M542 222 L555 235"/>
-    <path d="M555 195 L542 208"/>
-    <path d="M528 222 L515 235"/>
-  </g>
-
-  <circle cx="535" cy="215" r="9" fill="#9eb8d0"/>
-  <circle cx="535" cy="215" r="4" fill="#273647"/>
-</g>
-
-<!-- Final gloss -->
-<path d="M111 181 Q330 190 594 177"
-fill="none" stroke="#6bbfff" stroke-width="1.5" opacity=".6"/>
-
-</svg>`;
-const TRUCK_SVG = `<svg viewBox="0 0 850 340" xmlns="http://www.w3.org/2000/svg">
-
-<defs>
-  <linearGradient id="truckPaint" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stop-color="#8beaff"/>
-    <stop offset="20%" stop-color="#229fff"/>
-    <stop offset="48%" stop-color="#0867cf"/>
-    <stop offset="75%" stop-color="#03428e"/>
-    <stop offset="100%" stop-color="#001b48"/>
-  </linearGradient>
-
-  <linearGradient id="trailerPaint" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stop-color="#e4f5ff"/>
-    <stop offset="30%" stop-color="#9ebbd6"/>
-    <stop offset="60%" stop-color="#6687a8"/>
-    <stop offset="100%" stop-color="#263c58"/>
-  </linearGradient>
-
-  <linearGradient id="truckGlass" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stop-color="#7be4ff"/>
-    <stop offset="40%" stop-color="#16364f"/>
-    <stop offset="100%" stop-color="#06101c"/>
-  </linearGradient>
-
-  <linearGradient id="wheelMetal" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#e8f5ff"/>
-    <stop offset="50%" stop-color="#71889f"/>
-    <stop offset="100%" stop-color="#253444"/>
-  </linearGradient>
-
-  <filter id="truckShadow">
-    <feGaussianBlur stdDeviation="7"/>
-  </filter>
-</defs>
-
-<!-- Ground shadow -->
-<ellipse cx="440" cy="292" rx="365" ry="20"
- fill="#000" opacity=".5" filter="url(#truckShadow)"/>
-
-<!-- Trailer -->
-<path d="M55 48
-         Q55 38 68 38
-         L545 38
-         Q558 38 558 51
-         L558 239
-         L55 239 Z"
- fill="url(#trailerPaint)"
- stroke="#d5f2ff" stroke-width="2"/>
-
-<!-- Trailer top highlight -->
-<path d="M70 51 L540 51"
- stroke="#ffffff" stroke-width="3" opacity=".7"/>
-
-<!-- Trailer side reflections -->
-<path d="M65 75 L550 75"
- stroke="#ffffff" stroke-width="1.5" opacity=".3"/>
-
-<path d="M65 213 L550 213"
- stroke="#112b47" stroke-width="4" opacity=".6"/>
-
-<!-- Trailer lower rail -->
-<rect x="65" y="240" width="492" height="13"
- rx="3" fill="#172b42"/>
-
-<path d="M68 242 H550"
- stroke="#9bdcff" stroke-width="2"/>
-
-<!-- Cab body -->
-<path d="M558 102
-         L635 102
-         Q650 102 663 119
-         L711 183
-         Q721 196 721 214
-         L721 253
-         L550 253
-         L550 122
-         Q550 102 558 102 Z"
- fill="url(#truckPaint)"
- stroke="#73dfff" stroke-width="2"/>
-
-<!-- Cab roof -->
-<path d="M563 105
-         L625 105
-         Q643 105 653 120
-         L678 151
-         L563 151 Z"
- fill="url(#truckGlass)"
- stroke="#b4edff" stroke-width="2"/>
-
-<!-- Windshield reflection -->
-<path d="M575 110 L613 110 L604 143 L570 143 Z"
- fill="#ffffff" opacity=".12"/>
-
-<!-- Windshield divider -->
-<path d="M624 106 L624 151"
- stroke="#1c5d92" stroke-width="4"/>
-
-<!-- Side window -->
-<path d="M634 108
-         Q646 109 654 121
-         L676 151
-         L634 151 Z"
- fill="url(#truckGlass)"
- stroke="#7edcff" stroke-width="2"/>
-
-<!-- Cab door -->
-<path d="M563 157 L633 157 L636 251"
- fill="none" stroke="#034a99" stroke-width="2"/>
-
-<!-- Door handle -->
-<rect x="603" y="175" width="22" height="5"
- rx="2" fill="#c8efff"/>
-
-<!-- Side mirror -->
-<path d="M645 123 L663 116 L668 132 L651 137 Z"
- fill="#182c40" stroke="#8edfff" stroke-width="2"/>
-
-<path d="M651 130 L645 144"
- stroke="#7ddcff" stroke-width="4"/>
-
-<!-- Front grille -->
-<path d="M691 178 L714 184 L718 220 L693 223 Z"
- fill="#071522" stroke="#8bdcff" stroke-width="2"/>
-
-<g stroke="#91a9bd" stroke-width="2">
-  <path d="M696 190 H713"/>
-  <path d="M696 198 H714"/>
-  <path d="M696 206 H714"/>
-  <path d="M696 214 H714"/>
-</g>
-
-<!-- Headlights -->
-<path d="M679 167 L707 174 L712 184 L683 181 Z"
- fill="#e8ffff" stroke="#79e4ff" stroke-width="2"/>
-
-<path d="M684 174 L705 178"
- stroke="#fff" stroke-width="3"/>
-
-<!-- Front bumper -->
-<path d="M688 224 L718 224 L721 243 L685 243 Z"
- fill="#263b50" stroke="#7aa5c6" stroke-width="2"/>
-
-<!-- Rear bumper -->
-<rect x="47" y="238" width="18" height="14"
- rx="3" fill="#25394d"/>
-
-<!-- Fuel tank -->
-<rect x="558" y="257" width="55" height="22"
- rx="5" fill="#9eb8cc" stroke="#d6edff" stroke-width="2"/>
-
-<path d="M565 263 H605"
- stroke="#506b84" stroke-width="3"/>
-
-<!-- Rear wheels -->
-<g>
-  <circle cx="135" cy="261" r="35" fill="#070b10"/>
-  <circle cx="135" cy="261" r="27" fill="#263444"
-    stroke="#73899e" stroke-width="3"/>
-  <circle cx="135" cy="261" r="20" fill="url(#wheelMetal)"/>
-  <circle cx="135" cy="261" r="12" fill="#233446"/>
-  <circle cx="135" cy="261" r="5" fill="#dceeff"/>
-
-  <circle cx="210" cy="261" r="35" fill="#070b10"/>
-  <circle cx="210" cy="261" r="27" fill="#263444"
-    stroke="#73899e" stroke-width="3"/>
-  <circle cx="210" cy="261" r="20" fill="url(#wheelMetal)"/>
-  <circle cx="210" cy="261" r="12" fill="#233446"/>
-  <circle cx="210" cy="261" r="5" fill="#dceeff"/>
-</g>
-
-<!-- Front wheels -->
-<g>
-  <circle cx="605" cy="261" r="35" fill="#070b10"/>
-  <circle cx="605" cy="261" r="27" fill="#263444"
-    stroke="#73899e" stroke-width="3"/>
-  <circle cx="605" cy="261" r="20" fill="url(#wheelMetal)"/>
-  <circle cx="605" cy="261" r="12" fill="#233446"/>
-  <circle cx="605" cy="261" r="5" fill="#dceeff"/>
-
-  <circle cx="675" cy="261" r="35" fill="#070b10"/>
-  <circle cx="675" cy="261" r="27" fill="#263444"
-    stroke="#73899e" stroke-width="3"/>
-  <circle cx="675" cy="261" r="20" fill="url(#wheelMetal)"/>
-  <circle cx="675" cy="261" r="12" fill="#233446"/>
-  <circle cx="675" cy="261" r="5" fill="#dceeff"/>
-</g>
-
-<!-- Trailer side light -->
-<rect x="53" y="175" width="6" height="13"
- rx="2" fill="#ff4059"/>
-
-<!-- Final body reflection -->
-<path d="M562 245 L685 245"
- stroke="#a6e9ff" stroke-width="2" opacity=".7"/>
-
-</svg>`;
-const truckImg = new Image();
-truckImg.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(TRUCK_SVG);
-let truckSprite = null;
-const carImg = new Image();
-carImg.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(CAR_SVG);
-let carSprite = null;
-function makeSprite(img, vbW, vbH, lengthPx) {
-  const k = lengthPx / vbW, c = document.createElement("canvas");
-  c.width = Math.ceil(vbW * k * DPR); c.height = Math.ceil(vbH * k * DPR);
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  return c;
-}
-function buildSprites() {
-  if (carImg.complete && carImg.naturalWidth) carSprite = makeSprite(carImg, 700, 300, 120 * sc);
-  if (truckImg.complete && truckImg.naturalWidth) truckSprite = makeSprite(truckImg, 850, 340, 150 * sc);
-}
-carImg.onload = buildSprites; truckImg.onload = buildSprites;
-
-const VEH = {
-  car1:   { w: .22, len: 120, vbW: 700, vbH: 300, gx: 355, gy: 263, front: 616, hy: 162 },
-  car2:   { w: .22, len: 118, vbW: 300, vbH: 140, gx: 150, gy: 130, front: 282, hy: 90, proc: "hatch" },
-  car3:   { w: .22, len: 132, vbW: 300, vbH: 140, gx: 150, gy: 130, front: 288, hy: 80, proc: "suv" },
-  truck1: { w: .18, len: 150, vbW: 850, vbH: 340, gx: 384, gy: 296, front: 700, hy: 178 },
-  truck2: { w: .16, len: 168, vbW: 300, vbH: 140, gx: 150, gy: 130, front: 292, hy: 96, proc: "tanker" }
-};
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.min(255, Math.round(((n >> 16) & 255) * f)), g = Math.min(255, Math.round(((n >> 8) & 255) * f)), b = Math.min(255, Math.round((n & 255) * f));
-  return `rgb(${r},${g},${b})`;
-}
-function gradFor(g, y0, y1, col) {
-  const gr = g.createLinearGradient(0, y0, 0, y1);
-  gr.addColorStop(0, shade(col, 1.3)); gr.addColorStop(.55, col); gr.addColorStop(1, shade(col, .5));
-  return gr;
-}
-function rrp(g, x, y, w, h, r) {
-  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
-}
-function wheelP(g, x, y, r) {
-  g.fillStyle = "#0b0c10"; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
-  g.fillStyle = "#9aa6b5"; g.beginPath(); g.arc(x, y, r * .6, 0, 6.3); g.fill();
-  g.fillStyle = "#2a2f38"; g.beginPath(); g.arc(x, y, r * .2, 0, 6.3); g.fill();
-}
-const GLASS = "#16364f";
-function drawHatch(g, col) {
-  g.fillStyle = gradFor(g, 66, 124, col); rrp(g, 20, 68, 260, 54, 16); g.fill();
-  g.fillStyle = shade(col, .8); g.beginPath(); g.moveTo(68, 72); g.quadraticCurveTo(90, 30, 126, 28); g.lineTo(200, 28); g.quadraticCurveTo(232, 32, 248, 72); g.closePath(); g.fill();
-  g.fillStyle = GLASS; g.beginPath(); g.moveTo(80, 70); g.quadraticCurveTo(96, 38, 126, 36); g.lineTo(148, 36); g.lineTo(148, 70); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(154, 70); g.lineTo(154, 36); g.lineTo(200, 36); g.quadraticCurveTo(222, 40, 236, 70); g.closePath(); g.fill();
-  g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2; g.beginPath(); g.moveTo(152, 72); g.lineTo(152, 114); g.stroke();
-  wheelP(g, 74, 110, 20); wheelP(g, 226, 110, 20);
-  g.fillStyle = "#fff6d6"; g.fillRect(274, 80, 6, 8);
-}
-function drawSuv(g, col) {
-  g.fillStyle = gradFor(g, 56, 118, col); rrp(g, 12, 56, 276, 64, 12); g.fill();
-  g.fillStyle = shade(col, .75); rrp(g, 50, 16, 200, 46, 12); g.fill();
-  g.fillStyle = GLASS; rrp(g, 62, 24, 80, 30, 6); g.fill(); rrp(g, 150, 24, 92, 30, 6); g.fill();
-  g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(14, 62, 272, 3);
-  g.fillStyle = "#1a1d24"; rrp(g, 12, 108, 276, 12, 5); g.fill();
-  wheelP(g, 72, 108, 22); wheelP(g, 230, 108, 22);
-  g.fillStyle = "#fff6d6"; g.fillRect(282, 70, 6, 10);
-}
-function drawTanker(g, col) {
-  g.fillStyle = "#1e2530"; g.fillRect(12, 110, 276, 8);
-  g.fillStyle = gradFor(g, 40, 112, "#e8edf3"); rrp(g, 14, 42, 214, 68, 30); g.fill();
-  g.fillStyle = col; g.fillRect(40, 62, 160, 14);
-  g.fillStyle = gradFor(g, 66, 124, col); rrp(g, 232, 60, 60, 52, 10); g.fill();
-  g.fillStyle = GLASS; g.fillRect(248, 68, 34, 22);
-  g.fillStyle = "#fff6d6"; g.fillRect(288, 86, 6, 8);
-  wheelP(g, 46, 112, 18); wheelP(g, 84, 112, 18); wheelP(g, 240, 112, 18);
-}
-const procCache = {};
-function procSprite(kind, col) {
-  const key = kind + col;
-  if (procCache[key]) return procCache[key];
-  const c = document.createElement("canvas"); c.width = 300; c.height = 140;
-  const g = c.getContext("2d");
-  if (kind === "hatch") drawHatch(g, col); else if (kind === "suv") drawSuv(g, col); else drawTanker(g, col);
-  procCache[key] = c; return c;
-}
-function newVehicle(initial) {
-  const r = Math.random(); let acc = 0, kind = "car1";
-  for (const k of ["car1", "car2", "car3", "truck1", "truck2"]) { acc += VEH[k].w; if (r < acc) { kind = k; break; } }
-  const dir = Math.random() < .5 ? 1 : -1, m = VEH[kind], isTruck = kind.startsWith("truck");
-  return {
-    kind, dir,
-    lane: dir > 0 ? roadTop + roadH * .31 : roadTop + roadH * .74,
-    x: initial ? rand(-100, W + 100) : (dir > 0 ? -m.len * sc - 20 : W + m.len * sc + 20),
-    speed: (isTruck ? 58 : 88) * rand(.85, 1.15) * sc,
-    color: CAR_COLS[Math.floor(Math.random() * CAR_COLS.length)]
-  };
-}
-function drawVehicle(v) {
-  const s = sc, dark = TIMES.find(x => x.id === S.time).dark, m = VEH[v.kind];
-  const L = m.len * s, f = L / m.vbW;
-  const canv = v.kind === "car1" ? carSprite : v.kind === "truck1" ? truckSprite : procSprite(m.proc, v.color);
-  ctx.fillStyle = "rgba(0,0,0,.35)";
-  ctx.beginPath(); ctx.ellipse(v.x, v.lane + 2 * s, L * .5, 5 * s, 0, 0, 6.3); ctx.fill();
-  if (!canv) return;
-  ctx.save();
-  ctx.globalAlpha = .7;
-  ctx.translate(v.x, v.lane); ctx.scale(v.dir, 1);
-  ctx.drawImage(canv, -m.gx * f, -m.gy * f, m.vbW * f, m.vbH * f);
-  if (dark) {
-    const hx = (m.front - m.gx) * f, hy = (m.hy - m.gy) * f;
-    const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, 40 * s);
-    g.addColorStop(0, "rgba(160,220,255,.45)"); g.addColorStop(1, "rgba(160,220,255,0)");
-    ctx.fillStyle = g; ctx.fillRect(hx - 40 * s, hy - 40 * s, 80 * s, 80 * s);
-  }
-  ctx.restore();
-}
-// Random traffic: about 10 vehicles a minute (a new one every 3–9 s, random), capped at 12 on the road
-function drawVehicles(dt) {
-  S.spawnT -= dt;
-  if (S.spawnT <= 0) { if (S.vehicles.length < 12) S.vehicles.push(newVehicle(false)); S.spawnT = rand(3, 9); }
-  for (const v of S.vehicles) v.x += v.dir * v.speed * dt;
-  S.vehicles = S.vehicles.filter(v => v.x > -400 && v.x < W + 400);
-  for (const v of S.vehicles) drawVehicle(v);
-}
-
-// ---- Scheduling: random weather bursts (demo: 8–12 s, 15–30 s apart; app: ~5 a week, 1–2 min) ----
-function updateBursts(now) {
-  const kind = S.season === "winter" && S.time === "night" ? "snow" : S.season === "monsoon" ? "rain" : null;
-  if (kind !== S.kind) { S.kind = kind; S.burst = null; S.nextBurst = now + rand(3, 8); }
-  if (!S.kind) { S.burst = null; return; }
-  if (S.burst && now > S.burst.until) S.burst = null;
-  if (!S.burst && now >= S.nextBurst) startBurst(S.kind, now);
-}
-function startBurst(kind, now) {
-  if (kind !== S.kind) return;
-  S.burst = { kind, until: now + rand(8, 12) };
-  S.nextBurst = S.burst.until + rand(15, 30);
-}
-
-// ---- Scene layers ----
-function drawSky(tp) {
-  const cols = TIMES.find(x => x.id === S.time).sky, g = ctx.createLinearGradient(0, 0, 0, roadTop);
-  cols.forEach((c, i) => g.addColorStop(i / (cols.length - 1), c));
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, roadTop);
-  // Orange haze on the horizon, as in the app
-  const hz = ctx.createRadialGradient(W * .5, roadTop, 0, W * .5, roadTop, W * .6);
-  hz.addColorStop(0, S.season === "winter" ? "rgba(0,229,255,.10)" : S.season === "monsoon" ? "rgba(168,85,247,.12)" : "rgba(255,77,0,.14)");
-  hz.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = hz; ctx.fillRect(0, 0, W, roadTop);
-}
-function drawStars(t) {
-  if (!TIMES.find(x => x.id === S.time).dark) return;
-  ctx.fillStyle = "#fff";
-  for (const s of S.stars) { ctx.globalAlpha = .3 + .3 * Math.sin(t * 1.3 + s.p); ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.3); ctx.fill(); }
-  ctx.globalAlpha = 1;
-}
-function drawCelestial() {
-  const x = S.sunX * W, y = S.sunY * roadTop;
-  if (S.sunType === "sun") {
-    const c = SUN_COL[S.time] || "#ffb36b";
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 150 * sc + 40);
-    g.addColorStop(0, hexA(c, .4)); g.addColorStop(1, hexA(c, 0));
-    ctx.fillStyle = g; ctx.fillRect(x - 220, y - 220, 440, 440);
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 26 * sc + 6, 0, 6.3); ctx.fill();
-  } else {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 90);
-    g.addColorStop(0, "rgba(200,215,255,.28)"); g.addColorStop(1, "rgba(200,215,255,0)");
-    ctx.fillStyle = g; ctx.fillRect(x - 120, y - 120, 240, 240);
-    ctx.fillStyle = "#eef3ff"; ctx.beginPath(); ctx.arc(x, y, 24, 0, 6.3); ctx.fill();
-    ctx.fillStyle = "rgba(120,130,170,.28)";
-    ctx.beginPath(); ctx.arc(x-8, y-6, 4, 0, 6.3); ctx.arc(x+6, y+7, 3, 0, 6.3); ctx.arc(x+5, y-9, 2, 0, 6.3); ctx.fill();
-  }
-}
-function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; }
-function drawEmbers(dt, t) {
-  if (S.season !== "summer") return; // embers only in summer, the orange season
-  ctx.fillStyle = "rgba(255,120,60,.6)";
-  for (const e of S.embers) {
-    e.y -= e.v * dt; e.x += Math.sin(e.ph + t) * 6 * dt;
-    if (e.y < 0) { e.y = roadTop; e.x = rand(0, W); }
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.3); ctx.fill();
-  }
-}
-function drawRoad(t) {
-  const g = ctx.createLinearGradient(0, roadTop, 0, H);
-  g.addColorStop(0, "#1f1f29"); g.addColorStop(1, "#101017");
-  ctx.fillStyle = g; ctx.fillRect(0, roadTop, W, roadH);
-  ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(0, roadTop, W, 3);
-  // Yellow dashed lane line with a soft glow, moving
-  const ly = roadTop + roadH * .53, dashL = 46 * sc, gapL = 34 * sc;
-  ctx.save();
-  const off = (t * 60 * sc) % (dashL + gapL);
-  ctx.fillStyle = "rgba(255,204,0,.22)";
-  for (let x = -off; x < W; x += dashL + gapL) ctx.fillRect(x - 2 * sc, ly - 2 * sc, dashL + 4 * sc, 7 * sc);
-  ctx.fillStyle = "#ffcc00";
-  for (let x = -off; x < W; x += dashL + gapL) ctx.fillRect(x, ly, dashL, 3 * sc);
-  ctx.restore();
-  // Edge line and lane separator
-  ctx.fillStyle = "rgba(255,255,255,.12)";
-  ctx.fillRect(0, roadTop + roadH * .07, W, 1.5);
-  ctx.fillRect(0, H - 2, W, 2);
-}
-function drawClouds() {}
-function drawWeather(dt) {
-  S.intensity += ((S.burst ? 1 : 0) - S.intensity) * Math.min(1, dt * 1.5);
-  if (S.kind === "snow" || (S.burst && S.burst.kind === "snow")) {
-    const n = Math.floor(S.flakes.length * S.intensity);
-    ctx.fillStyle = "rgba(235,248,255,.85)";
-    for (let i = 0; i < n; i++) {
-      const f = S.flakes[i];
-      f.y += f.v * sc * dt; f.x += Math.sin(f.ph + f.y * .01) * 12 * dt;
-      if (f.y > H) { f.y = -10; f.x = rand(0, W); }
-      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill();
+(function(){
+  const sb = window.supabase.createClient('https://gcedsyxvfmlyujhftiyf.supabase.co',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZWRzeXh2Zm1seXVqaGZ0aXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2Mjg5ODMsImV4cCI6MjExMDIwNDk4M30.QsFXFMT1zS62UIfdbgtpXJHEicCVglvXHqgvik5Q5Rk');
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const $ = id => document.getElementById(id);
+  let D = {}, meta = null, MONTHS = [];
+
+  /* ---------- card markup (generated from the lists below) ---------- */
+  const R = (l, c, f, x) => '<div class="metric-row ' + (x || '') + '"><span class="metric-label">' + l + '</span>' + (c.length > 1 ? '<div class="pair">' : '') +
+    c.map((k, i) => '<span class="metric-value' + (x === 'hi' ? ' hi' : '') + '" data-cell="' + k + '" data-fmt="' + (f[i] || f[0]) + '"></span>').join('') + (c.length > 1 ? '</div>' : '') + '</div>';
+  const CARD = (cls, ic, t, b) => '<div class="card ' + cls + '"><div class="card-header"><h3><i class="fas ' + ic + '"></i> ' + t + '</h3></div>' + b + '</div>';
+  const HEAD = (a, b) => '<div class="dual-head"><span>' + a + '</span><span>' + b + '</span></div>';
+  const SUB = t => '<div class="sub-title">' + t + '</div>';
+  const PAIRS = (rows, f1, f2, col) => rows.map(r => R(r[0], [col[0] + r[1], col[1] + r[1]], [f1 || r[2], f2 || r[3]], r[4])).join('');
+  const AREA = rows => '<table class="area-table"><thead><tr><th></th><th>ALL</th><th>CPP</th><th>E/A</th><th>IPP</th></tr></thead><tbody>' +
+    rows.map(r => '<tr><td class="row-label">' + r[0] + '</td>' + [...'KLMN'].map(c => '<td><div class="cell" data-cell="' + c + r[1] + '" data-fmt="' + r[2] + '"></div></td>').join('') + '</tr>').join('') + '</tbody></table>';
+  const BOX = (l, c, f) => '<div class="highlight-box"><div class="label">' + l + '</div><div class="val" data-cell="' + c + '" data-fmt="' + f + '"></div></div>';
+  const MINES = [['GCV (ARB)',26,'int'],['QUALITY DIFF. BETWEEN RAPID/ARB',27,'int'],['PERFORANCE ON GCV MINES WISE',28,'rs'],['Cost Rs. GCV Per Paisa (Mines Wise)',29,'rs3'],['SHORTAGE',30,'int'],['PUNITATIVE SUM (POL1, POL2, POLA..)',31,'rs'],['EHBC /FAUC /SD /TC CHARGES',32,'rs'],['ENHC CHARGES',33,'rs']];
+
+  $('row1').innerHTML =
+    CARD('', 'fa-bullseye', 'Key Positions',
+      R('PER DAY REQUIRED RAKE FOR TARGET 194', ['G5'], ['num2']) + R('PERFORMACE ON RAKE MATERLIZATION', ['G6'], ['pct1']) +
+      R('PERFORANCE ON GCV (GEVRA/KUS/DIP/MCK)', ['G7'], ['int']) + R('POSITION OF GCV FOR ACHIEVE TARGET', ['G8'], ['int']) +
+      R('POSITION OF GCV FOR CPP RAKES', ['G9'], ['int']) + R('POSITION OF GCV FOR IPP RAKES', ['G10'], ['int'])) +
+    CARD('g', 'fa-layer-group', 'UNIT', AREA([['TARGET OF MONTH',6,'int'],['RAKE LOADED TILL',8,'int'],['BALANCE RAKE',9,'int'],['ASKING PER DAY',10,'num2']])) +
+    CARD('g', 'fa-scale-balanced', 'SHORTAGE/EXCESS COAL',
+      '<div class="avg-grid">' + BOX('Average', 'R7', 'num2') + BOX('Normalised Qty. %', 'S6', 'num2') + '</div>' + SUB('Shortage/Excess MT · PER GCV COST') +
+      [['(CPP)_ Avg. Wt. GCV', 8], ['(EAC)_ Avg. Wt. GCV', 9], ['(IPP)_ Avg. Wt. GCV', 10]].map(r => R(r[0], ['T' + r[1], 'U' + r[1]], ['int', 'rs3'])).join('') +
+      R('AVG. WT. GCV (CPP+EAC)', ['Q8'], ['int'], 'hi'));
+
+  $('row2').innerHTML =
+    CARD('', 'fa-indian-rupee-sign', 'PARTICULERS · BILLINGS', HEAD('BILLINGS', 'PER MT') +
+      PAIRS([['PERFORANCE ON QUANTITY RECO',15],['PERFORANCE ON GCV RECO',16],['PERFORANCE ON SERVICE CHARGE (RAIL)',17],['PERFORANCE ON SERVICE CHARGE (ROAD)',18],['LOADING END DC CHARGES',19],['PROFORMANCE ON WAGONS SUPPLY',20],['TOTAL BILLING',21,0,0,'total-row']], 'rs', 'rs2', 'GH') +
+      R('EXPECTED BILLING OF THE MONTH', ['G22'], ['rs'], 'hi')) +
+    CARD('a', 'fa-train', 'Rake Performance', HEAD('Achive', 'Target') +
+      R('Per Day Rakes', ['M15', 'O15'], ['num2']) + R('Per Day Quantity', ['M17', 'O17'], ['int']) + R('Per GCV Cost', ['M19', 'O19'], ['rs3', 'rs2']) +
+      SUB('(CPP+E AUC) Summary') + R('(CPP+E AUC)_ Avg. CH.Wt.', ['V23'], ['int']) + R('(CPP+E AUC)_ Avg. RR.Wt.', ['V24'], ['int']) + R('(CPP+E AUC)_ per day RR Qty.', ['V25'], ['int'])) +
+    CARD('r', 'fa-triangle-exclamation', 'RAILWAY FREIGHT PENALTIES', HEAD('AMOUNT', 'PER MT') +
+      PAIRS([['UNDERLOAD CHARGE',15],['OVERLOAD CHARGE',16],['PUNITATIVE SUM',17],['EHBC/FAUC/TC',18],['ENHC CHARGES',19],['DEAD FREIGHT',20],['TOTAL PENALTY',21,0,0,'total-row']], 'rs', 'rs2', 'TU'));
+
+  $('row3').innerHTML =
+    CARD('k', 'fa-mountain', 'MINES', '<div class="wrapx"><table class="mines-table"><thead><tr><th>MINES</th><th>MCK</th><th>KMKA/NKCR/OKSR</th><th>JRGR/GPCK</th><th>DIPKA</th><th>SLOG</th><th>SLCC</th></tr></thead><tbody>' +
+      MINES.map(r => '<tr><td class="row-label">' + r[0] + '</td>' + [...'FHKMOQ'].map(c => '<td data-cell="' + c + r[1] + '" data-fmt="' + r[2] + '"></td>').join('') + '</tr>').join('') + '</tbody></table></div>') +
+    CARD('g', 'fa-calculator', 'COST MODEL FINANCIAL',
+      R('COST MODEL BILLING AS ON DATE :-', ['V28'], ['rs'], 'hi') + R('COST MODEL BILLING OF THE MONTH (EXPECTED):-', ['V29'], ['rs'], 'hi') + SUB('Status') +
+      R('RECEIVED WEIGHT UP TO :', ['H36', 'J36'], ['date', 'text']) + R('GCV RAPID UPTO:', ['O36', 'P36'], ['date', 'text']) + R('GCV ARB UPTO :', ['T36', 'V36'], ['date', 'text']));
+
+  /* ---------- formatting ---------- */
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  const num = (v, d) => v.toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const money = (v, d) => (v < 0 ? '-' : '') + '₹ ' + num(Math.abs(v), d);
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const toDate = s => new Date(Math.round((s - 25569) * 86400000));
+  const monthLabel = k => { const p = String(k).split('-'); return MON[+p[1] - 1] + ' ' + p[0]; };
+
+  function fmt(v, f) {
+    if (v === null || v === undefined || v === '') return '–';
+    if (f === 'text') return esc(v);
+    if (f === 'date') {
+      if (!isNum(v)) return esc(v);
+      const d = toDate(v);
+      return String(d.getUTCDate()).padStart(2,'0') + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + d.getUTCFullYear();
+    }
+    if (typeof v === 'string') {
+      const n = Number(v.replace(/[,₹\s]/g, ''));
+      if (v.trim() !== '' && isFinite(n)) v = n; else return esc(v);
+    }
+    if (!isNum(v)) return esc(String(v));
+    switch (f) {
+      case 'rs': return money(v, 0);
+      case 'rs2': return money(v, 2);
+      case 'rs3': return money(v, 3);
+      case 'int': return num(v, 0);
+      case 'pct1': return num(v * 100, 1) + '%';
+      case 'pct2': return num(v * 100, 2) + '%';
+      default: return num(v, 2);
     }
   }
-  if (S.kind === "rain" || (S.burst && S.burst.kind === "rain")) {
-    const n = Math.floor(S.drops.length * S.intensity);
-    ctx.strokeStyle = "rgba(190,200,255,.4)"; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const d = S.drops[i];
-      d.y += H * .9 * dt; d.x -= H * .1 * dt;
-      if (d.y > H) { d.y = -20; d.x = rand(0, W); }
-      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 2, d.y + d.l);
+
+  /* ---------- find each block by its heading, so a shifted sheet still works ---------- */
+  const colNum = s => { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+  const colName = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const parseRef = ref => { const m = /^([A-Z]+)(\d+)$/.exec(ref); return {c: colNum(m[1]), r: +m[2]}; };
+  const norm = s => String(s).replace(/\s+/g, ' ').trim().toLowerCase();
+  const BLOCKS = [
+    {a:'C3', t:'performance meter', prefix:true, rect:[3,3,3,3]},
+    {a:'C5', t:'PER DAY REQUIRED RAKE', prefix:true, rect:[3,7,5,10]},
+    {a:'H5', t:'UNIT', rect:[8,14,5,10]},
+    {a:'R5', t:'SHORTAGE/EXCESS COAL', rect:[17,21,5,10]},
+    {a:'C14', t:'PARTICULERS', rect:[3,8,14,22]},
+    {a:'K13', t:'Rake Performance', rect:[11,15,13,19]},
+    {a:'R13', t:'RAILWAY FREIGHT PENALTIES', rect:[18,22,13,25]},
+    {a:'C25', t:'MINES', rect:[3,17,25,33]},
+    {a:'S27', t:'COST MODEL FINANCIAL', rect:[19,22,27,29]},
+    {a:'E36', t:'RECEIVED WEIGHT UP TO :', rect:[5,22,36,37]}
+  ];
+  let OFF = [];
+  function computeOffsets() {
+    const cells = [];
+    for (const k of Object.keys(D)) {
+      const m = /^Dashboard!([A-Z]+)(\d+)$/.exec(k);
+      if (m && typeof D[k] === 'string') cells.push({c: colNum(m[1]), r: +m[2], t: norm(D[k])});
     }
-    ctx.stroke();
+    OFF = BLOCKS.map(b => {
+      const e = parseRef(b.a), want = norm(b.t);
+      let best = null, bd = 1e9;
+      cells.forEach(x => {
+        if (b.prefix ? x.t.startsWith(want) : x.t === want) {
+          const d = Math.abs(x.r - e.r) + Math.abs(x.c - e.c);
+          if (d < bd) { bd = d; best = x; }
+        }
+      });
+      return best ? {dc: best.c - e.c, dr: best.r - e.r, ok: true} : {dc: 0, dr: 0, ok: false};
+    });
   }
-}
-
-// ---- Loop: frame cap, pause when hidden, auto-off when slow ----
-let running = false, rafId = 0, last = 0, acc = 0, lastT = 0, slowFor = 0;
-const frameTimes = [];
-function frame(now) {
-  if (!running) return;
-  rafId = requestAnimationFrame(frame);
-  const raw = (now - last) / 1000; last = now;
-  frameTimes.push(raw); if (frameTimes.length > 60) frameTimes.shift();
-  if (frameTimes.length === 60) {
-    const avg = frameTimes.reduce((a, b) => a + b, 0) / 60;
-    slowFor = avg > .05 ? slowFor + raw : 0;
-    if (slowFor > 3) { autoOff(); return; }
+  function key(ref) {
+    if (ref.indexOf('!') >= 0) return ref;
+    const p = parseRef(ref);
+    const i = BLOCKS.findIndex(b => p.c >= b.rect[0] && p.c <= b.rect[1] && p.r >= b.rect[2] && p.r <= b.rect[3]);
+    const o = i >= 0 ? OFF[i] : {dc: 0, dr: 0};
+    return 'Dashboard!' + colName(p.c + o.dc) + (p.r + o.dr);
   }
-  acc += raw; if (acc < 1 / 30) return;
-  const dt = Math.min(acc, .1); acc = 0; lastT += dt;
-  draw(dt, lastT);
-}
-function draw(dt, t) {
-  updateBursts(t);
-  const c = CELESTIAL[S.time], k = Math.min(1, dt * 2);
-  S.sunX += (c.x - S.sunX) * k; S.sunY += (c.y - S.sunY) * k; S.sunType = c.type;
-  ctx.clearRect(0, 0, W, H);
-  drawSky(t); drawStars(t); drawCelestial(); drawMountains(t); drawEmbers(dt, t); drawRoad(t);
-  drawVehicles(dt, t); drawWeather(dt);
-  if (S.sound && ac && ac.state === "running") rainGain.gain.setTargetAtTime(S.burst && S.burst.kind === "rain" ? .03 : 0, ac.currentTime, .5);
-}
-function start() {
-  if (running || S.sceneOff) return;
-  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { lastT = performance.now() / 1000; draw(0, lastT); return; }
-  running = true; last = performance.now(); acc = 0; slowFor = 0; frameTimes.length = 0;
-  rafId = requestAnimationFrame(frame);
-}
-function stop() { running = false; cancelAnimationFrame(rafId); }
-function autoOff() {
-  stop(); S.sceneOff = true; noticeEl.classList.add("show");
-  document.getElementById("noticeText").textContent = "Scene paused to keep this PC responsive. The page works without it.";
-}
-document.getElementById("resume").addEventListener("click", () => { S.sceneOff = false; noticeEl.classList.remove("show"); start(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); else start(); });
 
-// ---- Ambient sound: low volume, generated in the browser, starts only on click ----
-let ac = null, humGain = null, rainGain = null;
-function setSound(on) {
-  S.sound = on;
-  soundBtn.setAttribute("aria-pressed", String(on));
-  soundBtn.textContent = "Sound: " + (on ? "on" : "off");
-  try {
-    if (on) {
-      if (!ac) {
-        ac = new (window.AudioContext || window.webkitAudioContext)();
-        const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-        const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        const hum = ac.createBufferSource(); hum.buffer = buf; hum.loop = true;
-        const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 300;
-        humGain = ac.createGain(); humGain.gain.value = .02;
-        hum.connect(lp).connect(humGain).connect(ac.destination); hum.start();
-        const rain = ac.createBufferSource(); rain.buffer = buf; rain.loop = true;
-        const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1800;
-        rainGain = ac.createGain(); rainGain.gain.value = 0;
-        rain.connect(hp).connect(rainGain).connect(ac.destination); rain.start();
+  /* ---------- render ---------- */
+  function renderValues() {
+    document.querySelectorAll('[data-cell]').forEach(el => {
+      const v = D[key(el.dataset.cell)];
+      el.innerHTML = fmt(v, el.dataset.fmt || 'num2');
+      if (el.classList.contains('metric-value')) el.classList.toggle('neg', isNum(v) && v < 0);
+    });
+    const t = D[key('C3')];
+    if (t) { const clean = String(t).replace(/\s+/g, ' ').trim(); $('title').textContent = clean; document.title = clean; }
+    $('stamp').textContent = 'Performance Report updated upto ' + fmt(D[key('N37')], 'date');
+  }
+
+  function renderTrend() {
+    let hdr = null;
+    for (const k of Object.keys(D)) {
+      const m = /^Dashboard!([A-Z]+)(\d+)$/.exec(k);
+      if (m && typeof D[k] === 'string' && norm(D[k]) === 'month') { hdr = {c: colNum(m[1]), r: +m[2]}; break; }
+    }
+    if (!hdr) { $('trendBody').innerHTML = '<tr><td colspan="10">' + (Object.keys(D).length ? 'Monthly trend table (header "Month") not found on the Dashboard sheet.' : 'No data loaded yet.') + '</td></tr>'; return; }
+    const get = (i, r) => D['Dashboard!' + colName(hdr.c + i) + r];
+    const rows = [];
+    for (let r = hdr.r + 1; r <= hdr.r + 200; r++) if (isNum(get(0, r))) rows.push(r);
+    const groups = [];
+    rows.forEach(r => { if (get(4, r) || !groups.length) groups.push([r]); else groups[groups.length - 1].push(r); });
+    const lastRow = rows[rows.length - 1];
+    let html = '';
+    groups.forEach(g => {
+      const r0 = g[0], span = g.length, af = get(9, r0);
+      g.forEach((r, k) => {
+        const d = toDate(get(0, r));
+        html += '<tr' + (r === lastRow ? ' class="current"' : '') + '><td>' + MON[d.getUTCMonth()] + '-' + String(d.getUTCFullYear()).slice(2) + '</td><td>' + fmt(get(1, r), 'rs3') + '</td><td>' + fmt(get(2, r), 'int') + '</td><td>' + fmt(get(3, r), 'int') + '</td>';
+        if (k === 0) {
+          html += '<td class="qtr" rowspan="' + span + '">' + esc(get(4, r0) || '–') + '</td><td class="qtr" rowspan="' + span + '">' + fmt(get(5, r0), 'rs3') +
+            '</td><td class="qtr" rowspan="' + span + '">' + fmt(get(6, r0), 'rs') + '</td><td class="qtr" rowspan="' + span + '">' + fmt(get(7, r0), 'int') +
+            '</td><td class="qtr" rowspan="' + span + '">' + fmt(get(8, r0), 'int') + '</td><td class="' + (isNum(af) && af < 1 ? 'low' : 'qtr') + '" rowspan="' + span + '">' + fmt(af, 'pct2') + '</td>';
+        }
+        html += '</tr>';
+      });
+    });
+    $('trendBody').innerHTML = html;
+  }
+
+  function renderSource() {
+    const miss = Object.keys(D).length ? BLOCKS.filter((b, i) => !OFF[i].ok).map(b => b.t) : [];
+    $('source').innerHTML = (meta ? 'Showing: <b>' + esc(meta.name) + '</b> · uploaded ' + esc(meta.when) : 'Nothing loaded yet') +
+      (miss.length ? ' · <span style="color:#9b2c1a">Could not locate heading: ' + esc(miss.join(', ')) + '</span>' : '');
+  }
+  function render() { computeOffsets(); renderValues(); renderTrend(); renderSource(); }
+  function setStatus(msg, cls) { const s = $('status'); s.textContent = msg; s.className = 'upload-status' + (cls ? ' ' + cls : ''); }
+
+  /* ---------- MIS RAKE DISPATCH sheet -> log rows ---------- */
+  // name:column:type  (s text, w text as shown in Excel, n number, d date)
+  const LOGMAP = ('sr_no:0:n,rake_date:1:d,siding:2:s,unit:3:s,tranch:4:s,fsa:5:s,date_of_allotment:6:w,seniority_no:7:s,pt_time:8:w,ct_time:9:w,dot_time:10:w,' +
+    'mines_loading_duration:11:w,supply_box:12:n,load_box:13:n,sick_box:14:n,balco_box_type:15:s,pcc:16:n,net_wt:17:n,received_wt:18:n,grn_qty:19:n,diff_qty:20:n,' +
+    'plant_excess_coal:21:n,avg_loading:22:n,gcv_arb:23:n,arb_tm_pct:24:n,ch_weight:25:n,rr_weight:26:n,rr_number:27:s,rr_date:28:w,overload_qty:29:n,underload_qty:30:n,' +
+    'push_back_charge:31:n,pol_charges:32:n,ehbc_fauc_tc:33:n,enhc_charge:34:n,total_freight:35:n,dead_freight_qty:36:n,dead_freight_charges:37:n,total_dc:48:n')
+    .split(',').map(x => x.split(':'));
+
+  function toISO(v) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+    const s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/.exec(s);
+    return m ? (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2,'0') + '-' + m[1].padStart(2,'0') : null;
+  }
+  const cNum = v => { if (v == null || v === '') return null; if (typeof v === 'number' && isFinite(v)) return v; const n = Number(String(v).replace(/[,₹\s]/g, '')); return isFinite(n) ? n : null; };
+  const cStr = v => (v == null || v === '') ? null : String(v).trim();
+
+  function parseLog(ws) {
+    if (!ws) return [];
+    const out = [], end = XLSX.utils.decode_range(ws['!ref'] || 'A1:AW200').e.r;
+    for (let r = 3; r <= end; r++) {   // data starts on Excel row 4
+      const at = c => ws[XLSX.utils.encode_cell({c, r})];
+      const raw = c => { const x = at(c); return x ? x.v : null; };
+      const shown = c => { const x = at(c); return x ? (x.w != null ? x.w : x.v) : null; };
+      if (raw(0) == null || raw(0) === '' || !cStr(raw(27))) continue;   // no serial / no RR number (total rows) -> skip
+      const row = {};
+      LOGMAP.forEach(([name, c, t]) => {
+        c = +c;
+        row[name] = t === 'n' ? cNum(raw(c)) : t === 'd' ? toISO(raw(c)) : t === 'w' ? cStr(shown(c)) : cStr(raw(c));
+      });
+      out.push(row);
+    }
+    return out;
+  }
+
+  /* ---------- months in Supabase ---------- */
+  // "...M/O  SEPTEMBER' 2026" -> "2026-09"
+  function detectMonth(data) {
+    const m = /([A-Za-z]{3,9})\W*(\d{4})\s*$/.exec(String(data['Dashboard!C3'] || '').trim());
+    if (!m) return null;
+    const i = MON.findIndex(x => x.toLowerCase() === m[1].slice(0, 3).toLowerCase());
+    return i < 0 ? null : m[2] + '-' + String(i + 1).padStart(2, '0');
+  }
+
+  async function saveMonth(dash, logRows, fileName, mk) {
+    const reportMonth = String(dash['Dashboard!C3'] || '').replace(/.*M\/O\s*/i, '').trim() || null;
+    const { error: dErr } = await sb.from('dashboard').upsert(
+      { month_key: mk, data: dash, source_file: fileName, report_month: reportMonth, updated_at: new Date().toISOString() }, { onConflict: 'month_key' });
+    if (dErr) throw dErr;
+    const { error: delErr } = await sb.from('mis_rake_log').delete().eq('month_key', mk);   // this month only
+    if (delErr) throw delErr;
+    for (let i = 0; i < logRows.length; i += 200) {
+      const { error } = await sb.from('mis_rake_log').insert(logRows.slice(i, i + 200).map(r => ({ ...r, source_file: fileName, month_key: mk })));
+      if (error) throw error;
+    }
+  }
+
+  async function loadMonths(pick) {
+    const { data, error } = await sb.from('dashboard').select('month_key').not('month_key', 'is', null).order('month_key', { ascending: false });
+    if (error) throw error;
+    MONTHS = (data || []).map(r => r.month_key);
+    const sel = $('monthSel');
+    sel.innerHTML = MONTHS.length ? MONTHS.map(k => '<option value="' + k + '">' + monthLabel(k) + '</option>').join('') : '<option value="">No months yet</option>';
+    if (pick && MONTHS.includes(pick)) sel.value = pick;
+    return sel.value;
+  }
+
+  async function showMonth(mk) {
+    setStatus('Loading ' + monthLabel(mk) + ' …');
+    try {
+      const { data, error } = await sb.from('dashboard').select('data, source_file, updated_at').eq('month_key', mk).maybeSingle();
+      if (error) throw error;
+      if (data && data.data) {
+        D = data.data;
+        meta = { name: data.source_file || 'Supabase', when: data.updated_at ? new Date(data.updated_at).toLocaleString('en-IN') : '' };
+        setStatus('Showing ' + monthLabel(mk) + ' from Supabase.', 'ok');
       }
-      ac.resume();
-    } else if (ac) { ac.suspend(); }
-  } catch (e) { soundBtn.textContent = "Sound unavailable"; }
-}
-soundBtn.addEventListener("click", () => setSound(!S.sound));
+    } catch (err) {
+      setStatus('Could not load ' + monthLabel(mk) + ': ' + (err.message || err), 'err');
+    }
+    render();
+  }
 
-// ---- Preview controls ----
-function setState(season, time) {
-  S.season = season; S.time = time;
-  const se = SEASONS.find(x => x.id === season), tm = TIMES.find(x => x.id === time);
-  body.style.setProperty("--accent", se.accent);
-  body.style.setProperty("--orange", se.accent);
-  body.dataset.frost = season === "winter" && time === "night" ? "on" : "off";
-  seasonRow.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === season)));
-  timeRow.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === time)));
-  const kind = season === "winter" && time === "night" ? "snow" : season === "monsoon" ? "rain" : null;
-  const kindText = kind === "snow" ? "Snow falls in random bursts (about 5 a week in the app)."
-    : kind === "rain" ? "Rain falls in random bursts (about 5 a week in the app)."
-    : "No weather in this season and time.";
-  statusEl.textContent = `${se.label} (${se.months}) · ${tm.label} (${tm.hours}). ${kindText}`;
-  snowBtn.disabled = kind !== "snow"; rainBtn.disabled = kind !== "rain";
-  const sp = CELESTIAL[time];
-  S.sunType = sp.type;
-  updateBursts(lastT);
-  S.nextBurst = Math.min(S.nextBurst, lastT + 3);
-}
-SEASONS.forEach(s => {
-  const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.dataset.v = s.id; b.textContent = s.label;
-  b.addEventListener("click", () => setState(s.id, S.time)); seasonRow.appendChild(b);
-});
-TIMES.forEach(t => {
-  const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.dataset.v = t.id; b.textContent = t.label;
-  b.addEventListener("click", () => setState(S.season, t.id)); timeRow.appendChild(b);
-});
-snowBtn.addEventListener("click", () => startBurst("snow", lastT));
-rainBtn.addEventListener("click", () => startBurst("rain", lastT));
-document.getElementById("live").addEventListener("click", () => {
-  const d = new Date(), m = d.getMonth() + 1, h = d.getHours();
-  setState(m >= 11 || m <= 2 ? "winter" : m <= 6 ? "summer" : "monsoon",
-    h >= 20 || h < 4 ? "night" : h < 8 ? "dawn" : h < 12 ? "morning" : h < 16 ? "afternoon" : "evening");
-});
-let resizeTimer = 0;
-window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 150); });
+  /* ---------- rake log (all saved months) ---------- */
+  const LABELS = '#,Date,Siding,Unit,Tranch,FSA,Date of Allotment,Seniority No,PT Time,CT Time,DOT Time,Mines Loading Duration,Supply Box,Load Box,Sick Box,Box Type,PCC,Net Wt,Received Wt,GRN Qty,Diff Qty,Plant Excess Coal,Avg Loading,GCV ARB,ARB TM %,Ch Wt,RR Wt,RR Number,RR Date,Overload Qty,Underload Qty,Push Back Charge,POL,EHBC/FAUC/TC,ENHC,Total Freight,Dead Freight Qty,Dead Freight Charges,Total DC'.split(',');
+  const LCOLS = LOGMAP.map((m, i) => ({n: m[0], h: LABELS[i], t: m[2] === 'n' ? 'n' : m[2] === 'd' ? 'd' : 't'}));
+  const DEC = n => /^(net_wt|received_wt|grn_qty|diff_qty|plant_excess_coal|avg_loading|ch_weight|rr_weight|overload_qty|underload_qty|dead_freight_qty)$/.test(n) ? 1 : n === 'arb_tm_pct' ? 2 : 0;
+  let LOG = [];
 
-
-// ---- Page switching (plain #hash, one preview page) ----
-const VIEWS = ["dashboard","navigation","settings","security","log","vehicle","maintenance","trip"];
-function showView() {
-  const want = (location.hash || "#dashboard").slice(1);
-  const v = VIEWS.includes(want) ? want : "dashboard";
-  document.querySelectorAll("[data-view]").forEach(el => { el.hidden = el.dataset.view !== v; });
-  document.querySelectorAll(".navlinks a").forEach(a => {
-    if (a.getAttribute("href") === "#" + v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  function logCell(r, c) {
+    const v = r[c.n];
+    if (v == null || v === '') return '–';
+    if (c.t === 't') return esc(v);
+    if (c.t === 'd') { const p = String(v).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : esc(v); }
+    const n = Number(v);
+    return isFinite(n) ? num(n, DEC(c.n)) : esc(v);
+  }
+  function logFiltered() {
+    const m = $('fMonth').value, u = $('fUnit').value, s = $('fSiding').value, a = $('fFrom').value, b = $('fTo').value, q = $('fQ').value.trim().toLowerCase();
+    return LOG.filter(r => {
+      const d = String(r.rake_date || '').slice(0, 10);
+      return (!m || r._m === m) && (!u || String(r.unit || '').toUpperCase() === u) && (!s || r.siding === s) &&
+        (!a || (d && d >= a)) && (!b || (d && d <= b)) && (!q || String(r.rr_number).toLowerCase().includes(q));
+    });
+  }
+  function renderLog() {
+    const rows = logFiltered(), sum = k => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+    $('nRows').textContent = rows.length + (rows.length !== LOG.length ? ' of ' + LOG.length : '');
+    $('sNet').textContent = num(sum('net_wt'), 1);
+    $('sRec').textContent = num(sum('received_wt'), 1);
+    $('logHead').innerHTML = LCOLS.map(c => '<th>' + c.h + '</th>').join('');
+    $('logBody').innerHTML = rows.length
+      ? rows.map(r => '<tr>' + LCOLS.map(c => '<td' + (c.t === 't' ? ' class="l"' : '') + '>' + logCell(r, c) + '</td>').join('') + '</tr>').join('')
+      : '<tr><td class="log-empty" colspan="' + LCOLS.length + '">' + (LOG.length ? 'No rows match these filters.' : 'No log data yet. Upload a month to fill the log.') + '</td></tr>';
+  }
+  function fillSel(id, vals, label) {
+    const sel = $(id), cur = sel.value;
+    sel.innerHTML = sel.options[0].outerHTML + vals.map(v => '<option value="' + esc(v) + '">' + esc(label ? label(v) : v) + '</option>').join('');
+    sel.value = vals.includes(cur) ? cur : '';
+  }
+  async function loadLog() {
+    try {
+      let all = [], from = 0;
+      for (;;) {   // Supabase returns at most 1000 rows per request
+        const { data, error } = await sb.from('mis_rake_log').select('*').order('id').range(from, from + 999);
+        if (error) throw error;
+        all = all.concat(data);
+        if (data.length < 1000) break;
+        from += 1000;
+      }
+      LOG = all.filter(r => r.rr_number != null && String(r.rr_number).trim() !== '').map(r => Object.assign(r, {_m: r.month_key || String(r.rake_date || '').slice(0, 7)}));
+      LOG.sort((a, b) => String(b.rake_date).localeCompare(String(a.rake_date)) || (a.sr_no || 0) - (b.sr_no || 0));
+      fillSel('fMonth', [...new Set(LOG.map(r => r._m).filter(Boolean))].sort().reverse(), monthLabel);
+      fillSel('fUnit', [...new Set(LOG.map(r => String(r.unit || '').toUpperCase()).filter(Boolean))].sort());
+      fillSel('fSiding', [...new Set(LOG.map(r => r.siding).filter(Boolean))].sort());
+    } catch (err) {
+      $('logBody').innerHTML = '<tr><td class="log-empty" colspan="' + LCOLS.length + '">Could not load the log: ' + esc(err.message || err) + '</td></tr>';
+      return;
+    }
+    renderLog();
+  }
+  ['fMonth','fUnit','fSiding','fFrom','fTo'].forEach(id => $(id).addEventListener('change', renderLog));
+  $('fQ').addEventListener('input', renderLog);
+  $('btnReset').addEventListener('click', () => { ['fMonth','fUnit','fSiding','fFrom','fTo','fQ'].forEach(id => { $(id).value = ''; }); renderLog(); });
+  $('btnCsv').addEventListener('click', () => {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const csv = [LCOLS.map(c => q(c.h)).join(',')].concat(logFiltered().map(r => LCOLS.map(c => q(r[c.n])).join(','))).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv;charset=utf-8'})), a = document.createElement('a');
+    a.href = url; a.download = 'BALCO_rake_log.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  window.scrollTo(0, 0);
-}
-window.addEventListener("hashchange", showView);
-document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.go; }));
 
-// ---- Tabs inside a page ----
-document.querySelectorAll("[data-tabgroup]").forEach(g => {
-  const btns = g.querySelectorAll("[data-tab]"), panels = g.parentElement.querySelectorAll("[data-panel]");
-  btns.forEach(b => b.addEventListener("click", () => {
-    btns.forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-    panels.forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tab; });
-  }));
-});
+  /* ---------- upload ---------- */
+  $('xlsFile').addEventListener('change', e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (typeof XLSX === 'undefined') { setStatus('Excel reader did not load. Check your internet connection.', 'err'); return; }
+    setStatus('Reading ' + file.name + ' …');
+    const reader = new FileReader();
+    reader.onload = async ev => {
+      try {
+        const wb = XLSX.read(new Uint8Array(ev.target.result), {type: 'array'});
+        const ws = wb.Sheets['Dashboard'];
+        if (!ws) { setStatus('This workbook has no sheet named "Dashboard". Sheets found: ' + wb.SheetNames.join(', '), 'err'); return; }
+        const data = {};
+        Object.keys(ws).forEach(addr => {
+          if (addr[0] === '!') return;
+          const c = ws[addr];
+          if (!c || c.t === 'e' || c.v === undefined || c.v === null || c.v === '') return;
+          data['Dashboard!' + addr] = c.v;
+        });
+        if (Object.keys(data).filter(k => isNum(data[k])).length < 50) {
+          setStatus('The Dashboard sheet has no calculated values. Open the workbook in Excel, let it calculate, save it, then upload again.', 'err');
+          return;
+        }
+        const logName = wb.SheetNames.find(n => n.trim().toUpperCase() === 'MIS RAKE DISPATCH') || 'MIS RAKE DISPATCH';
+        const logRows = parseLog(wb.Sheets[logName]);
 
-// ---- Switches (preview only; they change the look of the switch, not the app) ----
-document.querySelectorAll(".switch").forEach(sw => sw.addEventListener("click", () => {
-  sw.setAttribute("aria-checked", String(sw.getAttribute("aria-checked") !== "true"));
-}));
+        let mk = $('upMonth').value || detectMonth(data);
+        if (!mk) mk = (prompt('Month not found in the sheet title. Enter the month as YYYY-MM (for example 2026-10):') || '').trim();
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mk)) { setStatus('Month not recognised, nothing was saved.', 'err'); return; }
+        if (MONTHS.includes(mk) && !confirm(monthLabel(mk) + ' is already saved. Replace only ' + monthLabel(mk) + '? Other months stay as they are.')) {
+          setStatus('Upload cancelled.');
+          return;
+        }
 
-// ---- Security view: as the server PC or as another PC ----
-const serverBtn = document.getElementById("serverMode");
-serverBtn.addEventListener("click", () => {
-  const on = body.dataset.server !== "no";
-  body.dataset.server = on ? "no" : "yes";
-  serverBtn.setAttribute("aria-pressed", String(!on));
-  serverBtn.textContent = on ? "Security: other PC" : "Security: server PC";
-});
+        setStatus('Saving ' + monthLabel(mk) + ' to Supabase …');
+        await saveMonth(data, logRows, file.name, mk);
+        D = data;
+        meta = {name: file.name, when: new Date().toLocaleString('en-IN')};
+        await loadMonths(mk);
+        $('upMonth').value = '';
+        await loadLog();
+        render();
+        setStatus('Saved ' + monthLabel(mk) + ' · Dashboard + ' + logRows.length + ' log rows from ' + file.name, 'ok');
+      } catch (err) {
+        setStatus('Could not process this file: ' + (err.message || err), 'err');
+        console.error(err);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
 
-document.getElementById("fullscreen").addEventListener("click", () => {
-  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
-});
-// ---- Sign out (preview: shows a message instead of the login page) ----
-const toastEl = document.getElementById("toast");
-document.getElementById("signout").addEventListener("click", () => {
-  toastEl.textContent = "Signed out. The login page would open here.";
-  toastEl.classList.add("show");
-  setTimeout(() => toastEl.classList.remove("show"), 2600);
-});
+  $('btnPng').addEventListener('click', () => {
+    if (typeof html2canvas === 'undefined') { setStatus('Image tool did not load. Check your internet connection.', 'err'); return; }
+    setStatus('Preparing PNG …');
+    const els = [...document.querySelectorAll('.c-upload,#log')];
+    const bar = { style: { set display(v) { els.forEach(e => { e.style.display = v; }); } } };
+    bar.style.display = 'none';
+    html2canvas($('main'), {scale: 2, backgroundColor: '#f4eee6', useCORS: true}).then(canvas => {
+      canvas.toBlob(blob => {
+        const d = new Date();
+        const name = 'BALCO_AMM_Performance_' + d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') + '.png';
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        bar.style.display = '';
+        setStatus('Downloaded ' + name + '.', 'ok');
+      }, 'image/png');
+    }).catch(err => { bar.style.display = ''; setStatus('Could not create the PNG: ' + err.message, 'err'); });
+  });
 
-resize();
-showView();
-setState("winter", "night");
-start();
+  $('monthSel').addEventListener('change', e => { if (e.target.value) showMonth(e.target.value); });
+
+  /* open on the newest saved month */
+  setStatus('Loading from Supabase …');
+  loadLog();
+  loadMonths().then(mk => {
+    if (mk) return showMonth(mk);
+    render();
+    setStatus('No saved months yet. Upload a workbook to start.');
+  }).catch(() => {
+    render();
+    setStatus('Could not read months from Supabase. Run the SQL migration, then reload.', 'err');
+  });
+})();
 </script>
 </body>
 </html>
-
-</body></html>
