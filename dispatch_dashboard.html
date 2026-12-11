@@ -60,7 +60,8 @@
   .hbtn{height:34px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background .15s}
   .hbtn:hover{background:rgba(255,255,255,.12)}
   .hbtn svg{width:14px;height:14px}
-  .sync{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:#cfe5df;white-space:nowrap}
+  /* desktop: pinned to the bottom-right of the bar so it never wraps onto a second row and pushes the header text up */
+  .sync{position:absolute;right:24px;bottom:6px;display:flex;align-items:center;gap:8px;font-size:12px;color:#cfe5df;white-space:nowrap}
   .sync .dot{width:8px;height:8px;border-radius:50%;background:#9fe0cc;box-shadow:0 0 0 3px rgba(159,224,204,.22)}
   .sync.bad .dot{background:#ffb4ab;box-shadow:0 0 0 3px rgba(255,180,171,.25)}
 
@@ -125,6 +126,7 @@
   .secl tr.total td{background:#ffc000;font-weight:700;border-top:2px solid #000;height:30px}
   .secl tr.total td.date{z-index:2;left:0}
   .secl th.perf,.secl th.single{white-space:normal;min-width:70px}
+  .secl th,.secl td{vertical-align:middle}
 
   .avtitle{border:3px double #1f3864;border-radius:16px;background:linear-gradient(#eaf1fb,#cfdcf0);color:#1f3864;text-align:center;font:700 24px/1.2 Copperplate,"Copperplate Gothic Bold",Georgia,serif;letter-spacing:1px;padding:12px 10px;margin-bottom:16px;text-transform:uppercase}
   .avgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:24px;align-items:start}
@@ -217,7 +219,7 @@
   @media (max-width:1100px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .sgrid{grid-template-columns:repeat(2,minmax(0,1fr))} .entry-layout{grid-template-columns:1fr} }
   @media (max-width:760px){
     .topbar{padding:12px 16px;gap:12px}
-    .sync{margin-left:0;width:100%;justify-content:center}
+    .sync{position:static;width:100%;justify-content:center}
     nav.tabs{width:100%;justify-content:space-between}
     nav.tabs button{flex:1;justify-content:center;padding:0 6px;min-height:40px}
     nav.tabs button svg{display:none}
@@ -1763,7 +1765,7 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
       <div><label for="s-siding">Siding</label><select id="s-siding"><option value="">All sidings</option></select></div>
       <div><label for="s-dest">Destination</label><select id="s-dest"><option value="">All destinations</option></select></div>
       <div><label for="s-type">Type</label>
-        <select id="s-type"><option value="">All types</option><option value="POWER">Power</option><option value="NON-POWER">Non-power</option></select></div>
+        <select id="s-type"><option value="">All types</option><option value="POWER">Power</option><option value="NON-POWER">Non-power</option><option value="OTHER">Other</option></select></div>
       <button class="btn primary" id="s-go">Search</button>
     </div>
     <div id="s-msg"></div>
@@ -1875,35 +1877,38 @@ document.querySelectorAll("#modes button").forEach(b => b.onclick = () => {
 
 /* ======== CLASSIFICATION RULES ======== */
 const TK = { NONPOWERCPP:"cpp", POWER:"ipp", NONPOWEREAC:"eac", WASHCOAL:"wc" };
-const catOf = t => t.includes("WASH") ? "p_wc" : t.includes("NON") ? "np" : t.includes("POWER") ? "p" : "";
+const catOf = t => t.includes("WASH") ? "p_wc" : t.includes("NON") ? "np" : t.includes("POWER") ? "p" : t === "OTHER" ? "o" : "";
 const catKey = t => { const c = catOf(t); return c === "p_wc" ? "wc" : c; };
+const isOther = r => catOf(nk(r.type)) === "o";
 const isNonPower = r => catOf(nk(r.type)) === "np";
 const MCFL_AREAS = ["KUR","CKP","IB"];
 const effSub = r => { const s = normSub(r.subsidiary); return (s === "SECL" && MCFL_AREAS.includes(nk(r.area))) ? "MCFL" : s; };
 
 /* ======== MONTHLY TABLE DEFINITIONS ======== */
-const L = { p:"POWER", np:"NON-POWER", wc:"WASH COAL", t:"TOTAL" };
+const L = { p:"POWER", np:"NON-POWER", o:"OTHER", t:"TOTAL" };
 const sc = keys => keys.map(k => ({ k, l:L[k], kind: k === "t" ? "sum" : undefined }));
 const dc = (keys, labels) => keys.map((k,i) => ({ k, l:labels[i] })).concat([{ k:"total", l:"TOTAL", kind:"sum" }]);
-const PCW = ["p","np","wc","t"], PN = ["p","np","t"];
+const PN = ["p","np","t"], PNO = ["p","np","o","t"];
 const TABS = {
+  /* OTHER column is only shown in TOTAL, and only for a subsidiary that has OTHER rows (see renderMonthly) */
   TOTAL: { title:"AMM TOTAL DISPATCH", groups:[
-    { id:"SECL", title:"SECL", head:"#ffd966", body:"#fff2cc", cols:sc(PCW) },
-    { id:"MCFL", title:"MCFL", head:"#9dc3e6", body:"#ddebf7", cols:sc(PCW) },
-    { id:"CCL",  title:"CCL",  head:"#f4b183", body:"#fce4d6", cols:sc(PN) },
-    { id:"NCL",  title:"NCL",  head:"#c6e0b4", body:"#e2efda", cols:sc(PN) },
-    { id:"WCF",  title:"WCF",  head:"#d9d9d9", body:"#f2f2f2", cols:sc(PN) },
-    { id:"ALL",  title:"ALL TOTAL", head:"#b4c6e7", body:"#dae3f3", cols:sc(PCW) } ] },
+    { id:"SECL", title:"SECL", head:"#ffd966", body:"#fff2cc", cols:sc(PNO) },
+    { id:"MCFL", title:"MCFL", head:"#9dc3e6", body:"#ddebf7", cols:sc(PNO) },
+    { id:"CCL",  title:"CCL",  head:"#f4b183", body:"#fce4d6", cols:sc(PNO) },
+    { id:"NCL",  title:"NCL",  head:"#c6e0b4", body:"#e2efda", cols:sc(PNO) },
+    { id:"WCF",  title:"WCF",  head:"#d9d9d9", body:"#f2f2f2", cols:sc(PNO) },
+    { id:"ALL",  title:"ALL TOTAL", head:"#b4c6e7", body:"#dae3f3", cols:sc(PNO) } ] },
   SECL: { title:"AMM BALCO PERFORMANCE AND AREA WISE DISPATCH", groups:[
-    { id:"korba", title:"KORBA / RAIGARH DISPATCH", head:"#ffd966", body:"#fff2cc", cols:dc(["cpp","ipp","eac","wc"],["CPP","IPP","EAC","WC"]) },
+    { id:"korba", title:"KORBA / RAIGARH DISPATCH", head:"#ffd966", body:"#fff2cc", cols:dc(["cpp","ipp","eac"],["CPP","IPP","EAC"]) },
     { id:"balco", title:"BALCO DISPATCH", head:"#d9d9d9", body:"#f2f2f2", cols:dc(["cpp","ipp","eac"],["CPP","IPP","EAC"]) },
     { id:"perf",  title:"PERFORMANCE %", head:"#c6e0b4", body:"#e2efda", single:true, pct:true, cols:[{k:"value",l:"",kind:"data"}] },
     { id:"cic",   title:"CIC DISPATCH", head:"#f4b183", body:"#fce4d6", cols:dc(["cpp","ipp","eac"],["CPP","IPP","EAC"]) },
     { id:"ps",    title:"CIC (PS)", head:"#f8cbad", body:"#fdeee6", single:true, cols:[{k:"total",l:"TOTAL",kind:"data"}] },
     { id:"gs",    title:"CIC (GS)", head:"#a9d18e", body:"#e2efda", single:true, cols:[{k:"total",l:"TOTAL",kind:"data"}] } ] },
   MCFL: { title:"AMM MCFL DISPATCH", groups:[
-    { id:"kur", title:"KUR DISPATCH",  head:"#9dc3e6", body:"#ddebf7", cols:dc(["cpp","ipp","wc"],["NON-POWER","POWER","WC"]) },
-    { id:"ckp", title:"CKP DISPATCH", head:"#b4c6e7", body:"#dae3f3", cols:dc(["cpp","ipp"],["NON-POWER","POWER"]) } ] },
+    { id:"kur", title:"KUR DISPATCH",  head:"#9dc3e6", body:"#ddebf7", cols:dc(["cpp","ipp"],["NON-POWER","POWER"]) },
+    { id:"ckp", title:"CKP DISPATCH", head:"#b4c6e7", body:"#dae3f3", cols:dc(["cpp","ipp"],["NON-POWER","POWER"]) },
+    { id:"ib",  title:"IB DISPATCH",  head:"#8faadc", body:"#e4ecf7", cols:dc(["cpp","ipp"],["NON-POWER","POWER"]) } ] },
   CCL: { title:"AMM CCL DISPATCH", groups:[{ id:"d", title:"CCL DISPATCH", head:"#f4b183", body:"#fce4d6", cols:sc(PN) }] },
   NCL: { title:"AMM NCL DISPATCH", groups:[{ id:"d", title:"NCL DISPATCH", head:"#c6e0b4", body:"#e2efda", cols:sc(PN) }] },
   WCF: { title:"AMM WCF DISPATCH", groups:[{ id:"d", title:"WCF DISPATCH", head:"#d9d9d9", body:"#f2f2f2", cols:sc(PN) }] }
@@ -1920,9 +1925,10 @@ function keysFor(tab, r) {
     if (a === "CICPS") k.push("ps.total");
     if (a === "CICGS") k.push("gs.total");
   } else if (tab === "MCFL") {
-    const mk = ck === "np" ? "cpp" : ck === "p" ? "ipp" : ck === "wc" ? "wc" : "";
+    const mk = ck === "np" ? "cpp" : ck === "p" ? "ipp" : "";
     if (a === "KUR" && mk) k.push("kur." + mk);
-    if (a === "CKP" && (mk === "cpp" || mk === "ipp")) k.push("ckp." + mk);
+    if (a === "CKP" && mk) k.push("ckp." + mk);
+    if (a === "IB" && mk) k.push("ib." + mk);
   } else if (ck) k.push("d." + ck);
   const valid = new Set(TABS[tab].groups.flatMap(g => g.cols.map(c => g.id + "." + c.k)));
   return k.filter(x => valid.has(x));
@@ -2004,7 +2010,10 @@ function cellValue(day, tab, g, c) {
 function renderMonthly() {
   const val = $("m-month").value; if (!val) return;
   const [y, m] = val.split("-").map(Number), days = new Date(y, m, 0).getDate();
-  const tab = TABS[curTab], G = tab.groups, src = DATA[curTab] || {};
+  const tab = TABS[curTab], src = DATA[curTab] || {};
+  /* OTHER column: TOTAL view only, and only for a subsidiary (or ALL) that has OTHER rows this month */
+  const hasOther = id => MONTH_DATA.some(r => r.entry_date && isOther(r) && (id === "ALL" || effSub(r) === id));
+  const G = tab.groups.map(g => ({ ...g, cols: g.cols.filter(c => c.k !== "o" || (curTab === "TOTAL" && hasOther(g.id))) }));
   const ncols = 1 + G.reduce((n, g) => n + g.cols.length, 0);
 
   let h = `<tr class="title"><th colspan="${ncols}">${tab.title} FOR THE MONTH OF ${MONTHS[m-1]} ' ${y}</th></tr><tr class="grp"><th class="date" rowspan="2">DATE</th>`;
@@ -2345,7 +2354,7 @@ const typeFor = (sub, dest) => (TYPE_GROUPS.get(sub + "|" + nk(dest)) || {}).typ
 
 function typeOpts() {
   const m = new Map();
-  ["POWER","NON-POWER"].forEach(t => m.set(nk(t), t));
+  ["POWER","NON-POWER","OTHER"].forEach(t => m.set(nk(t), t));
   CAT.forEach(r => { if (r.type && !m.has(nk(r.type))) m.set(nk(r.type), r.type); });
   return [...m.values()];
 }
@@ -2393,9 +2402,14 @@ function renderDests() {
   const all = uniqNk([...base, ...NEWD]);
   if (!a || !s) box.innerHTML = `<span class="note">Choose an area and a siding to see its destinations.</span>`;
   else if (!all.length) box.innerHTML = `<span class="note">No destinations yet for this siding. Add one below.</span>`;
-  else box.innerHTML = all.map(d => { const on = SELD.has(nk(d));
-    return `<button type="button" class="dchip ${on ? "on" : ""}" data-d="${esc(d)}" aria-pressed="${on}">${esc(d)}</button>`; }).join("");
-  $("e-count").textContent = SELD.size ? `${SELD.size} destination${SELD.size === 1 ? "" : "s"} selected` : "Tap destinations to select one or more.";
+  else box.innerHTML = all.map(d => {
+    const n = SELD.has(nk(d)) ? SELD.get(nk(d)).n : 0;
+    return `<button type="button" class="dchip ${n ? "on" : ""}" data-d="${esc(d)}" aria-pressed="${n > 0}">${esc(d)}${n ? ` <b>×${n}</b>` : ""}</button>`;
+  }).join("");
+  const rakes = [...SELD.values()].reduce((t, x) => t + x.n, 0);
+  $("e-count").textContent = rakes
+    ? `${rakes} rake${rakes === 1 ? "" : "s"} across ${SELD.size} destination${SELD.size === 1 ? "" : "s"}. Right-click or Shift+click removes one.`
+    : "Tap a destination to add a rake. Tap again for each extra rake.";
 }
 function setSel(id, value) {
   const s = $("e-" + id);
@@ -2409,10 +2423,20 @@ $("e-area").onchange = () => { resetDests(); toggleNew("area"); refreshSiding(fa
 $("e-area-new").onchange = () => { resetDests(); refreshSiding(false); };
 $("e-siding").onchange = () => { resetDests(); toggleNew("siding"); renderDests(); };
 $("e-siding-new").onchange = () => { resetDests(); renderDests(); };
+function bump(k, name, by) {
+  const cur = SELD.get(k), n = (cur ? cur.n : 0) + by;
+  if (n <= 0) SELD.delete(k);
+  else SELD.set(k, { d: cur ? cur.d : name, n });
+}
 $("e-dests").onclick = e => {
   const b = e.target.closest(".dchip"); if (!b) return;
-  const d = b.dataset.d, k = nk(d);
-  SELD.has(k) ? SELD.delete(k) : SELD.set(k, d);
+  bump(nk(b.dataset.d), b.dataset.d, e.shiftKey ? -1 : 1);
+  renderDests();
+};
+$("e-dests").oncontextmenu = e => {
+  const b = e.target.closest(".dchip"); if (!b) return;
+  e.preventDefault();
+  bump(nk(b.dataset.d), b.dataset.d, -1);
   renderDests();
 };
 function addDest() {
@@ -2422,7 +2446,7 @@ function addDest() {
   const k = nk(v), existing = [...destsFor($("e-sub").value, a, s), ...NEWD].find(x => nk(x) === k);
   const name = existing || v;
   if (!existing) NEWD.push(name);
-  SELD.set(k, name);
+  bump(k, name, 1);
   $("e-dest-new").value = "";
   renderDests();
   return true;
@@ -2446,9 +2470,10 @@ $("e-save").onclick = async () => {
   if (!SELD.size) return msg("e-msg", "Select at least one destination.", "err");
   area = canon(areasFor(sub), area);
   siding = canon(sidingsFor(sub, area), siding);
-  const rows = [...SELD.values()].map(d => ({
-    entry_date: date, subsidiary: sub, area, siding, destination: d, type: typeFor(sub, d) || null
-  }));
+  const rows = [...SELD.values()].flatMap(x =>
+    Array.from({ length: x.n }, () => ({
+      entry_date: date, subsidiary: sub, area, siding, destination: x.d, type: typeFor(sub, x.d) || null
+    })));
   $("e-save").disabled = true;
   const { error } = await sb.from(TABLE).insert(rows);
   $("e-save").disabled = false;
@@ -2537,7 +2562,7 @@ async function loadLog(page) {
   const sub = $("l-sub").value, st = $("l-status").value, q = $("l-q").value.trim().replace(/[,()%*\\]/g, "");
   const token = ++lToken;
   $("l-table").innerHTML = `<tr><td style="padding:30px;color:#6b7385">Loading…</td></tr>`;
-  let qy = sb.from(TABLE).select("id,entry_date,subsidiary,area,siding,destination,type", { count:"exact" });
+  let qy = sb.from(TABLE).select("id,entry_date,subsidiary,area,siding,destination,consignee,type", { count:"exact" });
   if (from) qy = qy.gte("entry_date", from);
   if (to) qy = qy.lte("entry_date", to);
   if (sub) qy = qy.eq("subsidiary", sub);
@@ -2549,16 +2574,17 @@ async function loadLog(page) {
   if (error) { $("l-table").innerHTML = `<tr><td style="padding:30px;color:#b3261e">Could not load: ${esc(error.message)}</td></tr>`; return; }
   LOG_LOADED = true; LOG_TOTAL = count || 0;
   const subOpts = v => (SUBS.includes(v) ? SUBS : [...SUBS, v]).map(s => `<option ${s === v ? "selected" : ""}>${esc(s)}</option>`).join("");
-  $("l-table").innerHTML = `<thead><tr><th>ID</th><th>Date</th><th>Subsidiary</th><th>Area</th><th>Siding</th><th>Destination</th><th>Type</th><th></th></tr></thead><tbody>` +
+  $("l-table").innerHTML = `<thead><tr><th>ID</th><th>Date</th><th>Subsidiary</th><th>Area</th><th>Siding</th><th>Destination</th><th>Consignee</th><th>Type</th><th></th></tr></thead><tbody>` +
     (data.length ? data.map(r => `<tr data-id="${esc(r.id)}"><td class="note">${esc(r.id)}</td>` +
       `<td><input type="date" data-f="entry_date" value="${esc(String(r.entry_date || "").slice(0, 10))}"></td>` +
       `<td><select data-f="subsidiary">${subOpts(r.subsidiary || "")}</select></td>` +
       `<td class="wide"><input data-f="area" value="${esc(r.area)}"></td>` +
       `<td class="wide"><input data-f="siding" value="${esc(r.siding)}"></td>` +
       `<td class="wide"><input data-f="destination" value="${esc(r.destination)}"></td>` +
+      `<td class="wide"><input data-f="consignee" value="${esc(r.consignee)}"></td>` +
       `<td class="wide"><input data-f="type" list="dl-ltype" value="${esc(r.type)}"></td>` +
       `<td><button class="btn sm primary" data-save disabled>Save</button> <button class="btn sm danger" data-del>Delete</button></td></tr>`).join("")
-      : `<tr><td colspan="8" style="padding:40px;color:#6b7385">No rows match these filters.</td></tr>`) + `</tbody>`;
+      : `<tr><td colspan="9" style="padding:40px;color:#6b7385">No rows match these filters.</td></tr>`) + `</tbody>`;
   const start = LOG_TOTAL ? LOG_PAGE * size + 1 : 0, end = LOG_PAGE * size + data.length;
   $("l-info").textContent = `${fmt(start)}–${fmt(end)} of ${fmt(LOG_TOTAL)} rows`;
   $("l-prev").disabled = LOG_PAGE === 0;
@@ -2590,7 +2616,8 @@ async function saveLogRow(tr) {
   const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim(), btn = tr.querySelector("[data-save]");
   const row = {
     entry_date: g("entry_date") || null, subsidiary: normSub(g("subsidiary")),
-    area: g("area"), siding: g("siding"), destination: g("destination"), type: g("type") || null
+    area: g("area"), siding: g("siding"), destination: g("destination"),
+    consignee: g("consignee") || null, type: g("type") || null
   };
   btn.disabled = true; btn.textContent = "Saving…";
   const { data, error } = await sb.from(TABLE).update(row).eq("id", tr.dataset.id).select("id");
@@ -2679,6 +2706,7 @@ function matchSearch(r, f) {
   if (f.dest && nk(r.destination) !== nk(f.dest)) return false;
   if (f.type === "POWER" && catOf(nk(r.type)) !== "p") return false;
   if (f.type === "NON-POWER" && !isNonPower(r)) return false;
+  if (f.type === "OTHER" && !isOther(r)) return false;
   return true;
 }
 
@@ -2715,7 +2743,7 @@ async function runSearch() {
   msg("s-msg", "");
   $("s-go").disabled = true;
   try {
-    const rows = await fetchRows(from, to, "id,entry_date,subsidiary,area,siding,destination,type");
+    const rows = await fetchRows(from, to, "id,entry_date,subsidiary,area,siding,destination,consignee,type");
     if (token !== sToken) return;
     SR_ROWS = rows.map(r => ({ ...r, sub: effSub(r) })).filter(r => matchSearch(r, f))
       .sort((a, b) => (b.entry_date || "").localeCompare(a.entry_date || "") || a.sub.localeCompare(b.sub) ||
@@ -2750,8 +2778,8 @@ function renderSearch() {
     $("s-table").innerHTML = `<tr><td style="padding:40px;color:#6b7385">No rakes match this search.</td></tr>`;
     return;
   }
-  $("s-table").innerHTML = `<thead><tr><th>Sr No.</th><th>Date</th><th>Subsidiary</th><th>Area</th><th>Siding</th><th>Destination</th><th>Type</th></tr></thead><tbody>` +
-    rows.map((r, i) => `<tr><td>${i+1}</td><td>${dmy(r.entry_date)}</td><td>${esc(r.sub)}</td><td>${esc(r.area)}</td><td>${esc(r.siding)}</td><td>${esc(r.destination)}</td><td>${esc(r.type)}</td></tr>`).join("") +
+  $("s-table").innerHTML = `<thead><tr><th>Sr No.</th><th>Date</th><th>Subsidiary</th><th>Area</th><th>Siding</th><th>Destination</th><th>Consignee</th><th>Type</th></tr></thead><tbody>` +
+    rows.map((r, i) => `<tr><td>${i+1}</td><td>${dmy(r.entry_date)}</td><td>${esc(r.sub)}</td><td>${esc(r.area)}</td><td>${esc(r.siding)}</td><td>${esc(r.destination)}</td><td>${esc(r.consignee)}</td><td>${esc(r.type)}</td></tr>`).join("") +
     `</tbody>`;
 }
 
@@ -2795,6 +2823,7 @@ const FIELD_MATCH = {
   area:        h => h === "area" || h.startsWith("area"),
   siding:      h => h.includes("siding"),
   destination: h => h.includes("destination") || h === "dest",
+  consignee:   h => h.includes("consignee"),
   type:        h => h === "type" || h.endsWith("type")
 };
 
@@ -2843,11 +2872,14 @@ function parseWorkbook(wb, fileName) {
       const rec = {
         entry_date: toISODate(r[map.entry_date]),
         subsidiary: normSub(get("subsidiary") || (isKnown ? upper : "")),
-        area: get("area"), siding: get("siding"), destination: get("destination"), type: get("type"),
+        area: get("area"), siding: get("siding"), destination: get("destination"),
+        consignee: get("consignee") || null, type: get("type"),
         source_sheet: name, source_file: fileName
       };
       if (!rec.entry_date && !rec.area && !rec.siding && !rec.destination) continue;
-      out.push(rec); count++;
+      /* MCFL area "BSP" is the IB area */
+    if (rec.subsidiary === "MCFL" && nk(rec.area) === "BSP") rec.area = "IB";
+    out.push(rec); count++;
     }
     report.push({ name, count, skipped:false });
   });
@@ -2879,8 +2911,8 @@ async function handleFile(file) {
       msg("u-msg", `${fmt(bad)} rows have a date that could not be read; they will be saved with an empty date.`, "err");
     }
 
-    $("u-preview").innerHTML = `<div class="tablewrap pop pop-d2"><table class="ptable"><thead><tr><th>Date</th><th>Subsidiary</th><th>Area</th><th>Siding</th><th>Destination</th><th>Type</th></tr></thead><tbody>` +
-      rows.slice(0,10).map(r => `<tr><td>${esc(dmy(r.entry_date))}</td><td>${esc(r.subsidiary)}</td><td>${esc(r.area)}</td><td>${esc(r.siding)}</td><td>${esc(r.destination)}</td><td>${esc(r.type)}</td></tr>`).join("") +
+    $("u-preview").innerHTML = `<div class="tablewrap pop pop-d2"><table class="ptable"><thead><tr><th>Date</th><th>Subsidiary</th><th>Area</th><th>Siding</th><th>Destination</th><th>Consignee</th><th>Type</th></tr></thead><tbody>` +
+      rows.slice(0,10).map(r => `<tr><td>${esc(dmy(r.entry_date))}</td><td>${esc(r.subsidiary)}</td><td>${esc(r.area)}</td><td>${esc(r.siding)}</td><td>${esc(r.destination)}</td><td>${esc(r.consignee)}</td><td>${esc(r.type)}</td></tr>`).join("") +
       `</tbody></table></div><div class="note" style="margin-top:6px;text-align:center">Preview of the first 10 of ${fmt(rows.length)} rows</div>`;
     $("u-save").disabled = false;
     $("u-hint").textContent = "Review the preview, then save.";
