@@ -479,7 +479,12 @@ let pendingEdits = new Map();
 let view = {tab:"BALCO", month:null, editing:false};
 
 function setStatus(s, cls){ const el=document.getElementById("status"); el.textContent=s; el.className="status "+(cls||""); }
-function bal(r){ return (+r.carry_fwd||0) + (+r.alloted||0) - (+r.received||0); }
+/* Balance = typed override (extra.bal) when set, otherwise the formula. */
+function hasBalOverride(r){ const v=(r.extra||{}).bal; return v!==undefined && v!==null && v!==""; }
+function bal(r){
+  if(hasBalOverride(r)) return Number(r.extra.bal)||0;
+  return (+r.carry_fwd||0) + (+r.alloted||0) - (+r.received||0);
+}
 const balSnap = new Map(); // row id -> balance before its first unsaved edit
 
 /* Carry Fwd only applies to tables with a calculated balance (not BALCO E-AUCTION / IPP) */
@@ -724,7 +729,11 @@ function secRows(code,m,plant="BALCO"){ return rows.filter(r=>r.plant===plant &&
 function getv(r,k){ return k.startsWith("x.") ? (Number((r.extra||{})[k.slice(2)])||0) : (Number(r[k])||0); }
 /* Permanent remark per row, stored in the existing extra JSON column. */
 function getRemark(r){ return String((r.extra||{}).remark ?? ""); }
-function rowBal(r,sec){ return sec.balance==="calc" ? bal(r) : (sec.balance ? getv(r,sec.balance) : 0); }
+function rowBal(r,sec){
+  if(!sec.balance) return 0;
+  if(sec.balance==="calc") return bal(r);
+  return getv(r,sec.balance);
+}
 
 async function addBalcoRow(code){
   const plant=view.tab, m=view.month; if(!m) return;
@@ -790,7 +799,7 @@ function balcoBoxHTML(sec, m, ed, plant){
       <td class="mine">${ed?`<input type="text" data-bid="${r.id}" data-bk="mine_name" value="${esc(r.mine_name)}">`:esc(r.mine_name)}</td>
       ${cols.map(c=>{ const v=getv(r,c.k);
         return `<td class="${c.rcv?"rcv":""}">${ed?`<input type="number" min="0" data-bid="${r.id}" data-bk="${c.k}" value="${v}">`:fmt(v)}</td>`; }).join("")}
-      ${sec.balance?`<td class="bal ${b===0?"zero":""}">${ed && sec.balance!=="calc" ? `<input type="number" min="0" data-bid="${r.id}" data-bk="${sec.balance}" value="${b}">` : fmt(b)}</td>`:""}
+      ${sec.balance?`<td class="bal ${b===0?"zero":""}">${ed ? `<input type="number" min="0" data-bid="${r.id}" data-bk="${sec.balance==="calc"?"x.bal":sec.balance}" value="${b}">` : fmt(b)}</td>`:""}
       <td class="rem">${ed?`<input type="text" data-bid="${r.id}" data-bk="x.remark" value="${esc(getRemark(r))}">`:esc(getRemark(r))}</td>
       ${ed?`<td class="del"><button data-bdel="${r.id}" title="Remove">✕</button></td>`:""}
     </tr>`; }).join("")
@@ -900,7 +909,7 @@ function render(){
         <td class="sr">${i+1}</td>
         <td class="mine">${ed?`<input type="text" data-i="${i}" data-k="name" value="${esc(r.mine_name)}">`:esc(r.mine_name)}</td>
         ${cols.map(c=>`<td class="${c.cls||""}">${ed?`<input type="number" min="0" data-i="${i}" data-k="${c.k}" value="${esc(r[DBCOL[c.k]])}">`:fmt(r[DBCOL[c.k]])}</td>`).join("")}
-        <td class="bal ${b===0?"zero":""}">${fmt(b)}</td>
+        <td class="bal ${b===0?"zero":""}">${ed?`<input type="number" min="0" data-i="${i}" data-k="x.bal" value="${b}">`:fmt(b)}</td>
         <td class="rem">${ed?`<input type="text" data-i="${i}" data-k="x.remark" value="${esc(getRemark(r))}">`:esc(getRemark(r))}</td>
         ${ed?`<td class="del edit-only"><button data-del="${i}" title="Remove from this month">✕</button></td>`:""}
       </tr>`;
@@ -1015,8 +1024,15 @@ function liveRecalc(input){
   const al = vals.alloted ?? 0;
   const rc = vals.received ?? 0;
   const balTd = tr.querySelector("td.bal");
-  // EAUC's balance is a typed value (not a formula), so leave it alone
-  if(balTd && !balTd.querySelector("input") && vals.alloted !== undefined){
+  const balInput = balTd && balTd.querySelector("input");
+  // A typed balance (x.bal input) is the user's own value: show the formula only when none is typed
+  if(balTd && balInput){
+    const typed = balInput.value.trim() !== "";
+    if(!typed && vals.alloted !== undefined){
+      // balance box cleared: fall back to the formula in the displayed input
+      balInput.value = cf + al - rc;
+    }
+  } else if(balTd && vals.alloted !== undefined){
     const b = cf + al - rc;
     balTd.textContent = fmt(b);
     balTd.classList.toggle("zero", b === 0);
@@ -1090,13 +1106,31 @@ document.getElementById("card").addEventListener("change", e=>{
   const row=rowsOf()[+inp.dataset.i]; if(!row) return;
   const k=inp.dataset.k;
   const val = (k==="name" || k==="x.remark") ? inp.value.trim() : Math.max(0, parseInt(inp.value,10)||0);
+  if(k==="x.bal") return queueBalEdit(row.id, inp.value);
   queueEdit(row.id, k, val);
 });
+
+/* A typed balance: an empty box clears the override and reverts to the formula. */
+function queueBalEdit(id, raw){
+  const row = rows.find(r=>String(r.id)===String(id)); if(!row) return;
+  const sid=String(id);
+  if(!balSnap.has(sid)) balSnap.set(sid, bal(row));
+  const t = String(raw).trim();
+  row.extra = {...(row.extra||{})};
+  if(t===""){ delete row.extra.bal; } else { row.extra.bal = Math.max(0, parseInt(t,10)||0); }
+  pendingEdits.set(`${sid}::x.bal`, {id:sid, k:"x.bal"});
+  const btn=document.getElementById("saveAllBtn");
+  btn.hidden=false; btn.disabled=false;
+  btn.textContent=`💾 Save Changes (${pendingEdits.size})`;
+  setStatus(`${pendingEdits.size} unsaved change(s)`, "");
+  refreshKpis();
+}
 
 document.getElementById("sectPanel").addEventListener("change", e=>{
   const inp=e.target.closest("input[data-bid]"); if(!inp) return;
   const k=inp.dataset.bk;
   const val = (k==="mine_name" || k==="x.remark") ? inp.value.trim() : Math.max(0, parseInt(inp.value,10)||0);
+  if(k==="x.bal") return queueBalEdit(inp.dataset.bid, inp.value);
   queueEdit(inp.dataset.bid, k, val);
 });
 
