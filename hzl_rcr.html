@@ -225,6 +225,7 @@ td:first-child input{text-align:left;min-width:110px}
 @keyframes toastIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
 @keyframes toastOut{to{opacity:0;transform:translateX(24px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.rrl{display:block;white-space:normal;max-width:280px;margin-left:auto;margin-top:3px;color:var(--mut);font-size:11.5px;text-align:right;font-weight:500}
 </style>
 </head>
 <body>
@@ -387,9 +388,9 @@ async function loadAll(){
   S.legs=[];
   S.rr.forEach(rk=>{
     const A=S.alloc.filter(x=>x.rid===rk.id);
-    if(A.length)A.forEach((x,i)=>S.legs.push({do:x.do,q:x.q,c:x.q,r:x.r==null?x.q:x.r,
+    if(A.length)A.forEach((x,i)=>S.legs.push({no:rk.no,do:x.do,q:x.q,c:x.q,r:x.r==null?x.q:x.r,
       ul:i?0:rk.ul,ol:i?0:rk.ol,gcv:i?0:rk.gcv,sh:i?0:rk.sh}));
-    else S.legs.push({do:rk.do,q:rk.q,c:rk.c,r:rk.r,ul:rk.ul,ol:rk.ol,gcv:rk.gcv,sh:rk.sh});
+    else S.legs.push({no:rk.no,do:rk.do,q:rk.q,c:rk.c,r:rk.r,ul:rk.ul,ol:rk.ol,gcv:rk.gcv,sh:rk.sh});
   });
 }
 async function refresh(){
@@ -412,7 +413,7 @@ function saveCfg(msg){
 function calc(s=[]){
   return S.dos.filter(d=>!s.length||s.includes(d.id)).map(d=>{
     const L=S.lift.filter(x=>x.do===d.id), Rk=S.legs.filter(x=>x.do===d.id);
-    const o={d,lift:sm(L,'q'),rr:sm(Rk,'q'),chg:sm(Rk,'c'),rec:sm(Rk,'r'),
+    const o={d,rrNos:[...new Set(Rk.map(x=>String(x.no)))],lift:sm(L,'q'),rr:sm(Rk,'q'),chg:sm(Rk,'c'),rec:sm(Rk,'r'),
       ul:sm(Rk,'ul'),ol:sm(Rk,'ol'),gcv:sm(Rk,'gcv'),sh:sm(Rk,'sh')};
     o.mb=d.q-o.lift;
     o.sb=o.lift-o.rr;
@@ -439,7 +440,7 @@ function allot(){
   const B=[...S.rr].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   let head,body;
   if(alloc==='rr'){
-    head=['Rake no.','Date','DO','RR qty','Received','RR − recv'];
+    head=['RR no.','Date','DO','RR qty','Received','RR − recv'];
     body=B.map(r=>[esc(r.no),fD(r.d),r.do,f(r.q,2),f(r.r,2),f(r.q-r.r,2)]);
   } else if(alloc==='do'){
     const agg={};
@@ -447,7 +448,7 @@ function allot(){
     head=['DO','Rakes','RR qty','Received','RR − recv'];
     body=Object.keys(agg).sort((a,b)=>a-b).map(k=>['DO '+k,agg[k].n,f(agg[k].q,2),f(agg[k].r,2),f(agg[k].q-agg[k].r,2)]);
   } else {
-    head=['Received','Rake no.','DO','RR qty','RR − recv'];
+    head=['Received','RR no.','DO','RR qty','RR − recv'];
     body=[...B].sort((a,b)=>b.r-a.r).map(r=>[f(r.r,2),esc(r.no),r.do,f(r.q,2),f(r.q-r.r,2)]);
   }
   const tabs=[['rr','RR no.'],['do','DO no.'],['recv','Recv']]
@@ -512,13 +513,13 @@ function dash(){
   const row=(n,a,isTot)=>`<tr${isTot?' class="t"':''}>
     <td>${n}</td><td>${esc(a.mine||'')}</td><td>${f(a.q)}</td>
     <td>${f(a.lift)}${barHTML(a.lift,a.q)}</td><td>${f(a.mb)}</td>
-    <td>${f(a.rr)}${barHTML(a.rr,a.q)}</td><td>${f(a.sb)}</td></tr>`;
+    <td>${f(a.rr)}${barHTML(a.rr,a.q)}<span class="rrl">${a.rrNos.length} RR${a.rrNos.length?': '+esc(a.rrNos.join(', ')):''}</span></td><td>${f(a.sb)}</td></tr>`;
 
   $('#pipe').innerHTML=`<h2>DO status <span>${!sel.length?`<button class="chip" id="hideBtn">${hide?'Show DOs':'Hide DOs'}</button>`:esc(A.map(a=>a.d.mine).join(', ')+' mines')}</span></h2>
   <div class="tw"><table>
-    <tr><th>DO</th><th>Mine</th><th>DO qty</th><th>Lifted qty</th><th>Balance at mines</th><th>Dispatch by rake</th><th>Balance at siding</th></tr>
-    ${(!sel.length&&hide)?'':A.map(a=>row(a.d.name,{mine:a.d.mine,q:a.d.q,lift:a.lift,mb:a.mb,rr:a.rr,sb:a.sb})).join('')}
-    ${!sel.length?row('Total',{q:T.d.q,lift:T.lift,mb:T.mb,rr:T.rr,sb:T.sb},true):''}
+    <tr><th>DO</th><th>Mine</th><th>DO qty</th><th>Lifted qty</th><th>Balance at mines</th><th>RR no. dispatched</th><th>Balance at siding</th></tr>
+    ${(!sel.length&&hide)?'':A.map(a=>row(a.d.name,{mine:a.d.mine,q:a.d.q,lift:a.lift,mb:a.mb,rr:a.rr,sb:a.sb,rrNos:a.rrNos})).join('')}
+    ${!sel.length?row('Total',{q:T.d.q,lift:T.lift,mb:T.mb,rr:T.rr,sb:T.sb,rrNos:[...new Set(A.flatMap(a=>a.rrNos))]},true):''}
   </table></div>`;
 
   const tl=S.rr.filter(r=>r.d&&r.d.startsWith(S.cfg.month)&&all.some(a=>a.d.id==r.do)).length;
@@ -686,26 +687,31 @@ function de(){
   if(tab==='rr'){
     h=`<div class="frm">
       ${fld('Date','rd','date',`value="${todayISO()}"`)}
-      ${fld('Rake no.','rn','text')}
-      ${dsel('ro')}
+      ${fld('RR no.','rn','text','placeholder="Auto 9-digit" inputmode="numeric" maxlength="9"')}
       ${fld('Wagons','rw','number','value="40"')}
-      ${fld('RR qty (MT)','rq','number','min="0"')}
       ${fld('Chargeable qty (MT)','rc')}
-      ${fld('Plant received (MT)','rr_')}
       ${fld('Underload ₹','ru')}
       ${fld('Overload ₹','rol')}
       ${fld('Shortage / excess ₹ (auto)','rs','number','readonly')}
     </div>
+    <p class="note" style="margin:10px 0 6px">DO no. — tick every DO this rake carries, then enter the RR qty and received (MT) for each one.</p>
+    <div class="tw"><table>
+      <tr><th></th><th>DO no.</th><th>Mine</th><th>RR qty (MT)</th><th>Received (MT)</th></tr>
+      ${S.dos.map(d=>`<tr><td><input type="checkbox" id="rdo_${d.id}"></td><td>${esc(d.name)}</td><td>${esc(d.mine)}</td>
+        <td><input type="number" step="any" min="0" id="rdq_${d.id}" style="width:110px"></td>
+        <td><input type="number" step="any" min="0" id="rdr_${d.id}" style="width:110px"></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No D.O.s yet.</td></tr>'}
+    </table></div>
+    <p class="note">RR qty total: <b id="rqTot">0.00</b> MT</p>
     <label class="fl note">Wagon-wise weights (optional, comma or space separated). If filled, RR qty is the sum of these.
       <textarea id="rwt" rows="2" style="margin-top:6px"></textarea>
     </label>
     <p style="margin-top:12px;display:flex;gap:10px"><button class="pb" id="addR">${editR?'Update rake':'Add rake'}</button>${editR?'<button class="btn" id="cancelR">Cancel</button>':''}</p>`+
-    LT(S.rr.map(x=>[x.id,x.d,esc(x.no)+' · '+dn(x.do),f(x.q,1)+' / '+f(x.c,1)+' / '+f(x.r,1)]).reverse(),
-      ['Date','Rake · DO','RR / chargeable / received (MT)'],'delR')+allocHTML();
+    LT(S.rr.map(x=>[x.id,x.d,esc(x.no),esc(rakeDOs(x)),f(x.q,1)+' / '+f(x.c,1)+' / '+f(x.r,1)]).reverse(),
+      ['Date','RR no.','DO no.','RR / chargeable / received (MT)'],'delR')+allocHTML();
   }
 
   if(tab==='xl'){
-    h=`<p class="note">Upload the mine truck log (Excel, same layout as before). Each D.O. block sets its quantity and dates and replaces its earlier Excel truck rows. Manual lifting entries and rates are kept.</p>
+    h=`<p class="note">Upload the mine truck log (Excel, same layout as before) or the KCPL inward workbook (one sheet per D.O.; reads Recd Date, D.O.No, Vehicle No and Net Wt automatically). Each D.O. block sets its quantity and dates and replaces its earlier Excel truck rows. Manual lifting entries and rates are kept.</p>
     <input type="file" id="xlFile" accept=".xlsx,.xls">
     <div id="xl-out" style="margin-top:14px"></div>`;
   }
@@ -781,20 +787,28 @@ async function delDO(id){
 }
 /* ----- Rake and lifting helpers ----- */
 const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null)el.value=v};
-const rakeQty=()=>{const w=parseWeights(g('rwt'));return w.length?+w.reduce((a,b)=>a+b,0).toFixed(2):+g('rq')};
-const nextRakeNo=()=>Math.max(0,...S.rr.map(r=>parseInt(r.no,10)||0))+1;
-// Shortage / excess = (RR qty − received) × DO income rate per MT. Positive = deduction.
+// RR no. = unique 9-digit number (100000000–999999999), never reused by another RR entry
+const isRRNo=v=>/^\d{9}$/.test(v);
+const newRRNo=()=>{let n;do{n=String(100000000+Math.floor(Math.random()*900000000))}while(S.rr.some(r=>String(r.no)===n));return n};
+const rakeDOs=rk=>{const A=S.alloc.filter(a=>a.rid===rk.id);return (A.length?A.map(a=>a.do):[rk.do]).map(d=>'DO '+d).join(', ')};
+const pickedDOs=()=>S.dos.filter(d=>{const c=$('#rdo_'+d.id);return c&&c.checked});
+const splitQty=d=>+g('rdq_'+d.id)||0;
+const rakeQty=()=>pickedDOs().reduce((a,d)=>a+splitQty(d),0);
+// Shortage / excess = Σ (DO RR qty − DO received) × DO income rate per MT. Positive = deduction.
 function autoShort(){
-  const q=rakeQty(), rc=g('rr_')===''?q:(+g('rr_')||0);
-  const d=S.dos.find(x=>x.id==g('ro'));
-  set('rs',((q-rc)*(d?d.inc:0)).toFixed(2));
+  let sh=0;
+  pickedDOs().forEach(d=>{const q=splitQty(d),rv=g('rdr_'+d.id)===''?q:(+g('rdr_'+d.id)||0);sh+=(q-rv)*(d.inc||0)});
+  const t=$('#rqTot'); if(t)t.textContent=f(rakeQty(),2);
+  set('rs',sh.toFixed(2));
 }
 function fillRake(){
+  S.dos.forEach(d=>{const c=$('#rdo_'+d.id);if(c)c.checked=false;set('rdq_'+d.id,'');set('rdr_'+d.id,'')});
   const e=editR&&S.rr.find(x=>x.id==editR);
-  if(e)set('rn',e.no);
   if(e){
-    set('rd',e.d);set('ro',e.do);set('rw',e.n);set('rq',e.q);
-    set('rc',e.c);set('rr_',e.r);set('ru',e.ul);set('rol',e.ol);
+    set('rn',e.no);set('rd',e.d);set('rw',e.n);set('rc',e.c);set('ru',e.ul);set('rol',e.ol);
+    const A=S.alloc.filter(x=>x.rid===e.id);
+    const list=A.length?A.map(x=>({do:x.do,q:x.q,r:x.r})):[{do:e.do,q:e.q,r:e.r}];
+    list.forEach(x=>{const c=$('#rdo_'+x.do);if(c){c.checked=true;set('rdq_'+x.do,x.q);set('rdr_'+x.do,x.r==null?'':x.r)}});
   }
   autoShort();
 }
@@ -803,15 +817,42 @@ function fillLift(){
   if(e){set('ld',e.d);set('lo',e.do);set('lq',e.q);set('lv',e.veh);}
 }
 async function saveR(){
-  const w=parseWeights(g('rwt')), q=rakeQty();
-  if(!g('rd')||!g('rn').trim()||!(q>0)||!S.dos.length)return toast('Enter date, DO and RR qty or wagon weights.','err');
-  const row={rake_no:g('rn').trim(),rake_date:g('rd'),do_no:+g('ro'),
+  const P=pickedDOs(), w=parseWeights(g('rwt'));
+  if(!g('rd'))return toast('Enter the date.','err');
+  if(!P.length)return toast('Tick the DO no. this rake carries.','err');
+  const splits=P.map(d=>({do:d.id,q:splitQty(d),r:g('rdr_'+d.id)===''?null:(+g('rdr_'+d.id)||0)}));
+  // one DO with only wagon weights entered: the weights give its RR qty
+  if(P.length===1&&!splits[0].q&&w.length)splits[0].q=+w.reduce((a,b)=>a+b,0).toFixed(2);
+  if(splits.some(x=>!(x.q>0)))return toast('Enter RR qty above zero for every ticked DO.','err');
+  const q=+splits.reduce((a,x)=>a+x.q,0).toFixed(2);
+  if(w.length&&Math.abs(w.reduce((a,b)=>a+b,0)-q)>0.01)return toast(`Wagon weights total ${f(w.reduce((a,b)=>a+b,0),2)} MT, but DO RR qty total is ${f(q,2)} MT`,'err');
+  if(!S.dos.length)return toast('Add a D.O. first.','err');
+  const typed=g('rn').trim();
+  const prev=editR&&S.rr.find(x=>x.id==editR);
+  const rrNo=typed||(prev?String(prev.no):newRRNo());
+  if(!prev||typed){
+    if(!isRRNo(rrNo))return toast('RR no. must be exactly 9 digits (or leave blank to auto-generate).','err');
+    if(S.rr.some(r=>String(r.no)===rrNo&&r.id!=editR))return toast('This RR no. already exists.','err');
+  }
+  const recvAll=splits.every(x=>x.r!=null)?+splits.reduce((a,x)=>a+x.r,0).toFixed(2):null;
+  const row={rake_no:rrNo,rake_date:g('rd'),do_no:P[0].id,
     wagons:w.length||+g('rw')||0,wagon_weights:w.length?w:null,
-    rr_qty:q,chargeable_qty:numOrNull('rc'),received_qty:numOrNull('rr_'),
+    rr_qty:q,chargeable_qty:numOrNull('rc'),received_qty:recvAll,
     underload_amt:+g('ru')||0,overload_amt:+g('rol')||0,shortage_amt:+g('rs')||0};
-  const p=editR?db.from('hzl_rakes').update(row).eq('id',editR)
-              :db.from('hzl_rakes').insert({...row,gcv_amt:0});
-  if(await write(p,editR?'Rake updated':'Rake added')){editR=null;de()}
+  const {data,error}=editR?await db.from('hzl_rakes').update(row).eq('id',editR).select('id').single()
+                          :await db.from('hzl_rakes').insert({...row,gcv_amt:0}).select('id').single();
+  if(error)return toast(dbErr(error),'err',6000);
+  const rid=data.id;
+  // DO split: one allocation row per DO when the rake carries more than one DO; none when it carries one
+  const {error:e2}=await db.from('hzl_rake_alloc').delete().eq('rake_id',rid);
+  if(e2)return toast(dbErr(e2),'err',6000);
+  if(P.length>1){
+    const {error:e3}=await db.from('hzl_rake_alloc').insert(splits.map(x=>({rake_id:rid,do_no:x.do,rr_qty:x.q,recv_qty:x.r})));
+    if(e3)return toast(dbErr(e3),'err',6000);
+  }
+  await refresh();
+  toast(editR?'RR updated':'RR added','ok');
+  editR=null;de();
 }
 async function saveL(){
   const lq=+g('lq');
@@ -947,14 +988,53 @@ function summarize(b){
     recvOk:b.recvFile==null||Math.abs(b.recvFile-recv)<0.01,
     tripsOk:b.tripsFile==null||b.tripsFile===trips};
 }
+/* KCPL inward workbook: one sheet per D.O. (e.g. "91428 MANIKPUR"). Header row has
+   Recd Date (B), D.O.No (H), Vehicle No (K), Mines Gr. Wt (L), Mines Tr. Wt (M), Mines Net Wt (N), Mines Name (T).
+   Title in A1 carries the D.O. quantity ("QTY- 11400.00MT"). */
+function parseKCPL(wb){
+  const out=[],seen=new Set();
+  for(const name of wb.SheetNames){
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:null,blankrows:true});
+    const h=rows.findIndex(r=>normK(r?.[1])==='RECDDATE'&&normK(r?.[10])==='VEHICLENO');
+    if(h<0)continue;
+    const title=String(rows[0]?.[0]??'');
+    const qm=title.match(/QTY-?\s*([\d.,]+)/i);
+    const byDo=new Map();
+    for(let r=h+1;r<rows.length;r++){
+      const row=rows[r]||[];
+      const veh=txt(row[10]);
+      if(!veh)continue;
+      const doNo=num(row[7]);
+      if(!Number.isInteger(doNo))continue;
+      if(!byDo.has(doNo))byDo.set(doNo,{doNo,colliery:txt(row[19]),start:null,end:null,total:qm?num(qm[1]):null,balance:null,recvFile:null,tripsFile:null,rows:[],issues:[],dup:false});
+      const b=byDo.get(doNo);
+      const dt=parseDate(row[1]);
+      let net=num(row[13]);
+      if(net==null&&num(row[11])!=null&&num(row[12])!=null)net=r3(num(row[11])-num(row[12]));
+      b.rows.push({date:dt.iso,vehicle:veh.toUpperCase().replace(/\s+/g,' '),net,amb:!!dt.amb,
+        bad:!dt.iso?'bad date':net==null?'no net weight':''});
+    }
+    for(const b of byDo.values()){
+      if(seen.has(b.doNo)){b.dup=true;b.issues.push('D.O. appears in two sheets; second copy ignored')}
+      seen.add(b.doNo);
+      const dates=b.rows.filter(x=>x.date).map(x=>x.date).sort();
+      b.start=dates[0]||null;b.end=dates[dates.length-1]||null;
+      if(b.total==null)b.issues.push('total qty not found in sheet title');
+      out.push(b);
+    }
+  }
+  return out;
+}
 function xlPick(file){
   if(!file)return;
   const rd=new FileReader();
   rd.onload=e=>{
     try{
       const wb=XLSX.read(e.target.result,{type:'array'});
-      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null,blankrows:true});
-      XB=parseBlocks(rows).map(summarize);
+      const kc=parseKCPL(wb);
+      if(kc.length){XB=kc.map(summarize)}
+      else{const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null,blankrows:true});
+        XB=parseBlocks(rows).map(summarize)}
       xlShow();
     }catch(x){toast('Cannot read file: '+x.message,'err',6000)}
   };
@@ -1045,9 +1125,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='xlFile')return xlPick(e.target.files[0]);
+  if(/^rdo_/.test(e.target.id))autoShort();
 });
 document.addEventListener('input',e=>{
-  if(['rq','rr_','ro','rwt'].includes(e.target.id))autoShort();
+  if(e.target.id==='rwt'||/^rd[oqr]_/.test(e.target.id))autoShort();
 });
 
 /* ================= START ================= */
