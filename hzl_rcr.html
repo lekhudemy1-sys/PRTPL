@@ -524,7 +524,7 @@ function dash(){
     const dl=daysTo(a.close);
     if(dl==null)return '<span class="note">no closing date</span>';
     if(dl<=0)return '<span class="neg">past closing</span>';
-    return `<b>${f(a.sb/dl,2)}</b><span class="rrl">${dl} days left</span>`};
+    return `<b>${f(a.mb/dl,2)}</b><span class="rrl">${dl} days left</span>`};
   const row=(n,a,isTot)=>`<tr${isTot?' class="t"':''}>
     <td>${n}</td><td>${esc(a.mine||'')}</td><td>${f(a.q)}</td>
     <td>${isTot?'':fD(a.issue)}</td><td>${isTot?'':fD(a.close)}</td>
