@@ -161,7 +161,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <div class="dash" id="dashBody"></div>
 <div class="aw-row">
  <div class="card aw-card"><h3><i class="fas fa-industry"></i> Area Wise Performance</h3><div class="wrap"><table class="mt"><thead><tr><th>AREA</th><th>TALCHER</th><th>IB</th><th>CKP</th></tr></thead><tbody id="minesBody"></tbody></table></div></div>
- <div class="card aw-card c-tracker"><h3 style="justify-content:space-between;flex-wrap:wrap"><span><i class="fas fa-bullseye"></i> Tracker</span><select id="trackerPeriod" aria-label="Tracker period" style="max-width:190px;padding:.4rem .65rem;border:1px solid var(--line);border-radius:10px;background:#f5f9fe;color:var(--ink);font:600 .8rem var(--body)"><option value="overall">Overall · 10 Oct – 12 Dec</option><option value="contract1">Contract 1 · 10 Oct – 18 Nov</option></select></h3><div id="trackerBody"></div>
+ <div class="card aw-card c-tracker"><h3 style="justify-content:space-between;flex-wrap:wrap"><span><i class="fas fa-bullseye"></i> Tracker</span><select id="trackerPeriod" aria-label="Tracker period" style="max-width:190px;padding:.4rem .65rem;border:1px solid var(--line);border-radius:10px;background:#f5f9fe;color:var(--ink);font:600 .8rem var(--body)"><option value="overall">Overall · 10 Oct – 16 Dec</option><option value="contract1">Contract 1 · 10 Oct – 18 Nov</option></select></h3><div id="trackerBody"></div>
 </div>
 </div>
 <div class="card"><h3><i class="fas fa-calendar-alt"></i> Contract Performance</h3><div class="wrap"><table class="mt"><thead><tr><th>Contract</th><th>Total Rakes</th><th>Total Qty</th><th>Billing</th><th>Deduction</th><th>Amount</th></tr></thead><tbody id="trendBody"></tbody></table></div></div>
@@ -229,7 +229,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <div class="tw" style="max-height:none;margin-top:.8rem"><table class="tbl" id="slipTbl"></table></div>
 <div class="fg" style="margin-top:1rem"><div><label for="fSlipAbove">Rate for slippage above 3 grades (%)</label><input type="number" step="0.01" id="fSlipAbove"></div></div></div>
 <div class="panel"><h2><i class="fas fa-info-circle"></i> How every dashboard value is calculated</h2>
-<p class="muted">Contract period is 10 Oct to 12 Dec 2026 (60 days). RR = RR weight, Recv = received weight.</p>
+<p class="muted">Contract period is 10 Oct to 16 Dec 2026 (68 days). RR = RR weight, Recv = received weight.</p>
 <ul class="formula-list">
 <li>Target of Contract, Rake Loaded Till, Balance Rake, Asking Per Day = per area (TALCHER, IB, CKP). Loaded counts rakes up to the report date. Asking per day = balance ÷ days from today to the end of the contract.</li>
 <li>Materialisation % = total RR Qty ÷ 194,000 × 100. Rake Performance shows achieved RR Qty against the 194,000 quantity target. Quantity Reco = total RR weight × Quantity base rate × tier % (tiers above).</li>
@@ -319,8 +319,8 @@ const unwrap=r=>{if(r.error)throw r.error;return r.data||[]};
 const today=()=>new Date().toLocaleDateString('en-CA');
 const shiftMonth=(p,k)=>{const[Y,M]=p.split('-').map(Number),d=new Date(Date.UTC(Y,M-1+k,1));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)};
 const daysBetween=(a,b)=>{const d=Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/864e5);return d>0?d:0};
-// Contract: 60 days from 10 Oct 2026 (10 Oct to 12 Dec 2026). Change this when the NALCO extension is approved.
-const CONTRACT_END='2026-12-12';
+// Contract: 68 days from 10 Oct 2026 (10 Oct to 16 Dec 2026). Change this when the NALCO extension is approved.
+const CONTRACT_END='2026-12-16';
 const CONTRACTS=[{key:'C-2026-10-10',start:'2026-10-10',end:CONTRACT_END}];   // add future contracts here
 const ctOf=d=>(CONTRACTS.find(c=>d>=c.start&&d<=c.end)||{}).key||null;
 const cycleKey=d=>ctOf(d)||CONTRACTS[CONTRACTS.length-1].key;
@@ -391,7 +391,7 @@ async function loadVals(periods){
  renderCustomEntry();renderCustomAdmin();fillNotice()}
 async function fetchState(p){
  const periods=[p];
- const[recs,tg]=await Promise.all([fetchAll(q=>q.gte('date','2026-10-10').lte('date','2026-12-12')),db.from(TGT).select('*').in('period',periods).then(unwrap)]);
+ const[recs,tg]=await Promise.all([fetchAll(q=>q.gte('date','2026-10-10').lte('date','2026-12-16')),db.from(TGT).select('*').in('period',periods).then(unwrap)]);
  await loadVals(periods);return{periods,recs,tg}}
 
 /* ---------- dashboard ---------- */
@@ -419,7 +419,7 @@ function render(o,trend){
  $('minesBody').innerHTML=mr('Total Rakes',x=>x.n,fInt)+mr('Loading GCV',x=>x.lg,f2)+mr('GCV (ARB / Unloading)',x=>x.ug,f2)+mr('Quality Diff. (Loading − Unloading)',x=>x.lg&&x.ug?x.lg-x.ug:0,f2)+mr('RR Qty',x=>x.rr,fInt)+mr('Shortage (Avg)',x=>x.sh,f2)+mr('Punitive Sum (POL)',x=>x.pun,fInt)+mr('EHBC / FAUC / SD / TC',x=>x.eh,fInt)+mr('ENHC Charges',x=>x.en,fInt)+mr('Per Ton Cost',x=>x.rr?(x.pun+x.eh+x.en)/x.rr:0,f2);
  // Tracker has its own date window and target; it does not change dashboard calculations.
  const trackerMode=$('trackerPeriod')?.value||'overall';
- const trackerCfg=trackerMode==='contract1'?{start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV',qty:97000,rakes:28}:{start:'2026-10-10',end:'2026-12-12',label:'10 OCT – 12 DEC',qty:194000,rakes:57};
+ const trackerCfg=trackerMode==='contract1'?{start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV',qty:97000,rakes:28}:{start:'2026-10-10',end:'2026-12-16',label:'10 OCT – 16 DEC',qty:194000,rakes:57};
  const trackerRows=(o.recs||o.m).filter(r=>r.date>=trackerCfg.start&&r.date<=trackerCfg.end);
  // Area Wise Performance follows the Tracker date selection only; other dashboard sections keep their existing period.
  const trackerArea={};
