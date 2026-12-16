@@ -224,6 +224,9 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <p class="muted">If rake materialisation is at least this %, the Quantity Reco rate changes by this % of the base rate. Keep the limits in decreasing order. Below the last row the "below" rate applies.</p>
 <div class="tw" style="max-height:none;margin-top:.8rem"><table class="tbl" id="tierTbl"></table></div>
 <div class="fg" style="margin-top:1rem"><div><label for="fMatTop">Rate change when materialisation is above 100 (%)</label><input type="number" step="0.01" id="fMatTop"></div><div><label for="fMatBelow">Rate change below the last tier (%)</label><input type="number" step="0.01" id="fMatBelow"></div></div></div>
+<div class="panel"><h2><i class="fas fa-triangle-exclamation"></i> Performance in Shortage: Penalty Tiers</h2>
+<p class="muted">Penalty = this % of total service charges, based on Avg Shrt / Excess (%) from the Shortage / Excess Coal card. A shortage must be above a limit to get that rate. Keep the limits in decreasing order. At or below the last limit the penalty is nil, and so is any excess.</p>
+<div class="tw" style="max-height:none;margin-top:.8rem"><table class="tbl" id="shortTbl"></table></div></div>
 <div class="panel"><h2><i class="fas fa-scale-balanced"></i> GCV Reco: Grade Slippage</h2>
 <p class="muted">Slippage = unloading grade minus loading grade. Each row is the % of the GCV base rate paid or deducted per MT of RR weight. Negative slippage pays nothing.</p>
 <div class="tw" style="max-height:none;margin-top:.8rem"><table class="tbl" id="slipTbl"></table></div>
@@ -232,15 +235,16 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <p class="muted">Contract period is 10 Oct to 16 Dec 2026 (68 days). RR = RR weight, Recv = received weight.</p>
 <ul class="formula-list">
 <li>Target of Contract, Rake Loaded Till, Balance Rake, Asking Per Day = per area (TALCHER, IB, CKP). Loaded counts rakes up to the report date. Asking per day = balance ÷ days from today to the end of the contract.</li>
-<li>Materialisation % = total RR Qty ÷ 194,000 × 100. Rake Performance shows achieved RR Qty against the 194,000 quantity target. Quantity Reco = total RR weight × Quantity base rate × tier % (tiers above).</li>
-<li>Tracker = Target 194,000 MT and 57 rakes. Achieve = RR Qty and rakes loaded. Balance = Target − Achieve. Asking = Balance ÷ days from today to the end of the contract. RR Qty = total RR weight, Chargeable Qty = total chargeable weight, Plant Recv = total received weight.</li>
+<li>Materialisation % = total RR Qty ÷ 194,000 × 100. Rake Performance Quantity shows achieved Recv Wt (plant received weight) against the 194,000 quantity target.</li>
+<li>Performance in Shortage = − (Total Service Charges × shortage penalty %). Shortage % = Avg Shrt / Excess (%) from the Shortage / Excess Coal card = (Recv − RR) × 100 ÷ RR, so shortage is negative. The penalty uses the shortage as a positive figure, applied to the service charge of ₹92.8 per MT. Penalty on service charges against Item-1 of BOQ: up to 1% = nil; above 1% to 1.5% = 25%; above 1.5% to 2.0% = 50%; above 2.0% to 2.2% = 75%; above 2.2% = 100%. Excess (positive value on the card) = nil. Per MT = amount ÷ total RR weight.</li>
+<li>Tracker = Target 194,000 MT and 57 rakes. Achieve = Recv Wt (plant received weight) and rakes loaded. Balance = Target − Achieve. Asking = Balance ÷ days from today to the end of the contract. RR Qty = total RR weight, Chargeable Qty = total chargeable weight, Plant Recv = total received weight.</li>
 <li>Grade of a rake comes from its GCV: above 7000 = G-01, above 6700 = G-02, then every 300 lower (G-17 above 2200). Grade Slippage = Unloading Grade − Loading Grade. GCV Bonus/Penalty (₹/MT) = GCV base rate × slippage % ÷ 100. Bonus/Penalty (₹) = RR weight × that ₹/MT.</li>
 <li>Performance on GCV Reco = sum of Bonus/Penalty (₹) of the month's rakes. Rakes with a missing GCV or negative slippage are left out.</li>
 <li>Service Charge (each area) = RR weight of that area × service rate (Data Entry).</li>
 <li>POL1/PO2/POLA/PCLA/DCLA = POL1 + POL2 + POLA + PCLA + DCLA. EHBC/FAUC/TC/ST = EHBC + FAUC + TC + ST. Both are filled automatically in Data Entry and Records Log.</li>
 <li>Total Railway Penalty = Underload + Overload + Punitive (POL) + EHBC/FAUC/TC + ENHC + Dead Freight (typed per contract).</li>
-<li>TOTAL BILLING = Quantity Reco + GCV Reco + Service Charges − Total Railway Penalty. Per MT = amount ÷ total RR weight (GCV Reco ÷ RR weight of rakes counted). Expected Billing = TOTAL BILLING (contract is closed, so expected billing equals achieved billing).</li>
-<li>Shortage % = (RR − Recv) × 100 ÷ RR over rakes with received weight. Shortage MT per rake = (RR − Recv) ÷ number of those rakes.</li>
+<li>TOTAL BILLING = Performance in Shortage + GCV Reco + Service Charges − Total Railway Penalty. Per MT = amount ÷ total RR weight (GCV Reco ÷ RR weight of rakes counted). Expected Billing = TOTAL BILLING (contract is closed, so expected billing equals achieved billing).</li>
+<li>Shortage % = (Recv − RR) × 100 ÷ RR over rakes with received weight. Shortage shows as a negative value and excess as a positive value. Shortage MT per rake = (Recv − RR) ÷ number of those rakes.</li>
 <li>Area Wise: GCV = RR-weighted GCV; Quality Diff. = Loading GCV − Unloading GCV; Per Ton Cost = (POL + EHBC + ENHC) ÷ RR of that area.</li>
 </ul></div></section>
 
@@ -303,7 +307,7 @@ const PASS='1234',RECS='nalco_rake_records',TGT='nalco_rake_targets',VAL='nalco_
 const db=supabase.createClient(SB,KEY);
 const $=id=>document.getElementById(id),AREAS=['TALCHER','IB','CKP'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DEF={svcTALCHER:92.8,svcIB:92.8,svcCKP:92.8,dead:0,qtyRate:30,gcvBase:30};
-const DF={matTop:2,matTiers:[[85,0],[80,-5],[75,-7.5],[70,-10],[65,-20]],matBelow:-40,gcvSlip:[2,-5,-40,-60],gcvSlipAbove:-100};
+const DF={shortTiers:[[2.2,100],[2,75],[1.5,50],[1,25]],matTop:2,matTiers:[[85,0],[80,-5],[75,-7.5],[70,-10],[65,-20]],matBelow:-40,gcvSlip:[2,-5,-40,-60],gcvSlipAbove:-100};
 const BANDS=[[7000,1],[6700,2],[6400,3],[6100,4],[5800,5],[5500,6],[5200,7],[4900,8],[4600,9],[4300,10],[4000,11],[3700,12],[3400,13],[3100,14],[2800,15],[2500,16],[2200,17]];
 // Contract targets used by Rake Performance and the Tracker card. Change here if the contract changes.
 const TARGET_QTY=194000,TARGET_RAKES=57;
@@ -335,7 +339,8 @@ let EP=cycleKey(today());   // month shown in Data Entry
 /* ---------- state: rates, formulas, overrides, notice, custom columns, alerts ---------- */
 let SET={},OVR={},FORM=structuredClone(DF),NOTICE={on:false,text:''},CUSTOM_COLS=[],ALERT_KEYS=['rr_wt','recv_wt','unloading_gcv','rr_no'],LOADED_EXTRA={};
 const settings=p=>{const s=SET[p]||{},o={};for(const k in DEF)o[k]=isNum(s[k])?Number(s[k]):DEF[k];return o};
-const mergeF=o=>{const f=Object.assign(structuredClone(DF),o||{});f.matTiers=f.matTiers.map(t=>[+t[0],+t[1]]);f.gcvSlip=f.gcvSlip.map(Number);['matTop','matBelow','gcvSlipAbove'].forEach(k=>f[k]=Number(f[k]));FORM=f};
+const shortPct=s=>{if(!(s>0))return 0;for(const[lim,p]of FORM.shortTiers)if(s>lim)return p;return 0};
+const mergeF=o=>{const f=Object.assign(structuredClone(DF),o||{});f.shortTiers=f.shortTiers.map(t=>[+t[0],+t[1]]);f.matTiers=f.matTiers.map(t=>[+t[0],+t[1]]);f.gcvSlip=f.gcvSlip.map(Number);['matTop','matBelow','gcvSlipAbove'].forEach(k=>f[k]=Number(f[k]));FORM=f};
 const matPct=m=>{if(m>100)return FORM.matTop;for(const[mn,p]of FORM.matTiers)if(m>=mn)return p;return FORM.matBelow};
 const slipPct=s=>s==null||s<0?0:s>3?FORM.gcvSlipAbove:(FORM.gcvSlip[s]??0);
 const gradeNo=g=>{if(!(g>0))return null;for(const[t,n]of BANDS)if(g>t)return n;return null};
@@ -357,21 +362,23 @@ function compute(p,recs,tg,ovr=()=>undefined,repForce){
  AREAS.forEach(a=>{const t=tg.find(x=>x.period===p&&up(x.area)===a),T=t?num(t.target):0,rs=m.filter(r=>up(r.area)===a),ld=upto.filter(r=>up(r.area)===a).length;
   const wr=rs.filter(r=>num(r.recv_wt)>0),rr=sum(rs,'rr_wt');
   A[a]={tg:T,ld,bal:T-ld,ask:dr?(T-ld)/dr:0,rr,n:rs.length,lg:wAvg(rs,'loading_gcv','rr_wt'),ug:wAvg(rs,'unloading_gcv','rr_wt'),
-   pun:sum(rs,'pol_group'),eh:sum(rs,'ehbc_group'),en:sum(rs,'enhc_charge'),sh:wr.length?(sum(wr,'rr_wt')-sum(wr,'recv_wt'))/wr.length:0,svc:pk('b-svc-'+a,rr*S['svc'+a])}});
+   pun:sum(rs,'pol_group'),eh:sum(rs,'ehbc_group'),en:sum(rs,'enhc_charge'),sh:wr.length?(sum(wr,'recv_wt')-sum(wr,'rr_wt'))/wr.length:0,svc:pk('b-svc-'+a,rr*S['svc'+a])}});
  const L=Object.values(A),tgAll=sum(L,'tg'),ldAll=sum(L,'ld'),rrAll=sum(m,'rr_wt'),rrQty=m.reduce((v,r)=>v+num(r.rr_qty!==undefined&&r.rr_qty!==null?r.rr_qty:r.rr_wt),0),wr=m.filter(r=>num(r.recv_wt)>0),rrR=sum(wr,'rr_wt'),recv=sum(wr,'recv_wt');
  const LQTY_TARGET=TARGET_QTY,mat=LQTY_TARGET?rrQty*100/LQTY_TARGET:0,tier=matPct(mat);
- const qty=pk('b-qty',rrAll*S.qtyRate*tier/100);
+ // Performance in Shortage: penalty % (from the Avg Shrt / Excess % shown on the dashboard) × total service charges
+ const shRaw=rrR?(recv-rrR)*100/rrR:0,shShown=pk('s-pct',shRaw),shPen=shortPct(-shShown);
+ const svcAll=sum(L,'svc'),short=pk('b-short',-svcAll*shPen/100);
  const gk=m.map(r=>gcvOf(r,S)).map((x,i)=>({...x,rr:num(m[i].rr_wt)})).filter(x=>x.ok),gcvRR=gk.reduce((s,x)=>s+x.rr,0),gcv=pk('b-gcv',gk.reduce((s,x)=>s+x.amt,0));
  const pen={ul:pk('p-ul',sum(m,'ul_ch')),ol:pk('p-ol',sum(m,'ol_ch')),pun:pk('p-pun',sum(m,'pol_group')),ehbc:pk('p-ehbc',sum(m,'ehbc_group')),enhc:pk('p-enhc',sum(m,'enhc_charge')),dead:pk('p-dead',S.dead)};
  const penSum=Object.values(pen).reduce((a,b)=>a+b,0),bp=ovr('b-pen'),penT=pk('p-total',bp!==undefined?-bp:penSum);
- const gross=qty+gcv+sum(L,'svc'),tot=pk('b-total',gross-penT),exp=tot;
+ const gross=short+gcv+svcAll,tot=pk('b-total',gross-penT),exp=tot;
  const mt=(id,a)=>pk(id+'-mt',rrAll?a/rrAll:0);
- const pm={qty:mt('b-qty',qty),gcv:pk('b-gcv-mt',gcvRR?gcv/gcvRR:0),pen:pk('b-pen-mt',rrAll?-penT/rrAll:0),tot:mt('b-total',tot)};
+ const pm={short:mt('b-short',short),gcv:pk('b-gcv-mt',gcvRR?gcv/gcvRR:0),pen:pk('b-pen-mt',rrAll?-penT/rrAll:0),tot:mt('b-total',tot)};
  const pmp={};Object.keys(pen).forEach(k=>pmp[k]=mt('p-'+k,pen[k]));pmp.total=mt('p-total',penT);
  const avgCh=m.length?sum(m,'ch_wt')/m.length:0;
- return{p,S,A,L,m,recs,rep,dp,dr,dim:mi.dim,n:m.length,rrAll,rrQty,rrR,recv,chAll:sum(m,'ch_wt'),recvAll:sum(m,'recv_wt'),pen,penT,pm,pmp,qty,gcv,gross,tot,exp,tgAll,ldAll,tier,
+ return{p,S,A,L,m,recs,rep,dp,dr,dim:mi.dim,n:m.length,rrAll,rrQty,rrR,recv,chAll:sum(m,'ch_wt'),recvAll:sum(m,'recv_wt'),pen,penT,pm,pmp,short,gcv,gross,tot,exp,tgAll,ldAll,tier,
   mat,perDay:dp?ldAll/dp:0,askDay:sum(L,'ask'),reqDay:tgAll/mi.dim,
-  shPct:pk('s-pct',rrR?(rrR-recv)*100/rrR:0),shMt:pk('s-mt',wr.length?(rrR-recv)/wr.length:0),
+  shPct:pk('s-pct',rrR?(recv-rrR)*100/rrR:0),shMt:pk('s-mt',wr.length?(recv-rrR)/wr.length:0),
   w:{ch:pk('w-ch',avgCh),rr:pk('w-rr',m.length?rrAll/m.length:0),recv:pk('w-recv',wr.length?recv/wr.length:0),totrr:pk('w-totrr',rrAll),totrecv:pk('w-totrecv',recv)}}}
 const C=(p,recs,tg,rf)=>compute(p,recs,tg,id=>getOv(p,id),rf);
 
@@ -406,10 +413,10 @@ function render(o,trend){
  RP=o.p;const A=o.A,P=o.pen,W=o.w;
  const card=(ic,t,body)=>`<div class="card"><h3><i class="fas ${ic}"></i> ${t}</h3>${body}</div>`;
  const bill=card('fa-rupee-sign','Particulars','<div class="dh"><span>Billings</span><span>Per MT</span></div>'+
-  row('Performance on Quantity Reco',o.qty,o.pm.qty,'','b-qty')+row('Performance on GCV Reco',o.gcv,o.pm.gcv,'','b-gcv')+
+  row('Performance in Shortage',o.short,o.pm.short,'','b-short')+row('Performance on GCV Reco',o.gcv,o.pm.gcv,'','b-gcv')+
   AREAS.map(a=>row('Performance on Service Charge '+a,A[a].svc,o.S['svc'+a],'','b-svc-'+a)).join('')+
   row('Total Railway Penalty',-o.penT,o.pm.pen,'','b-pen')+row('TOTAL BILLING',o.tot,o.pm.tot,'tot','b-total')+row1('Expected Billing of the Contract',o.exp,fInt,'','b-exp'));
- const rake=card('fa-train','Rake Performance',gtab(['Achieve','Target'],[['Quantity (RR Qty)',[o.rrQty,TARGET_QTY],fInt],['Materialisation',[o.mat,100],fPct],['Rakes per day',[o.perDay,o.reqDay],f2],['Asking per day',[o.askDay,o.reqDay],f2]]));
+ const rake=card('fa-train','Rake Performance',gtab(['Achieve','Target'],[['Quantity (Recv Wt)',[o.recv,TARGET_QTY],fInt],['Materialisation',[o.mat,100],fPct],['Rakes per day',[o.perDay,o.reqDay],f2],['Asking per day',[o.askDay,o.reqDay],f2]]));
  const plants=card('fa-map-marker-alt','Areas',gtab(AREAS,[['Target of Contract',AREAS.map(a=>A[a].tg),fInt],['Rake Loaded Till',AREAS.map(a=>A[a].ld),fInt],['Balance Rake',AREAS.map(a=>A[a].bal),fInt],['Asking Per Day',AREAS.map(a=>A[a].ask),f2]]));
  const wt=card('fa-weight-scale','Weights',row1('Avg. CH.Wt.',W.ch,f2,'','w-ch')+row1('Avg. RR.Wt.',W.rr,f2,'','w-rr')+row1('Avg. Plant Rec. Wt.',W.recv,f2,'','w-recv')+row1('TOTAL RR WEIGHT',W.totrr,f2,'tot','w-totrr')+row1('PLANT RECEIVE',W.totrecv,f2,'tot','w-totrecv'));
  const sh=card('fa-balance-scale','Shortage / Excess Coal',row1('Avg Shrt / Excess (%)',o.shPct,f2,'','s-pct')+row1('Shortage / Excess MT per rake',o.shMt,f2,'','s-mt')+gtab(AREAS,[['Loading GCV',AREAS.map(a=>A[a].lg),f2],['Unloading GCV',AREAS.map(a=>A[a].ug),f2],['GCV Difference',AREAS.map(a=>A[a].lg&&A[a].ug?A[a].lg-A[a].ug:0),f2]])+row1('Avg Unloading GCV',wAvgArr(o.L),f2,'tot'));
@@ -425,13 +432,13 @@ function render(o,trend){
  const trackerArea={};
  AREAS.forEach(a=>{const rs=trackerRows.filter(r=>up(r.area)===a),wr=rs.filter(r=>num(r.recv_wt)>0),rr=sum(rs,'rr_wt');
   trackerArea[a]={n:rs.length,lg:wAvg(rs,'loading_gcv','rr_wt'),ug:wAvg(rs,'unloading_gcv','rr_wt'),rr,
-   sh:wr.length?(sum(wr,'rr_wt')-sum(wr,'recv_wt'))/wr.length:0,pun:sum(rs,'pol_group'),eh:sum(rs,'ehbc_group'),en:sum(rs,'enhc_charge')};
+   sh:wr.length?(sum(wr,'recv_wt')-sum(wr,'rr_wt'))/wr.length:0,pun:sum(rs,'pol_group'),eh:sum(rs,'ehbc_group'),en:sum(rs,'enhc_charge')};
  });
  const trackerMr=(l,f,fm)=>`<tr><td>${l}</td>${AREAS.map(a=>{const x=f(trackerArea[a]);return`<td class="${x<0?'neg':''}">${fm(x)}</td>`}).join('')}</tr>`;
  const areaTargetRow=`<tr><td>Target Rakes</td>${AREAS.map(a=>`<td>${fInt(trackerMode==='contract1'?({TALCHER:8,IB:12,CKP:8}[a]):A[a].tg)}</td>`).join('')}</tr>`;
  const areaAskingRow=`<tr><td>Asking / Day</td>${AREAS.map(a=>`<td>${trackerMode==='contract1'?'-':f2(A[a].ask)}</td>`).join('')}</tr>`;
  $('minesBody').innerHTML=areaTargetRow+trackerMr('Total Rakes',x=>x.n,fInt)+trackerMr('Loading GCV',x=>x.lg,f2)+trackerMr('GCV (ARB / Unloading)',x=>x.ug,f2)+trackerMr('Quality Diff. (Loading − Unloading)',x=>x.lg&&x.ug?x.lg-x.ug:0,f2)+trackerMr('RR Qty',x=>x.rr,fInt)+trackerMr('Shortage (Avg)',x=>x.sh,f2)+trackerMr('Punitive Sum (POL)',x=>x.pun,fInt)+trackerMr('EHBC / FAUC / SD / TC',x=>x.eh,fInt)+trackerMr('ENHC Charges',x=>x.en,fInt)+trackerMr('Per Ton Cost',x=>x.rr?(x.pun+x.eh+x.en)/x.rr:0,f2)+areaAskingRow;
- const qAch=trackerRows.reduce((v,r)=>v+num(r.rr_qty!==undefined&&r.rr_qty!==null?r.rr_qty:r.rr_wt),0),qBal=trackerCfg.qty-qAch;
+ const qAch=sum(trackerRows,'recv_wt'),qBal=trackerCfg.qty-qAch;
  const tToday=today(),tFrom=tToday>trackerCfg.end?trackerCfg.end:(tToday<trackerCfg.start?trackerCfg.start:tToday),tDays=daysBetween(tFrom,trackerCfg.end),qAsk=tDays?qBal/tDays:0;
  const rAch=trackerRows.length,rBal=trackerCfg.rakes-rAch,rAsk=tDays?rBal/tDays:0,tRR=sum(trackerRows,'rr_wt'),tCh=sum(trackerRows,'ch_wt'),tRecv=sum(trackerRows,'recv_wt');
  const tc=(x,fm)=>`<td class="ctr ${x<0?'neg':''}">${fm(x)}</td>`;
@@ -607,7 +614,7 @@ async function carryFwd(){if(!confirm("Replace this contract's targets with the 
   await saveTargets();renderTg()}catch(e){toast('Carry forward failed: '+e.message,true)}}
 
 /* ---------- manual override ---------- */
-const OF=[...[['b-qty','Billing: Quantity Reco'],['b-gcv','Billing: GCV Reco']].flatMap(([i,l])=>[[i,l+' (₹)'],[i+'-mt',l+' (₹/MT)']]),
+const OF=[...[['b-short','Billing: Performance in Shortage'],['b-gcv','Billing: GCV Reco']].flatMap(([i,l])=>[[i,l+' (₹)'],[i+'-mt',l+' (₹/MT)']]),
  ...AREAS.map(a=>['b-svc-'+a,'Billing: Service Charge '+a+' (₹)']),
  ...[['b-pen','Billing: Total Railway Penalty'],['b-total','Billing: TOTAL BILLING']].flatMap(([i,l])=>[[i,l+' (₹)'],[i+'-mt',l+' (₹/MT)']]),
  ['b-exp','Billing: Expected Billing of the Contract (₹)'],['w-ch','Weights: Avg. CH.Wt.'],['w-rr','Weights: Avg. RR.Wt.'],['w-recv','Weights: Avg. Plant Rec. Wt.'],['w-totrr','Weights: TOTAL RR WEIGHT'],['w-totrecv','Weights: PLANT RECEIVE'],
@@ -629,11 +636,13 @@ function onOvrSwitch(){const id=$('ovrField').value;if($('ovrSwitch').checked){$
 function renderFormulas(){
  $('tierTbl').innerHTML=`<thead><tr><th>If materialisation is at least (%)</th><th>Rate change (% of base)</th></tr></thead><tbody>`+FORM.matTiers.map((t,i)=>`<tr><td><input type="number" step="0.01" data-tier="${i}" data-k="min" value="${t[0]}"></td><td><input type="number" step="0.01" data-tier="${i}" data-k="pct" value="${t[1]}"></td></tr>`).join('')+'</tbody>';
  $('slipTbl').innerHTML=`<thead><tr><th>Grade slippage</th><th>GCV reco change (% of base)</th></tr></thead><tbody>`+FORM.gcvSlip.map((p,i)=>`<tr><td>${i}</td><td><input type="number" step="0.01" data-slip="${i}" value="${p}"></td></tr>`).join('')+'</tbody>';
+ $('shortTbl').innerHTML=`<thead><tr><th>If shortage is above (%)</th><th>Penalty (% of service charges)</th></tr></thead><tbody>`+FORM.shortTiers.map((t,i)=>`<tr><td><input type="number" step="0.01" data-short="${i}" data-k="lim" value="${t[0]}"></td><td><input type="number" step="0.01" data-short="${i}" data-k="pct" value="${t[1]}"></td></tr>`).join('')+'</tbody>';
  $('fMatTop').value=FORM.matTop;$('fMatBelow').value=FORM.matBelow;$('fSlipAbove').value=FORM.gcvSlipAbove}
 $('saveF').onclick=async()=>{const tiers=[],slip=[];
  document.querySelectorAll('#tierTbl input[data-tier]').forEach(i=>{const n=+i.dataset.tier;tiers[n]=tiers[n]||[0,0];tiers[n][i.dataset.k==='min'?0:1]=Number(i.value)});
  document.querySelectorAll('#slipTbl input[data-slip]').forEach(i=>{slip[+i.dataset.slip]=Number(i.value)});
- const next={matTop:Number($('fMatTop').value),matTiers:tiers,matBelow:Number($('fMatBelow').value),gcvSlip:slip,gcvSlipAbove:Number($('fSlipAbove').value)};
+ const shortT=[];document.querySelectorAll('#shortTbl input[data-short]').forEach(i=>{const n=+i.dataset.short;shortT[n]=shortT[n]||[0,0];shortT[n][i.dataset.k==='lim'?0:1]=Number(i.value)});
+ const next={matTop:Number($('fMatTop').value),matTiers:tiers,matBelow:Number($('fMatBelow').value),gcvSlip:slip,gcvSlipAbove:Number($('fSlipAbove').value),shortTiers:shortT};
  if(!(await saveGlobal('formulas',next)))return;mergeF(next);toast('Formulas saved');loadDash()};
 
 /* ---------- custom columns + alert columns ---------- */
