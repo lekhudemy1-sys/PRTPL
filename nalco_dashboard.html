@@ -310,7 +310,7 @@ const DEF={svcTALCHER:92.8,svcIB:92.8,svcCKP:92.8,dead:0,qtyRate:30,gcvBase:30};
 const DF={shortTiers:[[2.2,100],[2,75],[1.5,50],[1,25]],matTop:2,matTiers:[[85,0],[80,-5],[75,-7.5],[70,-10],[65,-20]],matBelow:-40,gcvSlip:[2,-5,-40,-60],gcvSlipAbove:-100};
 const BANDS=[[7000,1],[6700,2],[6400,3],[6100,4],[5800,5],[5500,6],[5200,7],[4900,8],[4600,9],[4300,10],[4000,11],[3700,12],[3400,13],[3100,14],[2800,15],[2500,16],[2200,17]];
 // Contract targets used by Rake Performance and the Tracker card. Change here if the contract changes.
-const TARGET_QTY=194000,TARGET_RAKES=57;
+const TARGET_QTY=194000,TARGET_RAKES=58;
 const isNum=v=>v!==null&&v!==undefined&&v!==''&&!isNaN(Number(v)),num=v=>isNum(v)?Number(v):0,pad=n=>String(n).padStart(2,'0'),up=v=>String(v??'').trim().toUpperCase();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const sum=(a,k)=>a.reduce((s,r)=>s+num(r[k]),0);
@@ -426,7 +426,7 @@ function render(o,trend){
  $('minesBody').innerHTML=mr('Total Rakes',x=>x.n,fInt)+mr('Loading GCV',x=>x.lg,f2)+mr('GCV (ARB / Unloading)',x=>x.ug,f2)+mr('Quality Diff. (Loading − Unloading)',x=>x.lg&&x.ug?x.lg-x.ug:0,f2)+mr('RR Qty',x=>x.rr,fInt)+mr('Shortage (Avg)',x=>x.sh,f2)+mr('Punitive Sum (POL)',x=>x.pun,fInt)+mr('EHBC / FAUC / SD / TC',x=>x.eh,fInt)+mr('ENHC Charges',x=>x.en,fInt)+mr('Per Ton Cost',x=>x.rr?(x.pun+x.eh+x.en)/x.rr:0,f2);
  // Tracker has its own date window and target; it does not change dashboard calculations.
  const trackerMode=$('trackerPeriod')?.value||'overall';
- const trackerCfg=trackerMode==='contract1'?{start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV',qty:97000,rakes:28}:{start:'2026-10-10',end:'2026-12-16',label:'10 OCT – 16 DEC',qty:194000,rakes:57};
+ const trackerCfg=trackerMode==='contract1'?{start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV',qty:97000,rakes:28}:{start:'2026-10-10',end:'2026-12-16',label:'10 OCT – 16 DEC',qty:194000,rakes:58};
  const trackerRows=(o.recs||o.m).filter(r=>r.date>=trackerCfg.start&&r.date<=trackerCfg.end);
  // Area Wise Performance follows the Tracker date selection only; other dashboard sections keep their existing period.
  const trackerArea={};
