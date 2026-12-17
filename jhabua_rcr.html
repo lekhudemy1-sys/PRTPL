@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JHABUA Power MIS: DO Summary, RR Dispatch and Records</title>
+<meta name="description" content="JHABUA Power MIS. Upload the MIS workbook to update DO summary, lifting days and siding balance. Enter rake (RR) dispatch manually.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  color-scheme: light;
+  --page:#dce4ee; --card:#f2f5f9; --card2:#e5ebf3; --ink:#16202d; --ink2:#34425a; --muted:#5a6780;
+  --rule:#c2cddb; --dock:#1e2b3c; --hdr:#e3eaf3; --accent:#e8631f; --focus:#257de0;
+  --good:#0c7a3a; --warn:#8f5600; --bad:#b02a28; --neutral:#aab5c5;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
+  --shadow:0 1px 2px rgba(22,32,45,.06),0 10px 22px -16px rgba(22,32,45,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{min-height:100vh;padding:18px 18px 120px;background:radial-gradient(1100px 520px at 8% -8%,#f5f8fc 0%,transparent 60%),radial-gradient(900px 480px at 100% 0%,#e9f0f9 0%,transparent 55%),linear-gradient(180deg,#dbe4ef,#cfdbe9)}
+.tfilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.tfilters select{padding:7px 9px;font-size:13px}
+.tfilters .search{width:210px}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.view.on>.card,.view.on>.filters,.view.on .grid2>.card{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+.view.on .grid2>.card:nth-child(2){animation-delay:.12s}
+.view.on>.card:nth-of-type(2){animation-delay:.06s}
+button{transition:filter .15s,transform .12s}
+button:active{transform:scale(.98)}
+.calc div{display:grid;grid-template-columns:210px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px}
+.calc div:last-child{border-bottom:0}
+.calc b{color:var(--ink)}
+.calc span{color:var(--ink2)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+input,select,button{font:inherit;color:inherit}
+input,select{background:#f8fafc;border:1px solid var(--rule);border-radius:9px;padding:8px 10px;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
+button{border:0;border-radius:9px;padding:9px 15px;cursor:pointer;font-weight:700;background:var(--dock);color:#f2f5f9}
+button:hover{filter:brightness(1.12)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+button.accent{background:var(--accent);color:#fff}
+button.danger{background:transparent;color:var(--bad);border:1px solid var(--bad);padding:5px 10px;font-size:12px}
+button.sm{padding:6px 12px;font-size:12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.hidden{display:none!important}
+
+/* header */
+.hero{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#f3f7fc 0%,#e3ebf5 100%);border:1px solid var(--rule);border-radius:16px;padding:18px 22px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--s1),var(--s3))}
+.brand{display:flex;gap:14px;align-items:center;min-width:0}
+.mark{width:46px;height:46px;border-radius:12px;background:var(--dock);display:grid;place-items:center;font:600 18px Fraunces,Georgia,serif;color:#f2f5f9;flex:none}
+.hero h1{margin:0;font:600 25px/1.1 Fraunces,Georgia,serif;letter-spacing:-.01em}
+.hero p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.hero-r{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--rule);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--ink2)}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block}
+.chip.warn i{background:var(--warn)}
+
+/* dock */
+.dock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:var(--dock);border-radius:999px;box-shadow:0 18px 36px -18px rgba(22,32,45,.6);z-index:20;max-width:calc(100vw - 24px);overflow-x:auto}
+.dock button{background:transparent;color:#b9c4d4;padding:10px 16px;border-radius:999px;font-weight:700;white-space:nowrap;display:flex;gap:8px;align-items:center}
+.dock button:hover{filter:none;color:#fff}
+.dock button.on{background:var(--card);color:var(--dock)}
+.dock svg{width:17px;height:17px;flex:none}
+
+.view{display:none;margin-top:18px}
+.view.on{display:block}
+
+/* cards */
+.card{background:linear-gradient(180deg,#f7f9fc 0%,#edf2f8 100%);border:1px solid var(--rule);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);min-width:0;margin-top:16px}
+.view>.card:first-child,.view>.filters+.card{margin-top:0}
+.card h2{margin:0;font:600 18px Fraunces,Georgia,serif;letter-spacing:-.01em}
+.desc{margin:3px 0 10px;color:var(--muted);font-size:12.5px}
+.ch{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.grid2>.card{margin-top:0}
+.chart{position:relative;height:320px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 6px;font-size:12px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* filters */
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+
+/* tables */
+.tbl{overflow-x:hidden;overflow-y:auto;border:1px solid var(--rule);border-radius:10px;margin-top:8px;background:#f8fafc}
+.tbl.tall{max-height:560px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
+th,td{padding:7px 7px;text-align:left;white-space:normal;word-break:break-word;vertical-align:top;border-bottom:1px solid var(--rule)}
+th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--ink)}th .arr{font-size:10px;opacity:.6;margin-left:3px}
+th{position:sticky;top:0;background:var(--card2);color:var(--ink2);font-size:11.5px;font-weight:800;z-index:1;vertical-align:bottom}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#eaf0f7}
+tfoot td{font-weight:800;background:var(--card2);position:sticky;bottom:0}
+tr.sel td{background:#dfe9f7}
+.total td{font-weight:800;background:var(--card2)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800}
+.pill.ok{background:rgba(12,122,58,.12);color:var(--good)}
+.pill.open{background:rgba(37,125,224,.12);color:var(--s1)}
+.pill.bad{background:rgba(176,42,40,.12);color:var(--bad)}
+.pill.flag{background:rgba(143,86,0,.13);color:var(--warn);cursor:help}
+.acts{display:flex;gap:6px}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+select.inl{padding:4px 8px;font-size:12.5px}
+
+/* forms */
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 14px}
+.form .full{grid-column:1/-1}
+.form-row{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px;flex-wrap:wrap}
+.msg{font-size:13px;min-height:1.2em;margin-top:8px;font-weight:700}
+.msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
+.search{width:250px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.seg{display:inline-flex;gap:4px;padding:4px;background:var(--card2);border:1px solid var(--rule);border-radius:12px}
+.seg button{background:transparent;color:var(--muted);padding:7px 14px;border-radius:9px}
+.seg button.on{background:var(--dock);color:#f2f5f9}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+.stat{background:var(--card2);border:1px solid var(--rule);border-radius:12px;padding:10px 12px}
+.stat .l{font-size:11.5px;color:var(--muted);font-weight:800}
+.stat .v{font:600 19px Fraunces,Georgia,serif;margin-top:2px}
+
+/* upload */
+.drop{border:2px dashed #8d9bb0;border-radius:14px;padding:28px;text-align:center;background:var(--card2);cursor:pointer;display:block}
+.drop:hover,.drop.over{border-color:var(--s1)}
+.kv{display:grid;grid-template-columns:180px 1fr;gap:6px 12px;font-size:13px;margin-top:10px}
+.kv b{color:var(--muted);font-weight:700}
+
+/* modal (app theme) */
+.overlay{position:fixed;inset:0;background:rgba(22,32,45,.38);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay.on{display:flex}
+.modal{background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:0 30px 60px -30px rgba(22,32,45,.55);width:min(780px,100%);max-height:88vh;display:flex;flex-direction:column}
+.modal-h{padding:16px 20px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.modal-h h2{margin:0;font:600 19px Fraunces,Georgia,serif}
+.modal-b{padding:14px 20px;overflow:auto}
+.modal-f{padding:12px 20px;border-top:1px solid var(--rule);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.sec{font-size:13px;font-weight:800;margin:14px 0 4px;color:var(--ink2)}
+.issue{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px}
+.issue:last-child{border-bottom:0}
+.sev{font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;justify-self:start;white-space:nowrap}
+.sev.err{background:rgba(176,42,40,.12);color:var(--bad)}
+.sev.warn{background:rgba(143,86,0,.13);color:var(--warn)}
+.ok-line{color:var(--good);font-weight:700;font-size:13px}
+
+/* toasts */
+#toast{position:fixed;right:18px;top:18px;z-index:60;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast-msg{background:var(--dock);color:#f2f5f9;padding:11px 15px;border-radius:11px;font-weight:700;font-size:13px;box-shadow:0 14px 30px -14px rgba(22,32,45,.6);border-left:4px solid var(--s3);max-width:380px;animation:tin .25s ease both}
+.toast-msg.err{border-left-color:var(--bad)}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;gap:3px}
+.kpi .kl{font-size:12px;color:var(--muted);font-weight:700}
+.kpi .kv{font-size:20px;font-weight:800;color:var(--ink)}
+.kpi .ks{font-size:11.5px;color:var(--muted)}
+.pend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pchip{background:var(--card2);border:1px solid var(--rule);border-left:4px solid var(--s3);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--ink)}
+.kpi.warn{border-left:4px solid var(--s3)}
+.kpi.bad{border-left:4px solid var(--bad)}
+footer.note{color:var(--muted);font-size:12px;margin-top:16px}
+@media (max-width:1000px){.grid2{grid-template-columns:1fr}}
+@media (max-width:640px){body{padding:10px 10px 120px}.hero h1{font-size:21px}.search{width:100%}}
+@media print{.dock,.filters,#toast,.hero-r,.acts,button,.overlay{display:none!important}body{background:#fff;padding:0}.card{box-shadow:none;break-inside:avoid}}
+
+/* ---------- refresh: colour and motion ---------- */
+.hero{background:linear-gradient(120deg,#f7fafd 0%,#e4ecf7 58%,#f4efe9 100%)}
+.hero h1{color:var(--dock)}
+.mark{background:linear-gradient(135deg,#2a3f5c,var(--dock));box-shadow:0 8px 18px -10px rgba(22,32,45,.7)}
+.card{transition:box-shadow .25s ease,transform .25s ease}
+.card:hover{box-shadow:0 16px 30px -24px rgba(22,32,45,.5)}
+.kpi{position:relative;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease;background:linear-gradient(180deg,#f9fbfd,#eef3f9);padding-left:18px}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--kt,var(--s1))}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 14px 24px -18px rgba(22,32,45,.5)}
+.kpi .kv{font-size:21px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.kpi.warn,.kpi.bad{border-left:1px solid var(--rule)}
+.kpis .kpi{animation:pop .5s cubic-bezier(.2,.7,.2,1) both}
+.kpis .kpi:nth-child(2){animation-delay:.05s}.kpis .kpi:nth-child(3){animation-delay:.1s}
+.kpis .kpi:nth-child(4){animation-delay:.15s}.kpis .kpi:nth-child(5){animation-delay:.2s}.kpis .kpi:nth-child(6){animation-delay:.25s}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+tbody tr{animation:rowin .3s ease both}
+@keyframes rowin{from{opacity:0}to{opacity:1}}
+th{background:linear-gradient(180deg,#e9eff7,#dde6f1)}
+tfoot td{background:linear-gradient(180deg,#e3ebf5,#d9e3ef)}
+tbody tr:hover td{background:#e6eef8}
+.pill{letter-spacing:.02em;border:1px solid transparent}
+.pill.ok{border-color:rgba(12,122,58,.22)}
+.pill.open{border-color:rgba(37,125,224,.25)}
+.pill.bad{border-color:rgba(176,42,40,.25)}
+.pchip{transition:transform .15s ease,box-shadow .15s ease;background:linear-gradient(180deg,#fbfcfe,#eef3f9)}
+.pchip:hover{transform:translateY(-1px);box-shadow:0 8px 14px -10px rgba(22,32,45,.5)}
+button.accent{box-shadow:0 8px 18px -10px rgba(232,99,31,.8)}
+button.accent:hover{filter:brightness(1.05)}
+button:not(.ghost):not(.danger):not(.accent){box-shadow:0 6px 14px -10px rgba(22,32,45,.7)}
+input:focus,select:focus{border-color:var(--focus);box-shadow:0 0 0 3px var(--ring);outline:none}
+.dock button.on{box-shadow:0 6px 14px -8px rgba(0,0,0,.45)}
+.chip{background:linear-gradient(180deg,#fbfcfe,#eef3f9)}
+.drop:hover{background:#e3ecf7}
+.modal{animation:pop .3s ease both}
+.view.on .card{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+.view.on .card:nth-of-type(2){animation-delay:.08s}
+td.nw{white-space:nowrap}
+#doTbl th:nth-child(6),#doTbl td:nth-child(6){white-space:nowrap}
+.back{display:inline-flex;align-items:center;padding:9px 15px;border-radius:9px;border:1px solid var(--rule);color:var(--ink);font-weight:700;text-decoration:none;background:transparent}
+.back:hover{background:var(--card2)}
+.back:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="brand">
+    <div class="mark">JP</div>
+    <div>
+      <h1>JHABUA Power MIS</h1>
+      <p>DO summary, lifting, rake dispatch and siding balance · Ghansore siding, Seoni (M.P.)</p>
+    </div>
+  </div>
+  <div class="hero-r">
+    <span class="chip" id="saveChip"><i></i><span>Saved in this browser</span></span>
+    <span class="chip">Report date <b id="reportDate">-</b></span>
+    <label class="f">As on<input type="date" id="asOn"></label>
+    <button type="button" class="accent" id="goUpload">Upload Excel</button>
+    <a class="back" href="jhabua_home.html">Back</a>
+  </div>
+</header>
+
+<main>
+
+<!-- ===================== DASHBOARD ===================== -->
+<section id="v-dash" class="view on">
+  <div class="kpis" id="kpis"></div>
+  <div class="filters">
+    <label class="f">From<input type="date" id="fFrom"></label>
+    <label class="f">To<input type="date" id="fTo"></label>
+    <label class="f">Channel<select id="fCh"></select></label>
+    <label class="f">Mine<select id="fMine"></select></label>
+    <button type="button" class="ghost sm" id="fReset">Clear</button>
+  </div>
+
+  <article class="card">
+    <div class="toolbar">
+      <div><h2>DO summary</h2><div class="desc" style="margin:2px 0 0" id="doHead">Linked to the uploaded workbook. Status and balance days use the as-on date.</div></div>
+      <div class="tfilters">
+        <input class="search" id="doSearch" placeholder="Search DO number">
+        <select id="fdMine" aria-label="Mine"></select>
+        <select id="fdSiding" aria-label="Siding"></select>
+        <select id="fdCh" aria-label="Channel"></select>
+        <select id="fdStatus" aria-label="DO status"><option value="">All status</option><option>LIFTED</option><option>PENDING</option><option>VALIDITY OVER</option></select>
+        <button type="button" class="ghost sm" id="fdReset">Clear</button>
+      </div>
+    </div>
+    <div class="pend" id="pendStrip"></div>
+    <div class="tbl tall"><table id="doTbl"></table></div>
+  </article>
+  <article class="card">
+    <div class="ch"><div><h2>DO and RR wise dispatch details</h2><div class="desc">Siding totals for the filtered DOs and rakes. DOs are filtered by issue date and rakes by RR date. Balance at siding = lifted less rake dispatch less allowed transit loss. Rakes from sidings with no DO in view count in the Total row only.</div></div></div>
+    <div class="tbl"><table id="sidingTbl"></table></div>
+  </article>
+
+  <article class="card">
+    <div class="ch"><div><h2>Rake (RR) details</h2><div class="desc" id="rakeHead">Rakes in the RR date range selected above. Total is at the foot of the table.</div></div></div>
+    <div class="tbl tall"><table id="rakeTbl"></table></div>
+  </article>
+
+  <div>
+    <article class="card">
+      <div class="ch"><div><h2>Lifted and balance against each DO</h2><div class="desc">Lifted quantity coloured by mine. Grey is the balance still at the mines (MT).</div></div></div>
+      <div class="legend" id="lg-do"></div>
+      <div class="chart"><canvas id="cDO" role="img" aria-label="Stacked columns: lifted and balance quantity for each DO"></canvas></div>
+    </article>
+  </div>
+
+  <footer class="note">Quantities in metric tonnes (MT). Figures match the SUMMARY sheet of the uploaded workbook. Where the sheet's own figures disagree, the upload review lists them.</footer>
+</section>
+
+<!-- ===================== RR ENTRY ===================== -->
+<section id="v-rr" class="view">
+  <form id="rrForm" class="card" novalidate style="margin-top:0">
+    <h2>Rake (RR) dispatch entry</h2>
+    <div class="desc">Rake dispatch is entered here by hand and is not part of the Excel upload. Entering an RR number that already exists updates that rake.</div>
+    <div class="form">
+      <label class="f">RR number<input name="rrNo" inputmode="numeric" required></label>
+      <label class="f">RR date<input type="date" name="rrDate" required></label>
+      <label class="f">Rake number<input name="rakeNo" inputmode="numeric"></label>
+      <label class="f">Rake placement (date and time)<input name="placement" placeholder="12-12-2026 14:30"></label>
+      <label class="f">Origin siding<input name="origin" list="sidingList" required placeholder="PPBG"></label>
+      <label class="f">Destination siding<input name="destSiding" value="PJPB"></label>
+      <label class="f">Boxes loaded<input type="number" min="0" step="1" name="boxes"></label>
+      <label class="f">RR charged weight (MT)<input type="number" min="0" step="0.01" name="chargedWt"></label>
+      <label class="f">RR net weight (MT)<input type="number" min="0" step="0.01" name="netWt" required></label>
+      <label class="f">Plant receipt date<input type="date" name="plantRecDate"></label>
+      <label class="f">Plant receipt quantity (MT)<input type="number" min="0" step="0.01" name="plantRecQty"></label>
+    </div>
+    <div class="form-row"><button type="button" class="ghost" id="rrClear">Clear</button><button type="submit">Save rake</button></div>
+    <div class="msg" id="rrMsg" role="status"></div>
+  </form>
+  <datalist id="sidingList"></datalist>
+
+  <section class="card">
+    <div class="toolbar"><div><h2>Rakes</h2><div class="desc" style="margin:2px 0 0" id="rrCount"></div></div>
+      <input class="search" id="rrSearch" placeholder="Search RR, rake, siding"></div>
+    <div class="tbl tall" id="rrList"></div>
+  </section>
+</section>
+
+<!-- ===================== RECORDS ===================== -->
+<section id="v-rec" class="view">
+  <section class="card" style="margin-top:0">
+    <div class="toolbar">
+      <div class="seg" id="recSeg">
+        <button type="button" class="on" data-r="lift">Lifting log</button>
+        <button type="button" data-r="master">DO master</button>
+      </div>
+      <div class="acts">
+        <button type="button" class="ghost sm" id="recCsv">Export CSV</button>
+      </div>
+    </div>
+
+    <div id="rec-lift">
+      <div class="toolbar">
+        <div><h2>Lifting days</h2><div class="desc" style="margin:2px 0 0" id="liftHead"></div></div>
+        <label class="f" style="min-width:300px">DO<select id="liftSel"></select></label>
+      </div>
+      <div class="tbl tall"><table id="liftTbl"></table></div>
+    </div>
+
+    <div id="rec-master" class="hidden">
+      <div class="toolbar">
+        <div><h2>DO master</h2><div class="desc" style="margin:2px 0 0">Channel is not in the workbook, so set it here (RCR or Washery). Other fields come from the upload.</div></div>
+        <input class="search" id="masterSearch" placeholder="Search DO, mine, siding">
+      </div>
+      <div class="tbl tall"><table id="masterTbl"></table></div>
+    </div>
+  </section>
+</section>
+
+<!-- ===================== UPLOAD ===================== -->
+<section id="v-up" class="view">
+  <div class="grid2" style="margin-top:0">
+    <section class="card" style="margin-top:0">
+      <h2>Upload the MIS workbook</h2>
+      <div class="desc">Choose the JHABUA MIS Excel file. Its SUMMARY sheet updates the DO summary, and its DO sheets update the lifting log. You will see errors and a summary before anything is saved. Rake entries are not read from the file.</div>
+      <div class="form-row" style="justify-content:flex-start;margin-top:4px"><button type="button" class="accent" id="pickXl">Upload Excel</button></div>
+      <label class="drop" id="drop" tabindex="0">
+        <strong>Choose an Excel file</strong><br><span class="desc">.xlsx, .xlsm or .xls · or drop it here</span>
+        <input type="file" id="xlFile" accept=".xlsx,.xlsm,.xls" hidden>
+      </label>
+    </section>
+    <section class="card" style="margin-top:0">
+      <h2>Last upload</h2>
+      <div id="lastUp"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:0;margin-bottom:16px">
+    <h2>To check</h2>
+    <div class="desc">Items from the last upload that need a look before you rely on the figures. Fix them in the workbook and upload again.</div>
+    <div class="tbl" style="max-height:300px"><div id="checkList"></div></div>
+  </section>
+  <div class="grid2">
+    <section class="card">
+      <h2>Settings</h2>
+      <div class="desc">Transit loss is applied to lifted quantity for the balance at siding.</div>
+      <div class="form">
+        <label class="f full">Transit loss (%)<input type="number" step="0.01" min="0" max="10" id="transitPct"></label>
+      </div>
+      <div class="form-row"><button type="button" class="ghost" id="saveSettings">Save setting</button></div>
+      <div class="msg" id="setMsg" role="status"></div>
+    </section>
+    <section class="card">
+      <h2>Backup and data</h2>
+      <div class="desc">Data is kept in this browser. Export a backup to move it to another computer.</div>
+      <div class="form-row" style="justify-content:flex-start;margin-top:4px">
+        <button type="button" id="exportBtn">Export backup (JSON)</button>
+        <label class="f" style="margin:0">Restore from backup<input type="file" id="restoreFile" accept=".json,application/json"></label>
+      </div>
+      <div class="form-row" style="justify-content:flex-start;margin-top:14px">
+            <button type="button" class="danger" id="resetBtn">Delete all data</button>
+      </div>
+      <div class="msg" id="backupMsg" role="status"></div>
+    </section>
+  </div>
+    <article class="card">
+      <h2>How the figures are calculated</h2>
+      <div class="desc">Same rules as the SUMMARY sheet. The Supabase views use the same formulas.</div>
+      <div class="calc">
+        <div><b>Balance at mines</b><span>DO qty less progressive lifted (Total DO qty minus Lifted)</span></div>
+        <div><b>Allowed TL</b><span>Total lifted × transit loss % (0.8%)</span></div>
+        <div><b>Total dispatch by rake</b><span>Sum of RR net weight in the date range</span></div>
+        <div><b>Short / excess</b><span>Plant receipt qty less rake dispatch, when plant receipt is entered; otherwise 0</span></div>
+        <div><b>Balance at siding</b><span>Total lifted − total rake dispatch − allowed TL</span></div>
+        <div><b>DO status</b><span>LIFTED when balance is 0; VALIDITY OVER when valid till is before the as-on date; otherwise PENDING</span></div>
+        <div><b>Balance days</b><span>Valid till − as-on date (negative means past validity)</span></div>
+      </div>
+    </article>
+</section>
+
+</main>
+
+<nav class="dock" aria-label="Sections">
+  <button type="button" data-v="dash" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Dashboard</button>
+  <button type="button" data-v="rr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 16h14l3-5h1M3 16v-3h11v3M7 19a1.5 1.5 0 1 0 0-.01M17 19a1.5 1.5 0 1 0 0-.01"/></svg>RR entry</button>
+  <button type="button" data-v="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Records</button>
+  <button type="button" data-v="up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>Upload and settings</button>
+</nav>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-h"><h2 id="modalTitle">Review before upload</h2><button type="button" class="ghost sm" id="mCancelX">Close</button></div>
+    <div class="modal-b" id="modalBody"></div>
+    <div class="modal-f">
+      <button type="button" class="ghost" id="mCancel">Cancel</button>
+      <button type="button" class="accent" id="mConfirm">Upload</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="pinOverlay" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <div class="modal" style="width:min(380px,100%)">
+    <div class="modal-h"><h2 id="pinTitle">Enter PIN</h2></div>
+    <div class="modal-b">
+      <div class="desc" id="pinDesc">This page is locked. Enter the PIN to open it.</div>
+      <label class="f full" style="margin-top:10px">PIN<input type="password" inputmode="numeric" id="pinInput" autocomplete="off"></label>
+      <div class="msg" id="pinMsg" role="status"></div>
+    </div>
+    <div class="modal-f">
+      <button type="button" class="ghost" id="pinCancel">Cancel</button>
+      <button type="button" class="accent" id="pinOk">Open</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="mineList"></datalist>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ==================================================================
+   Sample data: read from JHABUA_MIS_Ms_Prithvi.xlsx with the same parser used on upload.
+   ================================================================== */
+const KEY = 'jhabua_mis_v2';
+const MINES = ['DIPKA', 'GEVRA', 'KUSMUNDA'];
+const SIDINGS = ['PPBG', 'PMBG', 'BEMR', 'HSLH'];
+const CHANNELS = ['RCR', 'Washery'];
+
+/* ---------- Supabase (REST) ---------- */
+const SB_URL = 'https://lflsewvyhyfmuegksscy.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxmbHNld3Z5aHlmbXVlZ2tzc2N5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTY3MjIsImV4cCI6MjEwNzAzMjcyMn0.BKNDWGKs4MX7MFL4FD0ECesgFciFmMRpMdmQUnARj7s';
+const TB = { dos: 'jhabua_rcr_dos', lifts: 'jhabua_rcr_lifts', rakes: 'jhabua_rcr_rakes', settings: 'jhabua_rcr_settings', uploads: 'jhabua_rcr_uploads' };
+async function sb(method, table, opt = {}) {
+  const h = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY };
+  if (opt.body !== undefined) h['Content-Type'] = 'application/json';
+  if (opt.prefer) h.Prefer = opt.prefer;
+  const r = await fetch(`${SB_URL}/rest/v1/${table}${opt.query || ''}`, { method, headers: h, body: opt.body !== undefined ? JSON.stringify(opt.body) : undefined });
+  if (!r.ok) throw new Error(`${method} ${table} failed (${r.status}): ${(await r.text()).slice(0, 180)}`);
+  const txt = await r.text();
+  return txt ? JSON.parse(txt) : null;
+}
+const dosToRow = d => ({ do_no: d.doNo, do_month: d.doMonth || null, rec_at: d.recAt || null, issue_date: d.issueDate || null, qty: d.qty || 0, mine: d.mine || null, channel: d.channel || null, rec_month: d.recMonth || null, valid_from: d.validFrom || null, valid_to: d.validTo || null, lifted: d.lifted || 0, lift_on: d.liftOn || null, balance: d.balance || 0, grade: d.grade || null, size: d.size || null, siding: d.siding || null, rate: d.rate || 0, sheet_status: d.sheetStatus || null, sheet_row: d.sheetRow || null, flags: d.flags || [] });
+const rowToDo = (r, lifts) => syncLifted({ id: r.do_no, doNo: r.do_no, doMonth: r.do_month || '', recAt: r.rec_at || '', issueDate: r.issue_date || '', qty: +r.qty, mine: r.mine || '', channel: r.channel || '', recMonth: r.rec_month || '', validFrom: r.valid_from || '', validTo: r.valid_to || '', lifted: +r.lifted, liftOn: r.lift_on || '', balance: +r.qty - +r.lifted, grade: r.grade || '', size: r.size || '', siding: r.siding || '', rate: +r.rate || 0, sheetStatus: r.sheet_status || '', sheetRow: r.sheet_row, flags: r.flags || [], lifts });
+const rakeToRow = r => ({ rr_no: String(r.rrNo), rake_no: r.rakeNo || null, placement: r.placement || null, rr_date: r.rrDate || null, origin: r.origin || null, dest_siding: r.destSiding || null, boxes: r.boxes || 0, charged_wt: r.chargedWt || 0, net_wt: r.netWt || 0, plant_rec_date: r.plantRecDate || null, plant_rec_qty: r.plantRecQty || 0 });
+const rowToRake = r => ({ id: r.rr_no, rrNo: r.rr_no, rakeNo: r.rake_no || '', placement: r.placement || '', rrDate: r.rr_date || '', origin: r.origin || '', destSiding: r.dest_siding || '', boxes: +r.boxes || 0, chargedWt: +r.charged_wt || 0, netWt: +r.net_wt || 0, plantRecDate: r.plant_rec_date || '', plantRecQty: +r.plant_rec_qty || 0 });
+const liftRows = dos => dos.flatMap(d => d.lifts.map(l => ({ do_no: d.doNo, lift_date: l.date, trips: l.trips || 0, qty: l.qty || 0 })));
+async function postChunks(table, rows) { for (let i = 0; i < rows.length; i += 500) await sb('POST', table, { body: rows.slice(i, i + 500), prefer: 'return=minimal' }); }
+async function pushDOs(list) { if (list.length) await sb('POST', TB.dos, { query: '?on_conflict=do_no', body: list.map(dosToRow), prefer: 'resolution=merge-duplicates,return=minimal' }); }
+async function pushRakes(list) { if (list.length) await sb('POST', TB.rakes, { query: '?on_conflict=rr_no', body: list.map(rakeToRow), prefer: 'resolution=merge-duplicates,return=minimal' }); }
+async function replaceLifts(doNos, dos) {
+  if (!doNos.length) return;
+  await sb('DELETE', TB.lifts, { query: `?do_no=in.(${doNos.map(n => `"${n}"`).join(',')})`, prefer: 'return=minimal' });
+  await postChunks(TB.lifts, liftRows(dos.filter(d => doNos.includes(d.doNo))));
+}
+async function saveSettings() {
+  await sb('POST', TB.settings, { query: '?on_conflict=key', body: [{ key: 'app', value: { transit_pct: state.transitPct, report_date: state.reportDate || null, last_upload: state.lastUpload } }], prefer: 'resolution=merge-duplicates,return=minimal' });
+}
+async function pushAll() {
+  await sb('DELETE', TB.lifts, { query: '?id=not.is.null', prefer: 'return=minimal' });
+  await sb('DELETE', TB.dos, { query: '?do_no=not.is.null', prefer: 'return=minimal' });
+  await sb('DELETE', TB.rakes, { query: '?rr_no=not.is.null', prefer: 'return=minimal' });
+  await pushDOs(state.dos);
+  await postChunks(TB.lifts, liftRows(state.dos));
+  await pushRakes(state.rakes);
+  await saveSettings();
+}
+async function loadRemote() {
+  const [dos, lifts, rakes, settings] = await Promise.all([
+    sb('GET', TB.dos, { query: '?select=*&order=do_no' }),
+    sb('GET', TB.lifts, { query: '?select=id,do_no,lift_date,trips,qty&order=lift_date' }),
+    sb('GET', TB.rakes, { query: '?select=*&order=rr_date' }),
+    sb('GET', TB.settings, { query: '?select=*' })
+  ]);
+  const byDo = new Map();
+  lifts.forEach(l => { if (!byDo.has(l.do_no)) byDo.set(l.do_no, []); byDo.get(l.do_no).push({ id: String(l.id), date: l.lift_date, trips: +l.trips || 0, qty: +l.qty || 0 }); });
+  const app = (settings || []).find(x => x.key === 'app');
+  const v = (app && app.value) || {};
+  state = { dos: dos.map(r => rowToDo(r, byDo.get(r.do_no) || [])), rakes: rakes.map(rowToRake), transitPct: v.transit_pct ?? 0.8, reportDate: v.report_date || '', lastUpload: v.last_upload || null };
+  save();
+}
+async function persist(task, label) {
+  try { await task(); setChip(true); return true; }
+  catch (e) { console.error(e); setChip(false); toast(`${label || 'Save'} not stored in Supabase: ${e.message}`, 'err'); return false; }
+}
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const todayIso = () => iso(new Date());
+const asOn = () => $('#asOn').value || state.reportDate || todayIso();
+const fmtDate = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+const fmtShort = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '-';
+const monthLabel = k => new Date(k + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d); };
+const daysBetween = (a, b) => Math.round((new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 864e5);
+const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const chanOf = d => d.channel || 'Not set';
+const sumOf = (a, f) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+function download(name, text, type) {
+  const b = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function toast(text, kind) {
+  const t = document.createElement('div');
+  t.className = 'toast-msg' + (kind === 'err' ? ' err' : '');
+  t.textContent = text;
+  $('#toast').appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+function setMsg(id, text, kind) {
+  const el = $(id); el.textContent = text;
+  el.className = 'msg' + (kind === 'err' ? ' err' : kind === 'ok' ? ' ok' : '');
+}
+
+/* ---------- state ---------- */
+let state = loadState();
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.dos) && Array.isArray(s.rakes)) return { transitPct: 0.8, reportDate: '', lastUpload: null, ...s };
+  } catch (e) {}
+  return emptyState();
+}
+function emptyState() { return { dos: [], rakes: [], transitPct: 0.8, reportDate: '', lastUpload: null }; }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch (e) { toast('Browser storage is full or blocked. Export a backup now.', 'err'); return false; }
+}
+function setChip(ok) {
+  const c = $('#saveChip');
+  c.classList.toggle('warn', !ok);
+  c.querySelector('span').textContent = ok ? 'Connected to Supabase' : 'Saved in this browser only';
+}
+
+/* ---------- derived values ---------- */
+function statusOf(d) {
+  if (d.balance <= 0.005) return { t: 'LIFTED', c: 'ok' };
+  if (d.validTo && d.validTo < asOn()) return { t: 'VALIDITY OVER', c: 'bad' };
+  return { t: 'PENDING', c: 'open' };
+}
+// Lifted qty = total of the lifting days when the DO has any; otherwise the sheet's progressive lifted value
+const syncLifted = d => {
+  if (d.lifts && d.lifts.length) d.lifted = d.lifts.reduce((t, l) => t + (+l.qty || 0), 0);
+  d.lifted = Math.round(d.lifted * 100) / 100;
+  d.balance = Math.round((d.qty - d.lifted) * 100) / 100 || 0; // balance is always DO qty less lifted; no -0
+  return d;
+};
+const balDays = d => (d.validTo ? Math.max(0, daysBetween(d.validTo, asOn())) : 0);
+const byIssueNo = (a, b) => (a.issueDate || '').localeCompare(b.issueDate || '') || a.doNo.localeCompare(b.doNo);
+const byRrDate = (a, b) => (a.rrDate || '').localeCompare(b.rrDate || '') || String(a.rrNo).localeCompare(String(b.rrNo));
+
+function viewData() {
+  state.dos.forEach(syncLifted);
+  const from = $('#fFrom').value, to = $('#fTo').value, ch = $('#fCh').value, mine = $('#fMine').value;
+  const dos = state.dos.filter(d =>
+    (!from || (d.issueDate && d.issueDate >= from)) && (!to || (d.issueDate && d.issueDate <= to)) &&
+    (!ch || chanOf(d) === ch) && (!mine || d.mine === mine));
+  const rakes = state.rakes.filter(r =>
+    (!from || (r.rrDate || '') >= from) && (!to || (r.rrDate || '') <= to));
+  return { dos, rakes };
+}
+
+/* ---------- charts ---------- */
+const charts = {};
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ANIM = { duration: REDUCE ? 0 : 1000, easing: 'easeOutQuart', delay: c => (!REDUCE && c.type === 'data' && c.mode === 'default') ? c.dataIndex * 40 : 0 };
+function grad(chart, color) {
+  const a = chart && chart.chartArea;
+  if (!a || !color) return color || '#999';
+  const g = chart.ctx.createLinearGradient(0, a.top, 0, a.bottom);
+  g.addColorStop(0, color);
+  g.addColorStop(1, color + '80');
+  return g;
+}
+function mkChart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($('#' + id), cfg);
+}
+function axisStyle() { return { grid: { color: cssv('--rule') }, border: { display: false }, ticks: { color: cssv('--ink2') } }; }
+function mineColor(m) { const i = MINES.indexOf(m); return i >= 0 ? cssv('--s' + (i + 1)) : cssv('--neutral'); }
+function sidingColor(s) { const i = SIDINGS.indexOf(s); return i >= 0 ? cssv('--s' + (i + 1)) : cssv('--neutral'); }
+function legendHTML(items) { return items.map(i => `<span><i style="background:${i.color}"></i>${esc(i.label)}</span>`).join(''); }
+function tipOpts(extra) {
+  return Object.assign({
+    backgroundColor: cssv('--dock'), titleColor: '#f2f5f9', bodyColor: '#f2f5f9', padding: 10, cornerRadius: 8,
+    callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y, 2)} MT` }
+  }, extra || {});
+}
+function renderCharts(v) {
+  Chart.defaults.font.family = 'Manrope, system-ui, sans-serif';
+  Chart.defaults.color = cssv('--ink2');
+
+  const dos = [...v.dos].sort(byIssueNo);
+  $('#lg-do').innerHTML = legendHTML([...MINES.map((m, i) => ({ label: m, color: cssv('--s' + (i + 1)) })), { label: 'Balance at mines', color: cssv('--neutral') }]);
+  mkChart('cDO', {
+    type: 'bar',
+    data: {
+      labels: dos.map(d => d.doNo),
+      datasets: [
+        { label: 'Lifted', data: dos.map(d => d.lifted), backgroundColor: c => grad(c.chart, mineColor(dos[c.dataIndex] ? dos[c.dataIndex].mine : '')), borderRadius: 4, borderSkipped: false, maxBarThickness: 38 },
+        { label: 'Balance at mines', data: dos.map(d => Math.max(0, d.balance)), backgroundColor: c => grad(c.chart, cssv('--neutral')), borderRadius: 4, borderSkipped: false, maxBarThickness: 38 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: ANIM,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: Object.assign(axisStyle(), { stacked: true, ticks: { color: cssv('--ink2'), maxRotation: 60, minRotation: 45, autoSkip: false, font: { size: 10 } } }),
+        y: Object.assign(axisStyle(), { stacked: true, beginAtZero: true, ticks: { color: cssv('--ink2'), callback: v => fmt(v) } })
+      },
+      plugins: { legend: { display: false }, tooltip: tipOpts({ callbacks: { title: c => { const d = dos[c[0].dataIndex]; return `DO ${d.doNo} · ${d.mine} · DO qty ${fmt(d.qty, 2)} MT`; }, label: c => `${c.dataset.label}: ${fmt(c.parsed.y, 2)} MT` } }) }
+    }
+  });
+
+}
+
+/* ---------- sorting (click a column name) ---------- */
+const SORT = {};
+function sortRows(id, rows, cols) {
+  const s = SORT[id];
+  if (!s || !cols[s.i] || !cols[s.i].get) return rows;
+  const g = cols[s.i].get;
+  return [...rows].sort((a, b) => {
+    const x = g(a), y = g(b);
+    const r = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x ?? '').localeCompare(String(y ?? ''), 'en', { numeric: true, sensitivity: 'base' });
+    return s.dir * r;
+  });
+}
+function thead(id, cols, extra = '') {
+  return '<tr>' + cols.map((c, i) => {
+    const on = SORT[id] && SORT[id].i === i;
+    const arrow = on ? (SORT[id].dir > 0 ? ' ▲' : ' ▼') : ' ↕';
+    return `<th class="${c.num ? 'num ' : ''}sortable" data-sort-table="${id}" data-sort-i="${i}" title="Sort by ${esc(c.label)}">${esc(c.label)}<span class="arr">${arrow}</span></th>`;
+  }).join('') + extra + '</tr>';
+}
+document.addEventListener('click', e => {
+  const th = e.target.closest('th[data-sort-table]');
+  if (!th) return;
+  const id = th.dataset.sortTable, i = +th.dataset.sortI;
+  SORT[id] = SORT[id] && SORT[id].i === i ? { i, dir: -SORT[id].dir } : { i, dir: 1 };
+  refreshAll();
+});
+let SNO = new Map(); // auto serial numbers, set on each render
+const DO_COLS = [
+  { label: 'S. No.', num: true, get: d => SNO.get(d.doNo) || 0 },
+  { label: 'DO no.', get: d => d.doNo },
+  { label: 'DO month', get: d => d.doMonth },
+  { label: 'DO qty (MT)', num: true, get: d => d.qty },
+  { label: 'Mine', get: d => d.mine },
+  { label: 'Channel', get: d => chanOf(d) },
+  { label: 'DO receive month', get: d => d.recMonth },
+  { label: 'Valid from', get: d => d.validFrom },
+  { label: 'Validity', get: d => d.validTo },
+  { label: 'Progressive lifted (MT)', num: true, get: d => d.lifted },
+  { label: 'Lifting on date', get: d => d.liftOn },
+  { label: 'Balance qty (MT)', num: true, get: d => d.balance },
+  { label: 'Grade', get: d => d.grade },
+  { label: 'Siding', get: d => d.siding },
+  { label: 'Asking rate (MT)', num: true, get: d => d.rate },
+  { label: 'Balance days', num: true, get: d => balDays(d) },
+  { label: 'DO status', get: d => statusOf(d).t }
+];
+const SID_COLS = [
+  { label: 'Siding', get: r => r.label },
+  { label: 'Total DO qty (MT)', num: true, get: r => r.qty },
+  { label: 'Total lifted qty (MT)', num: true, get: r => r.lifted },
+  { label: 'Balance qty at mines (MT)', num: true, get: r => r.bal },
+  { label: 'Total dispatch by rake (MT)', num: true, get: r => r.disp },
+  { label: 'Rakes', num: true, get: r => r.nRakes },
+  { label: 'Plant receipt qty (MT)', num: true, get: r => r.plant },
+  { label: 'Short / excess (MT)', num: true, get: r => r.short },
+  { label: 'Allowed TL (MT)', num: true, get: r => r.tl },
+  { label: 'Total balance qty at siding (MT)', num: true, get: r => r.siding }
+];
+const RR_COLS = [
+  { label: 'RR no.', get: r => String(r.rrNo) },
+  { label: 'Rake', get: r => r.rakeNo },
+  { label: 'RR date', get: r => r.rrDate },
+  { label: 'Placement', get: r => r.placement },
+  { label: 'Origin', get: r => r.origin },
+  { label: 'Destination', get: r => r.destSiding },
+  { label: 'Boxes', num: true, get: r => r.boxes },
+  { label: 'Charged (MT)', num: true, get: r => r.chargedWt },
+  { label: 'Net (MT)', num: true, get: r => r.netWt },
+  { label: 'Plant receipt', get: r => r.plantRecDate },
+  { label: 'Plant qty (MT)', num: true, get: r => r.plantRecQty }
+];
+const LIFT_COLS = [
+  { label: 'DO no.', get: r => r[0] },
+  { label: 'Mine', get: r => r[1] },
+  { label: 'Lifting date', get: r => r[2] },
+  { label: 'Trips', num: true, get: r => r[3] },
+  { label: 'Lifted (MT)', num: true, get: r => r[4] },
+  { label: 'Cumulative (MT)', num: true, get: r => r[5] },
+  { label: 'DO qty less cumulative (MT)', num: true, get: r => r[6] }
+];
+const MASTER_COLS = [
+  { label: 'DO no.', get: d => d.doNo },
+  { label: 'Mine', get: d => d.mine },
+  { label: 'Siding', get: d => d.siding },
+  { label: 'Issue date', get: d => d.issueDate },
+  { label: 'Valid till', get: d => d.validTo },
+  { label: 'DO qty (MT)', num: true, get: d => d.qty },
+  { label: 'Grade', get: d => d.grade },
+  { label: 'Size', get: d => d.size },
+  { label: 'Channel', get: d => chanOf(d) }
+];
+
+/* ---------- siding table ---------- */
+function renderSiding(v) {
+  const pct = state.transitPct;
+  const sids = [...new Set(v.dos.map(d => d.siding || '-'))].sort();
+  const line = (label, dos, rakes) => {
+    const qty = sumOf(dos, d => d.qty), lifted = sumOf(dos, d => d.lifted), bal = sumOf(dos, d => d.balance);
+    const disp = sumOf(rakes, r => r.netWt), plant = sumOf(rakes, r => r.plantRecQty);
+    const tl = lifted * pct / 100;
+    return { label, qty, lifted, bal, disp, nRakes: rakes.length, plant, short: plant > 0 ? plant - disp : 0, tl, siding: lifted - disp - tl };
+  };
+  const lines = sids.map(s => line(s, v.dos.filter(d => (d.siding || '-') === s), v.rakes.filter(r => (r.origin || '-') === s)));
+  const tot = line('Total', v.dos, v.rakes);
+  const cells = r => `<td>${esc(r.label)}</td><td class="num">${fmt(r.qty, 2)}</td><td class="num">${fmt(r.lifted, 2)}</td><td class="num">${fmt(r.bal, 2)}</td><td class="num">${fmt(r.disp, 2)}</td><td class="num">${fmt(r.nRakes)}</td><td class="num">${fmt(r.plant, 2)}</td><td class="num">${fmt(r.short, 2)}</td><td class="num">${fmt(r.tl, 2)}</td><td class="num"><b>${fmt(r.siding, 2)}</b></td>`;
+  const cols = SID_COLS.map((c, i) => i === 8 ? { ...c, label: `Allowed TL ${pct}% (MT)` } : c);
+  $('#sidingTbl').innerHTML = `<thead>${thead('sid', cols)}</thead><tbody>${sortRows('sid', lines, cols).map(r => `<tr>${cells(r)}</tr>`).join('') || '<tr><td colspan="10" class="empty">No DOs in this view.</td></tr>'}<tr class="total">${cells(tot)}</tr></tbody>`;
+}
+
+/* ---------- DO summary table ---------- */
+function renderDOTable(v) {
+  const q = $('#doSearch').value.trim().toLowerCase();
+  const fdm = $('#fdMine').value, fds = $('#fdSiding').value, fdc = $('#fdCh').value, fdst = $('#fdStatus').value;
+  const rank = d => ({ PENDING: 0, 'VALIDITY OVER': 1, LIFTED: 2 })[statusOf(d).t];
+  const base = [...v.dos].sort((a, b) => (SORT.do ? 0 : rank(a) - rank(b)) || byIssueNo(a, b)).filter(d =>
+    (!q || String(d.doNo).includes(q)) && (!fdm || d.mine === fdm) && (!fds || d.siding === fds) &&
+    (!fdc || chanOf(d) === fdc) && (!fdst || statusOf(d).t === fdst));
+  SNO = new Map([...state.dos].sort(byIssueNo).map((d, i) => [d.doNo, i + 1]));
+  const rows = sortRows('do', base, DO_COLS);
+  const pend = v.dos.filter(d => statusOf(d).t === 'PENDING').sort(byIssueNo);
+  $('#doHead').textContent = `Pending ${pend.length} / ${v.dos.length} DOs · Status and balance days use the as-on date.`;
+  $('#pendStrip').innerHTML = pend.length
+    ? pend.map(d => `<span class="pchip"><b>DO ${esc(d.doNo)}</b> ${fmt(d.qty - d.lifted, 2)} MT pending · valid till ${fmtDate(d.validTo)}</span>`).join('')
+    : '<span class="desc">No pending DOs in this view.</span>';
+  const body = rows.map(d => {
+    const st = statusOf(d);
+    const days = d.validTo ? balDays(d) : '';
+    return `<tr><td class="num">${rows.indexOf(d) + 1}</td><td class="nw">${esc(d.doNo)}</td><td>${esc(d.doMonth)}</td><td class="num">${fmt(d.qty, 2)}</td><td class="nw">${esc(d.mine)}</td><td>${esc(chanOf(d))}</td><td>${esc(d.recMonth)}</td><td>${fmtDate(d.validFrom)}</td><td>${fmtDate(d.validTo)}</td><td class="num">${fmt(d.lifted, 2)}</td><td>${d.liftOn ? fmtDate(d.liftOn) : '-'}</td><td class="num">${fmt(d.balance, 2)}</td><td>${esc(d.grade)}</td><td>${esc(d.siding)}</td><td class="num">${fmt(d.rate, 2)}</td><td class="num">${days === '' ? '-' : fmt(days)}</td><td class="nw"><span class="pill ${st.c}">${st.t}</span></td></tr>`;
+  }).join('');
+  const tq = sumOf(rows, d => d.qty), tl = sumOf(rows, d => d.lifted), tb = sumOf(rows, d => d.balance);
+  const foot = Array(DO_COLS.length).fill('<td></td>');
+  foot[1] = '<td><b>Total</b></td>';
+  foot[3] = `<td class="num"><b>${fmt(tq, 2)}</b></td>`;
+  foot[9] = `<td class="num"><b>${fmt(tl, 2)}</b></td>`;
+  foot[11] = `<td class="num"><b>${fmt(tb, 2)}</b></td>`;
+  $('#doTbl').innerHTML = `<thead>${thead('do', DO_COLS)}</thead><tbody>${body || `<tr><td colspan="${DO_COLS.length}" class="empty">No DOs in this view. Upload the workbook or clear the filters.</td></tr>`}</tbody>`
+    + `<tfoot><tr>${foot.join('')}</tr></tfoot>`;
+}
+
+/* ---------- to check ---------- */
+function renderChecks() {
+  const u = state.lastUpload;
+  let items = [];
+  if (u) {
+    (u.errorList || []).forEach(x => items.push({ sev: 'err', where: x.where, msg: x.msg }));
+    (u.warningList || []).forEach(x => items.push({ sev: 'warn', where: x.where, msg: x.msg }));
+  }
+  if (!items.length) state.dos.forEach(d => (d.flags || []).forEach(m => items.push({ sev: 'warn', where: 'DO ' + d.doNo, msg: m })));
+  $('#checkList').innerHTML = items.length
+    ? items.map(x => `<div class="issue"><span class="sev ${x.sev === 'err' ? 'err' : 'warn'}">${esc(x.where)}</span><span>${esc(x.msg)}</span></div>`).join('')
+    : '<div class="ok-line">Nothing to check. The last upload had no errors or warnings.</div>';
+}
+
+/* ---------- filters ---------- */
+function fillFilters() {
+  const mines = [...new Set(state.dos.map(d => d.mine).filter(Boolean))].sort((a, b) => MINES.indexOf(a) - MINES.indexOf(b) || a.localeCompare(b));
+  const m = $('#fMine'), c = $('#fCh'), km = m.value, kc = c.value;
+  m.innerHTML = '<option value="">All mines</option>' + mines.map(x => `<option>${esc(x)}</option>`).join('');
+  c.innerHTML = '<option value="">All channels</option>' + [...CHANNELS, 'Not set'].map(x => `<option ${x === kc ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  m.value = km; c.value = kc;
+  const fdm = $('#fdMine'), fds = $('#fdSiding'), fdc = $('#fdCh');
+  const k1 = fdm.value, k2 = fds.value, k3 = fdc.value;
+  fdm.innerHTML = '<option value="">All mines</option>' + mines.map(x => `<option>${esc(x)}</option>`).join('');
+  fds.innerHTML = '<option value="">All sidings</option>' + [...new Set(state.dos.map(d => d.siding).filter(Boolean))].sort().map(x => `<option>${esc(x)}</option>`).join('');
+  fdc.innerHTML = '<option value="">All channels</option>' + [...CHANNELS, 'Not set'].map(x => `<option>${esc(x)}</option>`).join('');
+  fdm.value = k1; fds.value = k2; fdc.value = k3;
+  $('#mineList').innerHTML = mines.map(x => `<option value="${esc(x)}">`).join('');
+  const sids = [...new Set([...state.rakes.map(r => r.origin), ...state.dos.map(d => d.siding)].filter(Boolean))].sort();
+  $('#sidingList').innerHTML = sids.map(x => `<option value="${esc(x)}">`).join('');
+}
+function renderDashboard() {
+  fillFilters();
+  $('#reportDate').textContent = state.reportDate ? fmtDate(state.reportDate) : '-';
+  const v = viewData();
+  renderKPIs(v);
+  renderSiding(v);
+  renderRakeDetails(v);
+  renderCharts(v);
+  renderDOTable(v);
+}
+
+/* ---------- KPI cards ---------- */
+function renderKPIs(v) {
+  const pct = state.transitPct;
+  const qty = sumOf(v.dos, d => d.qty), lifted = sumOf(v.dos, d => d.lifted), bal = sumOf(v.dos, d => d.balance);
+  const net = sumOf(v.rakes, r => r.netWt), siding = lifted - net - lifted * pct / 100;
+  const pendingDos = v.dos.filter(d => statusOf(d).t === 'PENDING').length;
+  const kpi = (label, value, sub, tone) => `<div class="kpi" style="--kt:${tone}"><span class="kl">${label}</span><b class="kv">${value}</b><span class="ks">${sub}</span></div>`;
+  $('#kpis').innerHTML = [
+    kpi('Total DO qty (MT)', fmt(qty, 2), `${v.dos.length} DOs in view`, 'var(--s1)'),
+    kpi('Lifted (MT)', fmt(lifted, 2), `${qty ? fmt(lifted / qty * 100, 1) : 0}% of DO qty`, 'var(--s3)'),
+    kpi('Balance at mines (MT)', fmt(bal, 2), 'Not yet lifted', 'var(--s4)'),
+    kpi('Rake dispatch (MT)', fmt(net, 2), `${v.rakes.length} rake${v.rakes.length === 1 ? '' : 's'}, net weight`, 'var(--s7)'),
+    kpi('Balance at siding (MT)', fmt(siding, 2), `After ${pct}% transit loss`, siding < 0 ? 'var(--bad)' : 'var(--s2)'),
+    kpi('Pending / total DOs', `${pendingDos} / ${v.dos.length}`, 'Pending DOs are listed at the top of the DO summary', pendingDos ? 'var(--s8)' : 'var(--good)')
+  ].join('');
+}
+
+/* ---------- rake details on the dashboard ---------- */
+function renderRakeDetails(v) {
+  const rows = sortRows('dr', [...v.rakes].sort(byRrDate), RR_COLS);
+  const tot = k => sumOf(rows, r => r[k]);
+  $('#rakeHead').textContent = `${rows.length} rakes · net weight ${fmt(sumOf(rows, r => r.netWt), 2)} MT in the selected RR date range`;
+  const cells = r => `<td>${esc(r.rrNo)}</td><td>${esc(r.rakeNo)}</td><td>${fmtDate(r.rrDate)}</td><td>${esc(r.placement)}</td><td>${esc(r.origin)}</td><td>${esc(r.destSiding)}</td><td class="num">${fmt(r.boxes)}</td><td class="num">${fmt(r.chargedWt, 2)}</td><td class="num">${fmt(r.netWt, 2)}</td><td>${r.plantRecDate ? fmtDate(r.plantRecDate) : '-'}</td><td class="num">${r.plantRecQty ? fmt(r.plantRecQty, 2) : '-'}</td>`;
+  $('#rakeTbl').innerHTML = `<thead>${thead('dr', RR_COLS)}</thead><tbody>${rows.map(r => `<tr>${cells(r)}</tr>`).join('') || `<tr><td colspan="${RR_COLS.length}" class="empty">No rakes in this RR date range.</td></tr>`}</tbody>`
+    + `<tfoot><tr><td colspan="6"><b>Total (${rows.length} rakes)</b></td><td class="num"><b>${fmt(tot('boxes'))}</b></td><td class="num"><b>${fmt(tot('chargedWt'), 2)}</b></td><td class="num"><b>${fmt(tot('netWt'), 2)}</b></td><td></td><td class="num"><b>${fmt(tot('plantRecQty'), 2)}</b></td></tr></tfoot>`;
+}
+
+/* ---------- RR entry ---------- */
+const rrForm = $('#rrForm');
+function clearRR() { rrForm.reset(); rrForm.elements.destSiding.value = 'PJPB'; delete rrForm.dataset.edit; setMsg('#rrMsg', ''); }
+function renderRR() {
+  const q = $('#rrSearch').value.trim().toLowerCase();
+  const base = [...state.rakes].sort(byRrDate).filter(r => !q || [r.rrNo, r.rakeNo, r.origin, r.destSiding].join(' ').toLowerCase().includes(q));
+  const rows = sortRows('rr', base, RR_COLS);
+  const tot = sumOf(rows, r => r.netWt);
+  $('#rrCount').textContent = `${rows.length} of ${state.rakes.length} rakes · net weight ${fmt(tot, 2)} MT`;
+  $('#rrList').innerHTML = rows.length
+    ? `<table><thead>${thead('rr', RR_COLS, '<th></th>')}</thead><tbody>${rows.map(r =>
+      `<tr><td>${esc(r.rrNo)}</td><td>${esc(r.rakeNo)}</td><td>${fmtDate(r.rrDate)}</td><td>${esc(r.placement)}</td><td>${esc(r.origin)}</td><td>${esc(r.destSiding)}</td><td class="num">${fmt(r.boxes)}</td><td class="num">${fmt(r.chargedWt, 2)}</td><td class="num">${fmt(r.netWt, 2)}</td><td>${r.plantRecDate ? fmtDate(r.plantRecDate) : '-'}</td><td class="num">${r.plantRecQty ? fmt(r.plantRecQty, 2) : '-'}</td><td><div class="acts"><button type="button" class="ghost sm" data-edit-rr="${esc(r.rrNo)}">Edit</button><button type="button" class="danger" data-del-rr="${esc(r.rrNo)}">Delete</button></div></td></tr>`).join('')}
+      <tr class="total"><td colspan="8">Total net weight</td><td class="num">${fmt(tot, 2)}</td><td colspan="3"></td></tr></tbody></table>`
+    : '<div class="empty">No rakes yet. Enter a rake above.</div>';
+}
+rrForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(rrForm));
+  const rrNo = String(f.rrNo || '').trim();
+  const netWt = Number(f.netWt) || 0;
+  if (!rrNo) return setMsg('#rrMsg', 'Enter the RR number.', 'err');
+  if (!f.rrDate) return setMsg('#rrMsg', 'Enter the RR date.', 'err');
+  if (!(netWt > 0)) return setMsg('#rrMsg', 'RR net weight must be more than zero.', 'err');
+  if (f.plantRecDate && f.plantRecDate < f.rrDate) return setMsg('#rrMsg', 'Plant receipt date is before the RR date.', 'err');
+  const rec = {
+    rrNo, rakeNo: String(f.rakeNo || '').trim(), placement: String(f.placement || '').trim(), rrDate: f.rrDate,
+    origin: f.origin.trim(), destSiding: f.destSiding.trim(), boxes: Number(f.boxes) || 0, chargedWt: Number(f.chargedWt) || 0,
+    netWt, plantRecDate: f.plantRecDate || '', plantRecQty: Number(f.plantRecQty) || 0
+  };
+  const i = state.rakes.findIndex(r => String(r.rrNo) === rrNo);
+  if (i >= 0) state.rakes[i] = { ...state.rakes[i], ...rec }; else state.rakes.push({ id: rrNo, ...rec });
+  if (!save()) return;
+  const saved = state.rakes.find(r => String(r.rrNo) === rrNo);
+  persist(() => pushRakes([saved]), 'Rake');
+  clearRR();
+  setMsg('#rrMsg', i >= 0 ? `RR ${rrNo} updated.` : `RR ${rrNo} added.`, 'ok');
+  renderRR(); renderDashboard();
+});
+$('#rrClear').addEventListener('click', clearRR);
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-del-rr], button[data-edit-rr]');
+  if (!b) return;
+  if (b.dataset.delRr) {
+    const rr = b.dataset.delRr;
+    if (!confirm(`Delete RR ${rr}?`)) return;
+    state.rakes = state.rakes.filter(x => String(x.rrNo) !== rr);
+    save(); renderRR(); renderDashboard();
+    persist(() => sb('DELETE', TB.rakes, { query: `?rr_no=eq.${encodeURIComponent(rr)}`, prefer: 'return=minimal' }), 'Delete');
+    toast('RR deleted');
+  } else if (b.dataset.editRr) {
+    const r = state.rakes.find(x => String(x.rrNo) === b.dataset.editRr);
+    if (!r) return;
+    ['rrNo', 'rrDate', 'rakeNo', 'placement', 'origin', 'destSiding', 'boxes', 'chargedWt', 'netWt', 'plantRecDate', 'plantRecQty'].forEach(k => { rrForm.elements[k].value = r[k] ?? ''; });
+    rrForm.dataset.edit = r.rrNo;
+    setMsg('#rrMsg', `Editing RR ${r.rrNo}. Save to update.`, 'ok');
+    rrForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+});
+$('#rrSearch').addEventListener('input', renderRR);
+
+/* ---------- Records ---------- */
+let recTab = 'lift';
+function renderRecords() {
+  $$('#recSeg button').forEach(b => b.classList.toggle('on', b.dataset.r === recTab));
+  $('#rec-lift').classList.toggle('hidden', recTab !== 'lift');
+  $('#rec-master').classList.toggle('hidden', recTab !== 'master');
+  recTab === 'lift' ? renderLifts() : renderMaster();
+}
+function renderLifts() {
+  const sel = $('#liftSel'), cur = sel.value;
+  sel.innerHTML = '<option value="">All DOs</option>' + [...state.dos].sort(byIssueNo)
+    .map(d => `<option value="${esc(d.doNo)}">DO ${esc(d.doNo)} · ${esc(d.mine)} · ${fmt(d.qty, 2)} MT</option>`).join('');
+  sel.value = cur;
+  const list = [...state.dos].sort(byIssueNo).filter(d => !sel.value || d.doNo === sel.value);
+  const base = [];
+  list.forEach(d => {
+    let run = 0;
+    [...d.lifts].sort((a, b) => a.date.localeCompare(b.date)).forEach(l => {
+      run += l.qty;
+      base.push([d.doNo, d.mine, l.date, l.trips, l.qty, run, d.qty - run]);
+    });
+  });
+  const rows = sortRows('lift', base, LIFT_COLS);
+  const tot = sumOf(rows, r => r[4]), trips = sumOf(rows, r => r[3]);
+  $('#liftHead').textContent = `${rows.length} lifting days · ${fmt(trips)} trips · ${fmt(tot, 2)} MT lifted in the log`;
+  $('#liftTbl').innerHTML = rows.length
+    ? `<table><thead>${thead('lift', LIFT_COLS)}</thead><tbody>${rows.map(r =>
+      `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${fmtDate(r[2])}</td><td class="num">${fmt(r[3])}</td><td class="num">${fmt(r[4], 2)}</td><td class="num">${fmt(r[5], 2)}</td><td class="num">${fmt(r[6], 2)}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">No lifting days for this selection. Upload the workbook to load them.</div>';
+}
+function renderMaster() {
+  const q = $('#masterSearch').value.trim().toLowerCase();
+  const base = [...state.dos].sort(byIssueNo).filter(d => !q || [d.doNo, d.mine, d.siding].join(' ').toLowerCase().includes(q));
+  const rows = sortRows('master', base, MASTER_COLS);
+  $('#masterTbl').innerHTML = rows.length
+    ? `<table><thead>${thead('master', MASTER_COLS)}</thead><tbody>${rows.map(d =>
+      `<tr><td>${esc(d.doNo)}</td><td>${esc(d.mine)}</td><td>${esc(d.siding)}</td><td>${fmtDate(d.issueDate)}</td><td>${fmtDate(d.validTo)}</td><td class="num">${fmt(d.qty, 2)}</td><td>${esc(d.grade)}</td><td>${esc(d.size)}</td><td><select class="inl" data-ch="${esc(d.doNo)}"><option value="">Not set</option>${CHANNELS.map(c => `<option ${d.channel === c ? 'selected' : ''}>${c}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">No DOs yet. Upload the workbook to add them.</div>';
+}
+$$('#recSeg button').forEach(b => b.addEventListener('click', () => { recTab = b.dataset.r; renderRecords(); }));
+$('#liftSel').addEventListener('change', renderLifts);
+$('#masterSearch').addEventListener('input', renderMaster);
+$('#recCsv').addEventListener('click', () => {
+  let head = [], rows = [];
+  if (recTab === 'lift') {
+    head = ['DO no', 'Mine', 'Lifting date', 'Trips', 'Lifted MT'];
+    state.dos.forEach(d => d.lifts.forEach(l => rows.push([d.doNo, d.mine, l.date, l.trips, l.qty])));
+  } else {
+    head = ['DO no', 'Mine', 'Siding', 'Issue date', 'Valid till', 'DO qty MT', 'Channel'];
+    rows = state.dos.map(d => [d.doNo, d.mine, d.siding, d.issueDate, d.validTo, d.qty, chanOf(d)]);
+  }
+  const lines = [head.map(csvCell).join(','), ...rows.map(r => r.map(csvCell).join(','))];
+  download(`jhabua_${recTab === 'lift' ? 'lifting_log' : 'do_master'}_${todayIso()}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+});
+document.addEventListener('change', e => {
+  const sel = e.target.closest('select[data-ch]');
+  if (!sel) return;
+  const d = state.dos.find(x => x.doNo === sel.dataset.ch);
+  if (d) {
+    d.channel = sel.value; save(); renderDashboard();
+    persist(() => sb('PATCH', TB.dos, { query: `?do_no=eq.${encodeURIComponent(d.doNo)}`, body: { channel: sel.value || null }, prefer: 'return=minimal' }), 'Channel');
+    toast(`DO ${d.doNo}: channel ${sel.value || 'not set'}`);
+  }
+});
+
+/* ==================================================================
+   Excel reading (same logic as the tested parser, shared with the build check)
+   ================================================================== */
+/*PARSER_START*/
+const norm = s => String(s ?? '').replace(/\./g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const num = v => {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  const n = parseFloat(String(v ?? '').replace(/,/g, ''));
+  return isFinite(n) ? n : 0;
+};
+const pad2 = n => String(n).padStart(2, '0');
+const iso = d => d ? `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` : '';
+const fmt = (n, d = 0) => (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d });
+function toDate(v) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date) return isNaN(v) ? null : new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  if (typeof v === 'number') {
+    if (v < 1) return null;
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return isNaN(d) ? null : new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+  const s = String(v).trim();
+  let m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  if (!/\d{4}/.test(s)) return null;
+  const d = new Date(s);
+  return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/* SUMMARY sheet: the DO table on the sheet (columns found by header name) */
+function parseSummary(ws, res) {
+  const ref = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : { s: { r: 0, c: 0 } };
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+  // Cell lookup, to tell typed values from formulas
+  const cellAt = (i, j) => ws[XLSX.utils.encode_cell({ r: ref.s.r + i, c: ref.s.c + j })] || null;
+
+  rows.forEach(r => {
+    if (!r || res.reportDate) return;
+    r.forEach((c, j) => {
+      if (!res.reportDate && norm(c).startsWith('report date')) {
+        const v = r.slice(j + 1).find(x => x != null && x !== '');
+        const d = toDate(v);
+        if (d) res.reportDate = iso(d);
+      }
+    });
+  });
+
+  const hdr = rows.findIndex(r => r && norm(r[1]) === 'do no' && r.some(c => norm(c).startsWith('progressive lifted')));
+  if (hdr < 0) {
+    res.errors.push({ where: 'SUMMARY', msg: 'DO SUMMARY header not found. The sheet needs DO NO and Progressive Lifted Qty columns.' });
+    return [];
+  }
+  const H = rows[hdr].map(norm);
+  const exact = k => H.indexOf(k);
+  const starts = k => H.findIndex(h => h.startsWith(k));
+  const C = {
+    doNo: exact('do no'), doMonth: exact('do month'), recAt: starts('do received at'),
+    issue: starts('do issue date'), qty: starts('do qty'), mine: exact('mine'), recMonth: starts('do receiv month'),
+    validFrom: starts('do valid from'), validTo: exact('validity'), lifted: starts('progressive lifted'),
+    liftOn: starts('lifting on date'), balance: starts('balance qty'), grade: starts('grade'), size: exact('size'),
+    siding: exact('siding'), rate: starts('asking rate'), status: starts('do status')
+  };
+  ['doNo', 'qty', 'lifted', 'balance', 'siding', 'mine'].forEach(k => {
+    if (C[k] < 0) res.errors.push({ where: 'SUMMARY', msg: `Column for "${k}" not found in the DO SUMMARY header.` });
+  });
+  if (res.errors.some(e => e.where === 'SUMMARY' && e.msg.startsWith('Column'))) return [];
+
+  const list = [];
+  for (let i = hdr + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    const first = norm(r[0]), doCell = norm(r[C.doNo]);
+    if (first.startsWith('total') || doCell.startsWith('total')) break;
+    const raw = r[C.doNo];
+    if (raw == null || String(raw).trim() === '') continue;
+    const sheetRow = ref.s.r + i + 1;
+    const doNo = String(raw).trim().replace(/\.0+$/, '');
+    if (!/^\d+$/.test(doNo)) { res.errors.push({ where: `SUMMARY row ${sheetRow}`, msg: `DO number "${doNo}" is not a number.` }); continue; }
+
+    const qty = num(r[C.qty]);
+    const lifted = num(r[C.lifted]);
+    const balance = qty - lifted; // balance is always DO qty less progressive lifted
+    const rec = {
+      id: doNo, doNo, sheetRow, doMonth: String(r[C.doMonth] ?? '').trim(), recAt: String(r[C.recAt] ?? '').trim(),
+      issueDate: iso(toDate(r[C.issue])), qty, mine: String(r[C.mine] ?? '').trim(), recMonth: String(r[C.recMonth] ?? '').trim(),
+      validFrom: iso(toDate(r[C.validFrom])), validTo: iso(toDate(r[C.validTo])), lifted, liftOn: iso(toDate(r[C.liftOn])),
+      balance, grade: String(r[C.grade] ?? '').trim(), size: String(r[C.size] ?? '').trim(), siding: String(r[C.siding] ?? '').trim(),
+      rate: num(r[C.rate]), sheetStatus: String(r[C.status] ?? '').trim(), channel: '', lifts: []
+    };
+
+    if (!(qty > 0)) res.errors.push({ where: `DO ${doNo}`, msg: 'DO quantity is missing or zero.' });
+    if (doNo.length !== 10) res.warnings.push({ where: `DO ${doNo}`, msg: `DO number has ${doNo.length} digits, expected 10.` });
+    if (lifted - qty > 0.005) res.errors.push({ where: `DO ${doNo}`, msg: `Lifted ${fmt(lifted, 2)} MT is more than DO qty ${fmt(qty, 2)} MT.` });
+    if (!rec.mine) res.warnings.push({ where: `DO ${doNo}`, msg: 'Mine is blank.' });
+    if (!rec.siding) res.warnings.push({ where: `DO ${doNo}`, msg: 'Siding is blank.' });
+    list.push(rec);
+  }
+  const seen = new Set();
+  list.forEach(d => {
+    if (seen.has(d.doNo)) res.errors.push({ where: `DO ${d.doNo}`, msg: 'DO number appears more than once in SUMMARY.' });
+    seen.add(d.doNo);
+  });
+  // The sheet's own top-block totals should equal the DO rows
+  const top = rows.find(r => r && norm(r[0]) === 'total qty');
+  if (top) {
+    const sq = list.reduce((s, d) => s + d.qty, 0), sl = list.reduce((s, d) => s + d.lifted, 0);
+    if (Math.abs(num(top[1]) - sq) > 0.5) res.warnings.push({ where: 'SUMMARY total', msg: `Top-block total DO qty is ${fmt(num(top[1]), 2)} MT, but the DO rows add to ${fmt(sq, 2)} MT.` });
+    if (Math.abs(num(top[2]) - sl) > 0.5) res.warnings.push({ where: 'SUMMARY total', msg: `Top-block total lifted is ${fmt(num(top[2]), 2)} MT, but the DO rows add to ${fmt(sl, 2)} MT.` });
+  }
+  return list;
+}
+
+/* One DO sheet ("DO NO 3" and similar): DO number, DO qty and lifting days */
+function parseDOSheet(ws, name) {
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+  const find = (pred, from = 0) => { for (let i = from; i < rows.length; i++) if (rows[i] && pred(rows[i])) return i; return -1; };
+  const out = { name, doNo: '', qty: 0, lifts: [] };
+  const h = find(r => norm(r[0]) === 'do issue date');
+  if (h >= 0) { const info = rows[h + 1] || []; out.doNo = info[1] == null ? '' : String(info[1]).trim().replace(/\.0+$/, ''); }
+  const a = find(r => norm(r[0]) === 'area name');
+  if (a >= 0) out.qty = num((rows[a + 1] || [])[3]);
+  const lh = find(r => norm(r[1]) === 'lifting date');
+  if (lh >= 0) {
+    for (let i = lh + 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r) continue;
+      if (norm(r[0]) === 'total') break;
+      const date = toDate(r[1]);
+      const qty = num(r[3]);
+      if (date && (qty > 0 || num(r[2]) > 0)) out.lifts.push({ id: 'l' + i, date: iso(date), trips: num(r[2]), qty });
+    }
+  }
+  out.sheetLifted = out.lifts.reduce((s, l) => s + l.qty, 0);
+  return out;
+}
+
+function parseWorkbook(wb) {
+  const res = { file: '', sheets: [], summary: [], doSheets: [], reportDate: '', errors: [], warnings: [] };
+  const sumName = wb.SheetNames.find(n => norm(n) === 'summary');
+  if (!sumName) res.errors.push({ where: 'Workbook', msg: 'No sheet named SUMMARY. Upload the JHABUA MIS workbook.' });
+  else { res.sheets.push(sumName); res.summary = parseSummary(wb.Sheets[sumName], res); }
+
+  wb.SheetNames.forEach(n => {
+    if (/^\s*D\s*O\s*NO/i.test(n)) { res.sheets.push(n); res.doSheets.push(parseDOSheet(wb.Sheets[n], n)); }
+  });
+
+  const byNo = new Map(res.summary.map(d => [d.doNo, d]));
+  const used = new Set();
+  res.doSheets.forEach(s => {
+    let d = s.doNo && byNo.get(s.doNo);
+    // a mistyped number on the sheet: match by DO quantity when exactly one unmatched DO has it
+    if (!d && s.qty) {
+      const c = res.summary.filter(x => !used.has(x.doNo) && Math.abs(x.qty - s.qty) < 0.005);
+      if (c.length === 1) {
+        d = c[0];
+        res.warnings.push({ where: `Sheet ${s.name}`, msg: `DO number ${s.doNo || '(blank)'} on this sheet is not in SUMMARY. Matched to DO ${d.doNo} by quantity (${fmt(s.qty, 2)} MT). Correct the number in the sheet.` });
+      }
+    }
+    if (!d) {
+      res.warnings.push({ where: `Sheet ${s.name}`, msg: s.doNo ? `DO ${s.doNo} on this sheet is not in SUMMARY. Check the number.` : 'DO number not found on this sheet.' });
+      return;
+    }
+    used.add(d.doNo);
+    d.lifts = s.lifts;
+    d.lifted = s.sheetLifted; // lifted = this DO's own sheet's Lifted Qty total
+    if (Math.abs(s.sheetLifted - d.lifted) > 0.5) res.warnings.push({ where: `DO ${d.doNo}`, msg: `SUMMARY lifted ${fmt(d.lifted, 2)} MT, but the lifting days on ${s.name} add to ${fmt(s.sheetLifted, 2)} MT.` });
+    if (s.qty && Math.abs(s.qty - d.qty) > 0.005) res.warnings.push({ where: `DO ${d.doNo}`, msg: `DO qty ${fmt(d.qty, 2)} MT in SUMMARY, but ${fmt(s.qty, 2)} MT on ${s.name}.` });
+  });
+  res.summary.forEach(d => {
+    if (!used.has(d.doNo)) res.warnings.push({ where: `DO ${d.doNo}`, msg: 'No DO sheet has this number, so its lifting days cannot be checked.' });
+  });
+  if (!res.reportDate) res.warnings.push({ where: 'Workbook', msg: 'Report date not found. Today is used as the as-on date.' });
+  return res;
+}
+
+function attachFlags(dos, res) {
+  const all = [...res.errors, ...res.warnings];
+  dos.forEach(d => { d.flags = all.filter(x => x.where === 'DO ' + d.doNo).map(x => x.msg); });
+}
+/*PARSER_END*/
+
+/* ---------- upload review and apply ---------- */
+let pending = null;
+const overlay = $('#overlay');
+function openModal() { overlay.classList.add('on'); $('#mConfirm').focus(); }
+function closeModal() { overlay.classList.remove('on'); pending = null; $('#xlFile').value = ''; }
+
+function buildReview(res) {
+  const byNo = new Map(state.dos.map(d => [d.doNo, d]));
+  const inFile = res.summary.map(d => d.doNo);
+  const fresh = inFile.filter(n => !byNo.has(n)).length;
+  const kept = state.dos.filter(d => !inFile.includes(d.doNo)).length;
+  const tq = sumOf(res.summary, d => d.qty), tl = sumOf(res.summary, d => d.lifted);
+  const matched = res.doSheets.filter(s => res.summary.some(d => d.doNo === s.doNo)).length;
+  const line = (sev, x) => `<div class="issue"><span class="sev ${sev === 'err' ? 'err' : 'warn'}">${esc(x.where)}</span><span>${esc(x.msg)}</span></div>`;
+  const blocking = res.summary.length === 0;
+  return {
+    blocking,
+    html: `
+      <div class="stats">
+        <div class="stat"><div class="l">DOs in file</div><div class="v">${res.summary.length}</div></div>
+        <div class="stat"><div class="l">New DOs</div><div class="v">${fresh}</div></div>
+        <div class="stat"><div class="l">Updated DOs</div><div class="v">${res.summary.length - fresh}</div></div>
+        <div class="stat"><div class="l">Kept (not in file)</div><div class="v">${kept}</div></div>
+        <div class="stat"><div class="l">Total DO qty (MT)</div><div class="v">${fmt(tq, 2)}</div></div>
+        <div class="stat"><div class="l">Total lifted (MT)</div><div class="v">${fmt(tl, 2)}</div></div>
+        <div class="stat"><div class="l">DO sheets matched</div><div class="v">${matched} of ${res.doSheets.length}</div></div>
+        <div class="stat"><div class="l">Report date</div><div class="v" style="font-size:15px">${res.reportDate ? fmtDate(res.reportDate) : 'Not found'}</div></div>
+      </div>
+      <div class="sec">Errors (${res.errors.length}) · fix these in the workbook first</div>
+      ${res.errors.length ? res.errors.map(x => line('err', x)).join('') : '<div class="ok-line">No errors found.</div>'}
+      <div class="sec">Warnings (${res.warnings.length}) · check these before relying on the figures</div>
+      ${res.warnings.length ? res.warnings.map(x => line('warn', x)).join('') : '<div class="ok-line">No warnings.</div>'}
+      <div class="sec">What happens on upload</div>
+      <div class="desc" style="margin:0">The DO summary is replaced by the figures in this file for the DOs listed. Lifting days are replaced for DOs whose sheet is in the file. Channel tags and rake entries are kept.</div>`
+  };
+}
+async function onFile(f) {
+  if (!f) return;
+  if (typeof XLSX === 'undefined') { toast('The Excel reader did not load. Check the internet connection and reload.', 'err'); return; }
+  try {
+    const buf = await f.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellFormula: true, cellDates: false });
+    const res = parseWorkbook(wb);
+    res.file = f.name;
+    pending = res;
+    const rv = buildReview(res);
+    $('#modalTitle').textContent = `Review: ${f.name}`;
+    $('#modalBody').innerHTML = rv.html;
+    $('#mConfirm').textContent = `Upload ${res.summary.length} DOs`;
+    $('#mConfirm').disabled = rv.blocking;
+    openModal();
+  } catch (err) {
+    toast('Could not read this file: ' + err.message, 'err');
+  }
+  $('#xlFile').value = '';
+}
+async function applyUpload() {
+  const res = pending;
+  if (!res || !res.summary.length) return;
+  const byNo = new Map(state.dos.map(d => [d.doNo, d]));
+  let added = 0, updated = 0;
+  res.summary.forEach(n => {
+    const old = byNo.get(n.doNo);
+    if (old) {
+      Object.assign(old, { ...n, channel: old.channel || '', lifts: n.lifts.length ? n.lifts : old.lifts });
+      syncLifted(old);
+      updated++;
+    } else {
+      state.dos.push(syncLifted({ ...n, channel: '' }));
+      added++;
+    }
+  });
+  const inFile = new Set(res.summary.map(d => d.doNo));
+  const kept = state.dos.filter(d => !inFile.has(d.doNo)).length;
+  attachFlags(state.dos, res);
+  if (res.reportDate) { state.reportDate = res.reportDate; $('#asOn').value = res.reportDate; }
+  state.lastUpload = { file: res.file, at: new Date().toISOString(), dos: res.summary.length, added, updated, kept, errors: res.errors.length, warnings: res.warnings.length, reportDate: res.reportDate, errorList: res.errors.slice(0, 50), warningList: res.warnings.slice(0, 80) };
+  if (!save()) return;
+  const ok = await persist(async () => {
+    const touched = state.dos.filter(d => inFile.has(d.doNo));
+    await pushDOs(touched);
+    await replaceLifts(res.summary.map(d => d.doNo).filter(n => res.doSheets.some(s => s.doNo === n)), state.dos);
+    await sb('POST', TB.uploads, { body: [{ file_name: res.file, dos_in_file: res.summary.length, added, updated, kept, error_count: res.errors.length, warning_count: res.warnings.length, report_date: res.reportDate || null, errors: res.errors, warnings: res.warnings }], prefer: 'return=minimal' });
+    await saveSettings();
+  }, 'Upload');
+  closeModal();
+  toast(ok ? `Uploaded to Supabase: ${added} new, ${updated} updated DOs` : `Uploaded to this browser only: ${added} new, ${updated} updated DOs`);
+  refreshAll();
+}
+$('#mConfirm').addEventListener('click', applyUpload);
+$('#mCancel').addEventListener('click', closeModal);
+$('#mCancelX').addEventListener('click', closeModal);
+overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && overlay.classList.contains('on')) closeModal(); });
+
+const drop = $('#drop');
+$('#pickXl').addEventListener('click', () => $('#xlFile').click());
+$('#xlFile').addEventListener('change', e => onFile(e.target.files[0]));
+$('#goUpload').addEventListener('click', () => showView('up'));
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => onFile(e.dataTransfer.files[0]));
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#xlFile').click(); } });
+
+function renderUpload() {
+  const u = state.lastUpload;
+  $('#lastUp').innerHTML = u
+    ? `<div class="kv"><b>File</b><span>${esc(u.file)}</span><b>Uploaded</b><span>${new Date(u.at).toLocaleString('en-IN')}</span><b>DOs in file</b><span>${u.dos} (${u.added} new, ${u.updated} updated, ${u.kept} kept)</span><b>Report date</b><span>${u.reportDate ? fmtDate(u.reportDate) : '-'}</span><b>Errors</b><span>${u.errors}</span><b>Warnings</b><span>${u.warnings}</span></div>
+       ${u.errorList.length ? `<div class="sec">Errors at last upload</div>${u.errorList.map(x => `<div class="issue"><span class="sev err">${esc(x.where)}</span><span>${esc(x.msg)}</span></div>`).join('')}` : ''}`
+    : '<div class="empty" style="padding:14px">No workbook uploaded yet. The sample data came from JHABUA_MIS_Ms_Prithvi.xlsx.</div>';
+  $('#transitPct').value = state.transitPct;
+  renderChecks();
+}
+
+/* ---------- settings, backup, data ---------- */
+$('#saveSettings').addEventListener('click', () => {
+  const v = parseFloat($('#transitPct').value);
+  if (!isFinite(v) || v < 0 || v > 10) return setMsg('#setMsg', 'Enter a transit loss between 0 and 10 per cent.', 'err');
+  state.transitPct = v;
+  if (save()) { setMsg('#setMsg', 'Setting saved.', 'ok'); refreshAll(); persist(saveSettings, 'Setting'); }
+});
+$('#exportBtn').addEventListener('click', () => {
+  download(`jhabua_mis_backup_${todayIso()}.json`, JSON.stringify(state, null, 2), 'application/json');
+  setMsg('#backupMsg', 'Backup file downloaded.', 'ok');
+});
+$('#restoreFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (!Array.isArray(s.dos) || !Array.isArray(s.rakes)) throw new Error('not a MIS backup');
+    if (!confirm('Restore this backup and replace the data in this browser?')) return;
+    state = { transitPct: 0.8, reportDate: '', lastUpload: null, ...s };
+    save(); refreshAll(); persist(pushAll, 'Restore');
+    setMsg('#backupMsg', 'Backup restored.', 'ok');
+  } catch (err) { setMsg('#backupMsg', `Could not restore: ${err.message}`, 'err'); }
+});
+$('#resetBtn').addEventListener('click', () => {
+  if (!confirm('Delete all DOs and rakes in this browser? Export a backup first. This cannot be undone.')) return;
+  state = { dos: [], rakes: [], transitPct: state.transitPct, reportDate: '', lastUpload: null };
+  save(); refreshAll(); persist(pushAll, 'Delete'); toast('All data deleted');
+});
+
+/* ---------- navigation and filters ---------- */
+/* ---------- PIN gate for RR entry and Upload and settings ---------- */
+const PIN = '1234';
+const LOCKED = new Set(['rr', 'up']);
+const unlocked = new Set();
+let pinTarget = null;
+function askPin(v) {
+  pinTarget = v;
+  $('#pinInput').value = '';
+  setMsg('#pinMsg', '');
+  $('#pinOverlay').classList.add('on');
+  setTimeout(() => $('#pinInput').focus(), 0);
+}
+function closePin() { $('#pinOverlay').classList.remove('on'); pinTarget = null; }
+function checkPin() {
+  if ($('#pinInput').value !== PIN) { setMsg('#pinMsg', 'Wrong PIN. Try again.', 'err'); $('#pinInput').select(); return; }
+  unlocked.add(pinTarget);
+  const v = pinTarget;
+  closePin();
+  showView(v);
+}
+$('#pinOk').addEventListener('click', checkPin);
+$('#pinCancel').addEventListener('click', closePin);
+$('#pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') checkPin(); if (e.key === 'Escape') closePin(); });
+$('#pinOverlay').addEventListener('click', e => { if (e.target.id === 'pinOverlay') closePin(); });
+
+function showView(v) {
+  if (LOCKED.has(v) && !unlocked.has(v)) {
+    return askPin(v);
+  }
+  $$('.dock button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+  const map = { dash: '#v-dash', rr: '#v-rr', rec: '#v-rec', up: '#v-up' };
+  $$('.view').forEach(x => x.classList.toggle('on', x === $(map[v])));
+  if (v === 'dash') renderDashboard();
+  if (v === 'rec') renderRecords();
+  if (v === 'up') renderUpload();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$$('.dock button').forEach(b => b.addEventListener('click', () => showView(b.dataset.v)));
+['#fFrom', '#fTo'].forEach(s => $(s).addEventListener('input', renderDashboard));
+['#fCh', '#fMine'].forEach(s => $(s).addEventListener('change', renderDashboard));
+$('#asOn').addEventListener('input', renderDashboard);
+$('#fReset').addEventListener('click', () => { $('#fFrom').value = ''; $('#fTo').value = ''; $('#fCh').value = ''; $('#fMine').value = ''; renderDashboard(); });
+$('#doSearch').addEventListener('input', renderDashboard);
+['#fdMine', '#fdSiding', '#fdCh', '#fdStatus'].forEach(s => $(s).addEventListener('change', renderDashboard));
+$('#fdReset').addEventListener('click', () => { $('#doSearch').value = ''; ['#fdMine', '#fdSiding', '#fdCh', '#fdStatus'].forEach(s => $(s).value = ''); renderDashboard(); });
+
+function refreshAll() {
+  renderDashboard(); renderRR(); renderRecords(); renderUpload();
+}
+
+/* ---------- boot ---------- */
+(async function boot() {
+  const local = state;
+  $('#asOn').value = state.reportDate || todayIso();
+  refreshAll();
+  try {
+    await loadRemote();
+    setChip(true);
+  } catch (e) {
+    console.error(e);
+    state = local;
+    setChip(false);
+    toast('Supabase not reachable. Showing this browser\'s copy.', 'err');
+  }
+  $('#asOn').value = state.reportDate || todayIso();
+  refreshAll();
+})();
+</script>
+</body>
+</html>
