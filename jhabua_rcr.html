@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <style>
 :root{
   color-scheme: light;
@@ -209,6 +210,10 @@ td.nw{white-space:nowrap}
 .back{display:inline-flex;align-items:center;padding:9px 15px;border-radius:9px;border:1px solid var(--rule);color:var(--ink);font-weight:700;text-decoration:none;background:transparent}
 .back:hover{background:var(--card2)}
 .back:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+body.capturing .dock,body.capturing #toast,body.capturing .overlay{display:none!important}
+body.capturing{padding-bottom:18px}
+body.capturing *,body.capturing *::before,body.capturing *::after{animation:none!important;transition:none!important}
+#doTbl td:nth-child(4),#doTbl tfoot td,#doTbl td:nth-child(12){white-space:nowrap}
 </style>
 </head>
 <body>
@@ -222,9 +227,9 @@ td.nw{white-space:nowrap}
     </div>
   </div>
   <div class="hero-r">
-    <span class="chip" id="saveChip"><i></i><span>Saved in this browser</span></span>
     <span class="chip">Report date <b id="reportDate">-</b></span>
-    <label class="f">As on<input type="date" id="asOn"></label>
+    <button type="button" class="ghost" id="refreshBtn">Refresh</button>
+    <button type="button" class="ghost" id="dlPng">Download PNG</button>
     <button type="button" class="accent" id="goUpload">Upload Excel</button>
     <a class="back" href="jhabua_home.html">Back</a>
   </div>
@@ -512,7 +517,7 @@ const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n)
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const todayIso = () => iso(new Date());
-const asOn = () => $('#asOn').value || state.reportDate || todayIso();
+const asOn = () => state.reportDate || todayIso();
 const fmtDate = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
 const fmtShort = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '-';
 const monthLabel = k => new Date(k + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
@@ -556,6 +561,7 @@ function save() {
 }
 function setChip(ok) {
   const c = $('#saveChip');
+  if (!c) return;
   c.classList.toggle('warn', !ok);
   c.querySelector('span').textContent = ok ? 'Connected to Supabase' : 'Saved in this browser only';
 }
@@ -1234,7 +1240,7 @@ async function applyUpload() {
   const inFile = new Set(res.summary.map(d => d.doNo));
   const kept = state.dos.filter(d => !inFile.has(d.doNo)).length;
   attachFlags(state.dos, res);
-  if (res.reportDate) { state.reportDate = res.reportDate; $('#asOn').value = res.reportDate; }
+  if (res.reportDate) state.reportDate = res.reportDate;
   state.lastUpload = { file: res.file, at: new Date().toISOString(), dos: res.summary.length, added, updated, kept, errors: res.errors.length, warnings: res.warnings.length, reportDate: res.reportDate, errorList: res.errors.slice(0, 50), warningList: res.warnings.slice(0, 80) };
   if (!save()) return;
   const ok = await persist(async () => {
@@ -1301,6 +1307,41 @@ $('#resetBtn').addEventListener('click', () => {
   save(); refreshAll(); persist(pushAll, 'Delete'); toast('All data deleted');
 });
 
+/* ---------- refresh and PNG download ---------- */
+async function refreshData() {
+  try { await loadRemote(); toast('Data refreshed from Supabase'); }
+  catch (e) { toast(`Could not refresh: ${e.message}`, 'err'); }
+  refreshAll();
+}
+$('#refreshBtn').addEventListener('click', refreshData);
+async function downloadPng() {
+  if (typeof html2canvas === 'undefined') { toast('The image tool did not load. Check the internet connection and reload.', 'err'); return; }
+  if (!$('#v-dash').classList.contains('on')) showView('dash');
+  window.scrollTo(0, 0);
+  document.body.classList.add('capturing');
+  try {
+    await new Promise(r => setTimeout(r, 1300)); // let the charts finish drawing
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const canvas = await html2canvas(document.body, {
+      scale: Math.max(2, window.devicePixelRatio || 1), backgroundColor: cssv('--page') || '#dce4ee',
+      useCORS: true, logging: false, windowWidth: 1400, width: 1400, x: 0, y: 0
+    });
+    canvas.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `JHABUA_MIS_Dashboard_${todayIso()}.png`;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      toast('PNG downloaded');
+    }, 'image/png');
+  } catch (e) {
+    toast(`Could not make the PNG: ${e.message}`, 'err');
+  } finally {
+    document.body.classList.remove('capturing');
+  }
+}
+$('#dlPng').addEventListener('click', downloadPng);
+
 /* ---------- navigation and filters ---------- */
 /* ---------- PIN gate for RR entry and Upload and settings ---------- */
 const PIN = '1234';
@@ -1342,7 +1383,6 @@ function showView(v) {
 $$('.dock button').forEach(b => b.addEventListener('click', () => showView(b.dataset.v)));
 ['#fFrom', '#fTo'].forEach(s => $(s).addEventListener('input', renderDashboard));
 ['#fCh', '#fMine'].forEach(s => $(s).addEventListener('change', renderDashboard));
-$('#asOn').addEventListener('input', renderDashboard);
 $('#fReset').addEventListener('click', () => { $('#fFrom').value = ''; $('#fTo').value = ''; $('#fCh').value = ''; $('#fMine').value = ''; renderDashboard(); });
 $('#doSearch').addEventListener('input', renderDashboard);
 ['#fdMine', '#fdSiding', '#fdCh', '#fdStatus'].forEach(s => $(s).addEventListener('change', renderDashboard));
@@ -1355,7 +1395,6 @@ function refreshAll() {
 /* ---------- boot ---------- */
 (async function boot() {
   const local = state;
-  $('#asOn').value = state.reportDate || todayIso();
   refreshAll();
   try {
     await loadRemote();
@@ -1366,7 +1405,6 @@ function refreshAll() {
     setChip(false);
     toast('Supabase not reachable. Showing this browser\'s copy.', 'err');
   }
-  $('#asOn').value = state.reportDate || todayIso();
   refreshAll();
 })();
 </script>
