@@ -573,6 +573,8 @@ const syncLifted = d => {
   d.balance = Math.round((d.qty - d.lifted) * 100) / 100 || 0; // balance is always DO qty less lifted; no -0
   return d;
 };
+// Asking rate = balance qty / balance days (MT per day still to be lifted); '-' when no days are left
+const askRate = d => { const days = balDays(d); return days > 0 ? Math.round((d.balance / days) * 100) / 100 : 0; };
 const balDays = d => (d.validTo ? Math.max(0, daysBetween(d.validTo, asOn())) : 0);
 const byIssueNo = (a, b) => (a.issueDate || '').localeCompare(b.issueDate || '') || a.doNo.localeCompare(b.doNo);
 const byRrDate = (a, b) => (a.rrDate || '').localeCompare(b.rrDate || '') || String(a.rrNo).localeCompare(String(b.rrNo));
@@ -684,7 +686,7 @@ const DO_COLS = [
   { label: 'Balance qty (MT)', num: true, get: d => d.balance },
   { label: 'Grade', get: d => d.grade },
   { label: 'Siding', get: d => d.siding },
-  { label: 'Asking rate (MT)', num: true, get: d => d.rate },
+  { label: 'Asking rate (MT/day)', num: true, get: d => askRate(d) },
   { label: 'Balance days', num: true, get: d => balDays(d) },
   { label: 'DO status', get: d => statusOf(d).t }
 ];
@@ -769,7 +771,7 @@ function renderDOTable(v) {
   const body = rows.map(d => {
     const st = statusOf(d);
     const days = d.validTo ? balDays(d) : '';
-    return `<tr><td class="num">${rows.indexOf(d) + 1}</td><td class="nw">${esc(d.doNo)}</td><td>${esc(d.doMonth)}</td><td class="num">${fmt(d.qty, 2)}</td><td class="nw">${esc(d.mine)}</td><td>${esc(chanOf(d))}</td><td>${esc(d.recMonth)}</td><td>${fmtDate(d.validFrom)}</td><td>${fmtDate(d.validTo)}</td><td class="num">${fmt(d.lifted, 2)}</td><td>${d.liftOn ? fmtDate(d.liftOn) : '-'}</td><td class="num">${fmt(d.balance, 2)}</td><td>${esc(d.grade)}</td><td>${esc(d.siding)}</td><td class="num">${fmt(d.rate, 2)}</td><td class="num">${days === '' ? '-' : fmt(days)}</td><td class="nw"><span class="pill ${st.c}">${st.t}</span></td></tr>`;
+    return `<tr><td class="num">${rows.indexOf(d) + 1}</td><td class="nw">${esc(d.doNo)}</td><td>${esc(d.doMonth)}</td><td class="num">${fmt(d.qty, 2)}</td><td class="nw">${esc(d.mine)}</td><td>${esc(chanOf(d))}</td><td>${esc(d.recMonth)}</td><td>${fmtDate(d.validFrom)}</td><td>${fmtDate(d.validTo)}</td><td class="num">${fmt(d.lifted, 2)}</td><td>${d.liftOn ? fmtDate(d.liftOn) : '-'}</td><td class="num">${fmt(d.balance, 2)}</td><td>${esc(d.grade)}</td><td>${esc(d.siding)}</td><td class="num">${balDays(d) > 0 ? fmt(askRate(d), 2) : '-'}</td><td class="num">${days === '' ? '-' : fmt(days)}</td><td class="nw"><span class="pill ${st.c}">${st.t}</span></td></tr>`;
   }).join('');
   const tq = sumOf(rows, d => d.qty), tl = sumOf(rows, d => d.lifted), tb = sumOf(rows, d => d.balance);
   const foot = Array(DO_COLS.length).fill('<td></td>');
