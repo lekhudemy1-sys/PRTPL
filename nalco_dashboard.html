@@ -161,7 +161,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <div class="dash" id="dashBody"></div>
 <div class="aw-row">
  <div class="card aw-card"><h3><i class="fas fa-industry"></i> Area Wise Performance</h3><div class="wrap"><table class="mt"><thead><tr><th>AREA</th><th>TALCHER</th><th>IB</th><th>CKP</th></tr></thead><tbody id="minesBody"></tbody></table></div></div>
- <div class="card aw-card c-tracker"><h3 style="justify-content:space-between;flex-wrap:wrap"><span><i class="fas fa-bullseye"></i> Tracker</span><select id="trackerPeriod" aria-label="Tracker period" style="max-width:190px;padding:.4rem .65rem;border:1px solid var(--line);border-radius:10px;background:#f5f9fe;color:var(--ink);font:600 .8rem var(--body)"><option value="overall">Overall · 10 Oct – 16 Dec</option><option value="contract1">Contract 1 · 10 Oct – 18 Nov</option></select></h3><div id="trackerBody"></div>
+ <div class="card aw-card c-tracker"><h3 style="justify-content:space-between;flex-wrap:wrap"><span><i class="fas fa-bullseye"></i> Tracker</span><select id="trackerPeriod" aria-label="Tracker period" style="max-width:190px;padding:.4rem .65rem;border:1px solid var(--line);border-radius:10px;background:#f5f9fe;color:var(--ink);font:600 .8rem var(--body)"><option value="overall">Overall · 10 Oct – 19 Dec</option><option value="contract1">Contract 1 · 10 Oct – 18 Nov</option></select></h3><div id="trackerBody"></div>
 </div>
 </div>
 <div class="card"><h3><i class="fas fa-calendar-alt"></i> Contract Performance</h3><div class="wrap"><table class="mt"><thead><tr><th>Contract</th><th>Total Rakes</th><th>Total Qty</th><th>Billing</th><th>Deduction</th><th>Amount</th></tr></thead><tbody id="trendBody"></tbody></table></div></div>
@@ -232,7 +232,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <div class="tw" style="max-height:none;margin-top:.8rem"><table class="tbl" id="slipTbl"></table></div>
 <div class="fg" style="margin-top:1rem"><div><label for="fSlipAbove">Rate for slippage above 3 grades (%)</label><input type="number" step="0.01" id="fSlipAbove"></div></div></div>
 <div class="panel"><h2><i class="fas fa-info-circle"></i> How every dashboard value is calculated</h2>
-<p class="muted">Contract period is 10 Oct to 16 Dec 2026 (68 days). RR = RR weight, Recv = received weight.</p>
+<p class="muted">Contract period is 10 Oct to 19 Dec 2026 (71 days). RR = RR weight, Recv = received weight.</p>
 <ul class="formula-list">
 <li>Target of Contract, Rake Loaded Till, Balance Rake, Asking Per Day = per area (TALCHER, IB, CKP). Loaded counts rakes up to the report date. Asking per day = balance ÷ days from today to the end of the contract.</li>
 <li>Materialisation % = total RR Qty ÷ 194,000 × 100. Rake Performance Quantity shows achieved Recv Wt (plant received weight) against the 194,000 quantity target.</li>
@@ -245,6 +245,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <li>Total Railway Penalty = Underload + Overload + Punitive (POL) + EHBC/FAUC/TC + ENHC + Dead Freight (typed per contract).</li>
 <li>TOTAL BILLING = Performance in Shortage + GCV Reco + Service Charges − Total Railway Penalty. Per MT = amount ÷ total RR weight (GCV Reco ÷ RR weight of rakes counted). Expected Billing = TOTAL BILLING (contract is closed, so expected billing equals achieved billing).</li>
 <li>Shortage % = (Recv − RR) × 100 ÷ RR over rakes with received weight. Shortage shows as a negative value and excess as a positive value. Shortage MT per rake = (Recv − RR) ÷ number of those rakes.</li>
+<li>Underload QTY = Chargeable Wt − RR Weight, filled automatically in Data Entry, Records Log and on upload. The U/L charge is not imported and is left blank.</li>
 <li>Area Wise: GCV = RR-weighted GCV; Quality Diff. = Loading GCV − Unloading GCV; Per Ton Cost = (POL + EHBC + ENHC) ÷ RR of that area.</li>
 </ul></div></section>
 
@@ -323,8 +324,8 @@ const unwrap=r=>{if(r.error)throw r.error;return r.data||[]};
 const today=()=>new Date().toLocaleDateString('en-CA');
 const shiftMonth=(p,k)=>{const[Y,M]=p.split('-').map(Number),d=new Date(Date.UTC(Y,M-1+k,1));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)};
 const daysBetween=(a,b)=>{const d=Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/864e5);return d>0?d:0};
-// Contract: 68 days from 10 Oct 2026 (10 Oct to 16 Dec 2026). Change this when the NALCO extension is approved.
-const CONTRACT_END='2026-12-16';
+// Contract: 71 days from 10 Oct 2026 (10 Oct to 19 Dec 2026). Change this when the NALCO extension is approved.
+const CONTRACT_END='2026-12-19';
 const CONTRACTS=[{key:'C-2026-10-10',start:'2026-10-10',end:CONTRACT_END}];   // add future contracts here
 const ctOf=d=>(CONTRACTS.find(c=>d>=c.start&&d<=c.end)||{}).key||null;
 const cycleKey=d=>ctOf(d)||CONTRACTS[CONTRACTS.length-1].key;
@@ -398,7 +399,7 @@ async function loadVals(periods){
  renderCustomEntry();renderCustomAdmin();fillNotice()}
 async function fetchState(p){
  const periods=[p];
- const[recs,tg]=await Promise.all([fetchAll(q=>q.gte('date','2026-10-10').lte('date','2026-12-16')),db.from(TGT).select('*').in('period',periods).then(unwrap)]);
+ const[recs,tg]=await Promise.all([fetchAll(q=>q.gte('date','2026-10-10').lte('date','2026-12-19')),db.from(TGT).select('*').in('period',periods).then(unwrap)]);
  await loadVals(periods);return{periods,recs,tg}}
 
 /* ---------- dashboard ---------- */
@@ -426,7 +427,7 @@ function render(o,trend){
  $('minesBody').innerHTML=mr('Total Rakes',x=>x.n,fInt)+mr('Loading GCV',x=>x.lg,f2)+mr('GCV (ARB / Unloading)',x=>x.ug,f2)+mr('Quality Diff. (Loading − Unloading)',x=>x.lg&&x.ug?x.lg-x.ug:0,f2)+mr('RR Qty',x=>x.rr,fInt)+mr('Shortage (Avg)',x=>x.sh,f2)+mr('Punitive Sum (POL)',x=>x.pun,fInt)+mr('EHBC / FAUC / SD / TC',x=>x.eh,fInt)+mr('ENHC Charges',x=>x.en,fInt)+mr('Per Ton Cost',x=>x.rr?(x.pun+x.eh+x.en)/x.rr:0,f2);
  // Tracker has its own date window and target; it does not change dashboard calculations.
  const trackerMode=$('trackerPeriod')?.value||'overall';
- const trackerCfg=trackerMode==='contract1'?{start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV',qty:97000,rakes:28}:{start:'2026-10-10',end:'2026-12-16',label:'10 OCT – 16 DEC',qty:194000,rakes:58};
+ const trackerCfg=trackerMode==='contract1'?{start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV',qty:97000,rakes:28}:{start:'2026-10-10',end:'2026-12-19',label:'10 OCT – 19 DEC',qty:194000,rakes:58};
  const trackerRows=(o.recs||o.m).filter(r=>r.date>=trackerCfg.start&&r.date<=trackerCfg.end);
  // Area Wise Performance follows the Tracker date selection only; other dashboard sections keep their existing period.
  const trackerArea={};
@@ -481,7 +482,7 @@ $('lockBtn').onclick=()=>{if(unlocked){unlocked=false;document.body.classList.re
 document.querySelectorAll('.ni').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 
 /* ---------- column mapping, conversion ---------- */
-const COLS=[['sr_no','Sr No','n','Sr No'],['date','Loading Date','d','Loading Date'],['area','Area','t','AREA'],['siding','Source','t','Source'],['loading_gcv','Loading End GCV','n','loading End GCV'],['box_type','Box Type','t','BOX TYPE'],['allotment_date','Allotment Date','d','Allotment date'],['sr_seq_no','Sr Seq No.','t','Sr Seq no.'],['reprogram_month','Reprogram Month of Loaded Rake','t','Reprogram Month of Loaded Rake'],['time_pt','P/T','h','P/T'],['time_ct','C/T','h','C/T'],['time_dot','D/O','h','D/O'],['supply_box','Supply Wagons','n','Supply Wagons'],['load_box','Load Wagons','n','Load Wagons'],['sick_box','Sick Wagons','n','Sick Wagons'],['box_type2','Box Type2','t','Box Type2'],['recv_wt','Received Wt.','n','REC. WT'],['unloading_gcv','Unloading End GCV','n','Unloading End GCV'],['ch_wt','Chargable Wt.','n','Chargable Wt.'],['rr_wt','RR Weight','n','RR Weight'],['rr_no','RR Number','t','RR Number'],['rr_date','RR Date','d','RR Date'],['fnot_no','FNOT No.','t','FNOT No.'],['invoice_no','Invoice No.','t','Invoice No.'],['ul_ch','U/L','n','U/L'],['ol_ch','O/L','n','O/L'],['chbl_pun_rate','CHBL at PUN Rate','n','CHBL AT PUN RATE.'],['pol1','POL1','n','POL1'],['pol2','POL2','n','POL2'],['pola','POLA','n','POLA'],['krba','KRBA','n','KRBA'],['ladc','LADC','n','LADC'],['pcla','PCLA','n','PCLA'],['dcla','DCLA','n','DCLA'],['pol_group','POL1/PO2/POLA/PCLA/DCLA','n','POL1/PO2/POLA/PCLA/DCLA'],['sd','SD','n','SD'],['sdcc','SDCC','n','SDCC'],['st','ST','n','ST'],['tc','TC','n','TC'],['fauc','FAUC','n','FAUC'],['ehbc_group','EHBC/FAUC/TC/ST','n','EHBC/FAUC/TC/ST'],['gst','GST','n','GST'],['enhc_charge','ENHC','n','ENHC'],['ehbc2','EHBC','n','EHBC '],['rr_freight_base','RR Freight Base Value','n','RR Freight Base Value'],['total_fright','Railway Total Freight','n','Railway Total Freight']];   // every column A..AT of the "mis" sheet
+const COLS=[['sr_no','Sr No','n','Sr No'],['date','Loading Date','d','Loading Date'],['area','Area','t','AREA'],['siding','Source','t','Source'],['loading_gcv','Loading End GCV','n','loading End GCV'],['box_type','Box Type','t','BOX TYPE'],['allotment_date','Allotment Date','d','Allotment date'],['sr_seq_no','Sr Seq No.','t','Sr Seq no.'],['reprogram_month','Reprogram Month of Loaded Rake','t','Reprogram Month of Loaded Rake'],['time_pt','P/T','h','P/T'],['time_ct','C/T','h','C/T'],['time_dot','D/O','h','D/O'],['supply_box','Supply Wagons','n','Supply Wagons'],['load_box','Load Wagons','n','Load Wagons'],['sick_box','Sick Wagons','n','Sick Wagons'],['box_type2','Box Type2','t','Box Type2'],['recv_wt','Received Wt.','n','REC. WT'],['unloading_gcv','Unloading End GCV','n','Unloading End GCV'],['ch_wt','Chargable Wt.','n','Chargable Wt.'],['rr_wt','RR Weight','n','RR Weight'],['rr_no','RR Number','t','RR Number'],['rr_date','RR Date','d','RR Date'],['fnot_no','FNOT No.','t','FNOT No.'],['invoice_no','Invoice No.','t','Invoice No.'],['ul_ch','U/L','n','U/L'],['ul_qty','Underload QTY','n','Underload QTY'],['ol_ch','O/L','n','O/L'],['chbl_pun_rate','CHBL at PUN Rate','n','CHBL AT PUN RATE.'],['pol1','POL1','n','POL1'],['pol2','POL2','n','POL2'],['pola','POLA','n','POLA'],['krba','KRBA','n','KRBA'],['ladc','LADC','n','LADC'],['pcla','PCLA','n','PCLA'],['dcla','DCLA','n','DCLA'],['pol_group','POL1/PO2/POLA/PCLA/DCLA','n','POL1/PO2/POLA/PCLA/DCLA'],['sd','SD','n','SD'],['sdcc','SDCC','n','SDCC'],['st','ST','n','ST'],['tc','TC','n','TC'],['fauc','FAUC','n','FAUC'],['ehbc_group','EHBC/FAUC/TC/ST','n','EHBC/FAUC/TC/ST'],['gst','GST','n','GST'],['enhc_charge','ENHC','n','ENHC'],['ehbc2','EHBC','n','EHBC '],['rr_freight_base','RR Freight Base Value','n','RR Freight Base Value'],['total_fright','Railway Total Freight','n','Railway Total Freight']];   // every column A..AT of the "mis" sheet
 const NUMC=new Set(COLS.filter(c=>c[2]==='n').map(c=>c[0])),TYPE=Object.fromEntries(COLS.map(c=>[c[0],c[2]])),LBL=Object.fromEntries(COLS.map(c=>[c[0],c[1]]));
 const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const HMAP=Object.fromEntries(COLS.map(c=>[norm(c[3]),c[0]]));
@@ -504,7 +505,8 @@ function loadSheet(){
  const h=aoa.findIndex(r=>r.some(c=>norm(c)==='srno'));if(h<0){setSt('us','No "Sr No" header row found in this sheet','err');return}
  const map=aoa[h].map(x=>HMAP[norm(x)]||null);rows=[];
  for(let i=h+1;i<aoa.length;i++){const d={};map.forEach((c,j)=>{if(c)d[c]=toDb(c,aoa[i][j])});
-  d.area=up(d.area).replace('TALCHAR','TALCHER');if(d.date&&AREAS.includes(d.area)&&d.sr_no!=null){if(d.sick_box==null&&d.supply_box!=null&&d.load_box!=null)d.sick_box=d.supply_box-d.load_box;rows.push(d)}}   // blank / formula-filler rows are skipped
+  d.area=up(d.area).replace('TALCHAR','TALCHER');if(d.date&&AREAS.includes(d.area)&&d.sr_no!=null){d.ul_ch=null;d.ul_qty=d.ch_wt!=null&&d.rr_wt!=null?+(d.ch_wt-d.rr_wt).toFixed(2):null;
+   if(d.sick_box==null&&d.supply_box!=null&&d.load_box!=null)d.sick_box=d.supply_box-d.load_box;rows.push(d)}}   // blank / formula-filler rows are skipped
  const cols=Object.values(HMAP);$('pt').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(0,25).map(r=>'<tr>'+cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')+'</tr>').join('')+'</tbody>';
  $('pc').textContent=rows.length;$('prev').classList.toggle('hidden',!rows.length);if(!rows.length)setSt('us','No valid rake rows found (need Date, Area TALCHER/IB/CKP and Sr No)','err')}
 $('imp').onclick=async()=>{if(!rows.length||!confirm(`Save ${rows.length} rows to the database?`))return;const b=$('imp');b.disabled=true;
@@ -517,7 +519,9 @@ const LC=COLS.map(c=>c[0]);
 const GRP={pol_group:['pol1','pol2','pola','pcla','dcla'],ehbc_group:['ehbc2','fauc','tc','st']};
 function recalcRow(tr){const val=k=>{const i=tr.querySelector(`input[data-col="${k}"]`);return i&&i.value!==''&&!isNaN(Number(i.value))?Number(i.value):null};
  let changed=false;for(const[t,ks]of Object.entries(GRP)){const v=ks.map(val).filter(x=>x!=null),i=tr.querySelector(`input[data-col="${t}"]`);
-  if(i){const n=v.length?String(+v.reduce((a,b)=>a+b,0).toFixed(2)):'';if(String(i.value)!==n){i.value=n;changed=true}}}return changed}
+  if(i){const n=v.length?String(+v.reduce((a,b)=>a+b,0).toFixed(2)):'';if(String(i.value)!==n){i.value=n;changed=true}}}
+ {const c=val('ch_wt'),r=val('rr_wt'),i=tr.querySelector('input[data-col="ul_qty"]');if(i){const n=c!=null&&r!=null?String(+(c-r).toFixed(2)):'';if(String(i.value)!==n){i.value=n;changed=true}}}
+ return changed}
 let LOG=[];
 const monLabel=m=>{const p=m.split('-');return MON[Number(p[1])-1]+' '+p[0]};
 function fillLogMonths(){const keep=$('lmon').value,ms=[...new Set(LOG.map(r=>String(r.date||'').slice(0,7)).filter(Boolean))].sort().reverse();
@@ -527,7 +531,7 @@ function renderLog(){const q=$('ls').value.toLowerCase(),m=$('lm').value,mo=$('l
  const f=LOG.filter(r=>(!q||JSON.stringify(r).toLowerCase().includes(q))&&(!m||(r.date&&ctOf(r.date)===m))&&(!mo||String(r.date||'').slice(0,7)===mo)),sh=f.slice(-150);
  $('lc2').textContent=`${f.length} of ${LOG.length} records`+(f.length>150?' (showing latest 150; totals cover all)':'');
  const fT=n=>n.toLocaleString('en-IN',{maximumFractionDigits:2}),ex=r=>r.extra||{};
- $('lt2').innerHTML=`<thead><tr><th>Actions</th>${LC.map(c=>`<th>${LBL[c]}</th>`).join('')}${CUSTOM_COLS.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>`+sh.map(r=>`<tr data-id="${r.id}"><td><button class="soft del" data-del="${r.id}"><i class="fas fa-trash"></i></button></td>${LC.map(c=>`<td><input data-col="${c}" value="${esc(r[c]??'')}"${GRP[c]?' readonly tabindex="-1"':''}></td>`).join('')}${CUSTOM_COLS.map(c=>`<td><input data-col="x:${c.key}" value="${esc(ex(r)[c.key]??'')}"></td>`).join('')}</tr>`).join('')+'</tbody>'+(f.length?`<tfoot><tr><td>Total (${f.length})</td>${LC.map(c=>`<td>${NUMC.has(c)&&c!=='sr_no'?fT(sum(f,c)):''}</td>`).join('')}${CUSTOM_COLS.map(c=>`<td>${c.type==='number'?fT(f.reduce((s,r)=>s+num(ex(r)[c.key]),0)):''}</td>`).join('')}</tr></tfoot>`:'');
+ $('lt2').innerHTML=`<thead><tr><th>Actions</th>${LC.map(c=>`<th>${LBL[c]}</th>`).join('')}${CUSTOM_COLS.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>`+sh.map(r=>`<tr data-id="${r.id}"><td><button class="soft del" data-del="${r.id}"><i class="fas fa-trash"></i></button></td>${LC.map(c=>`<td><input data-col="${c}" value="${esc(r[c]??'')}"${GRP[c]||c==='ul_qty'?' readonly tabindex="-1"':''}></td>`).join('')}${CUSTOM_COLS.map(c=>`<td><input data-col="x:${c.key}" value="${esc(ex(r)[c.key]??'')}"></td>`).join('')}</tr>`).join('')+'</tbody>'+(f.length?`<tfoot><tr><td>Total (${f.length})</td>${LC.map(c=>`<td>${NUMC.has(c)&&c!=='sr_no'?fT(sum(f,c)):''}</td>`).join('')}${CUSTOM_COLS.map(c=>`<td>${c.type==='number'?fT(f.reduce((s,r)=>s+num(ex(r)[c.key]),0)):''}</td>`).join('')}</tr></tfoot>`:'');
  $('lt2').querySelectorAll('tr[data-id]').forEach(tr=>{if(recalcRow(tr))tr.classList.add('dirty')})}
 $('ls').oninput=renderLog;$('lm').onchange=renderLog;$('lmon').onchange=renderLog;$('lr').onclick=loadLog;
 $('lt2').oninput=e=>{const tr=e.target.closest('tr[data-id]');if(tr){tr.classList.add('dirty');recalcRow(tr)}};
@@ -540,8 +544,8 @@ $('lsave').onclick=async()=>{const trs=[...$('lt2').querySelectorAll('tr.dirty')
 $('lt2').onclick=async e=>{const d=e.target.closest('[data-del]');if(!d||!confirm('Delete this record permanently?'))return;const{error}=await db.from(RECS).delete().eq('id',d.dataset.del);if(error)return setSt('lstat','Delete failed: '+error.message,'err');toast('Record deleted');loadLog()};
 
 /* ---------- data entry: rake record form ---------- */
-const SEC=[['Basic Details',['sr_no','date','area','siding','box_type','box_type2','allotment_date','sr_seq_no','reprogram_month','loading_gcv']],['Mines Loading',['time_pt','time_ct','time_dot']],['Wagons',['supply_box','load_box','sick_box']],['Weights & GCV',['ch_wt','rr_wt','recv_wt','unloading_gcv']],['Railway Receipt',['rr_no','rr_date','fnot_no','invoice_no']],['Underload & Overload',['ul_ch','ol_ch']],['Freight & Charges',['chbl_pun_rate','pol1','pol2','pola','krba','ladc','pcla','dcla','pol_group','sd','sdcc','st','tc','fauc','ehbc_group','gst','enhc_charge','ehbc2','rr_freight_base','total_fright']]];
-const REQ=['date','area','siding'],AUTOK=['sr_no','sick_box','pol_group','ehbc_group'],INP={d:'date',h:'time',n:'number',t:'text'};
+const SEC=[['Basic Details',['sr_no','date','area','siding','box_type','box_type2','allotment_date','sr_seq_no','reprogram_month','loading_gcv']],['Mines Loading',['time_pt','time_ct','time_dot']],['Wagons',['supply_box','load_box','sick_box']],['Weights & GCV',['ch_wt','rr_wt','recv_wt','unloading_gcv']],['Railway Receipt',['rr_no','rr_date','fnot_no','invoice_no']],['Underload & Overload',['ul_ch','ul_qty','ol_ch']],['Freight & Charges',['chbl_pun_rate','pol1','pol2','pola','krba','ladc','pcla','dcla','pol_group','sd','sdcc','st','tc','fauc','ehbc_group','gst','enhc_charge','ehbc2','rr_freight_base','total_fright']]];
+const REQ=['date','area','siding'],AUTOK=['sr_no','sick_box','pol_group','ehbc_group','ul_qty'],INP={d:'date',h:'time',n:'number',t:'text'};
 $('nfg').innerHTML=SEC.map(([t,ks])=>`<h4>${t}</h4><div class="fg">${ks.map(k=>{const r=REQ.includes(k),au=AUTOK.includes(k);return`<div><label for="n_${k}">${LBL[k]}${r?' *':''}${au?'<span class="tag">auto</span>':''}</label>${k==='area'?`<select id="n_area" required><option value="">Select</option>${AREAS.map(a=>`<option>${a}</option>`).join('')}</select>`:`<input id="n_${k}" type="${INP[TYPE[k]]}" ${TYPE[k]==='n'?'step="any"':''} ${au?'readonly placeholder="Auto"':''} ${r?'required':''}>`}</div>`}).join('')}</div>`).join('');
 const AUTO=[['duration','Mines Loading Duration (C/T − P/T)'],['uo','Chargeable − RR Weight (MT)'],['short','Shortage Qty (RR − Received, MT)'],['shortpct','Shortage %'],['gd','GCV Difference (Loading − Unloading)'],['lg','Loading Grade (from Loading GCV)'],['ug','Unloading Grade (from Unloading GCV)'],['slip','Grade Slippage (Unloading − Loading)'],['gpm','GCV Bonus/Penalty (₹ / MT)'],['gamt','Bonus/Penalty (₹ = RR Wt × ₹/MT)']];
 $('autoBox').innerHTML=AUTO.map(([k,l])=>`<div><label for="a_${k}">${l}<span class="tag">auto</span></label><input id="a_${k}" readonly placeholder="Auto"></div>`).join('');
@@ -554,6 +558,7 @@ function recalc(){
  grp('pol_group',['pol1','pol2','pola','pcla','dcla']);grp('ehbc_group',['ehbc2','fauc','tc','st']);
  const s=g('supply_box'),l=g('load_box');$('n_sick_box').value=s!=null&&l!=null?s-l:'';
  const ch=g('ch_wt'),rr=g('rr_wt'),rc=g('recv_wt'),lg=g('loading_gcv'),ug=g('unloading_gcv');
+ $('n_ul_qty').value=ch!=null&&rr!=null?+(ch-rr).toFixed(2):'';
  set('uo',ch!=null&&rr!=null?ch-rr:null);set('short',rr!=null&&rc!=null?rr-rc:null);set('shortpct',rr&&rc!=null?(rr-rc)*100/rr:null);set('gd',lg!=null&&ug!=null?lg-ug:null);
  const x=gcvOf({loading_gcv:lg,unloading_gcv:ug,rr_wt:rr},settings(EP));
  $('a_lg').value=x.l?'G-'+pad(x.l):'';$('a_ug').value=x.u?'G-'+pad(x.u):'';$('a_slip').value=x.slip==null?'':x.slip;
