@@ -387,14 +387,14 @@ async function loadAll(){
       c:x.chargeable_qty==null?q:N(x.chargeable_qty),r:x.received_qty==null?q:N(x.received_qty),
       ul:N(x.underload_amt),ol:N(x.overload_amt),gcv:N(x.gcv_amt),sh:N(x.shortage_amt)};
   });
-  S.alloc=a.map(x=>({id:x.id,rid:Number(x.rake_id),do:Number(x.do_no),q:N(x.rr_qty),r:x.recv_qty==null?null:N(x.recv_qty)}));
+  S.alloc=a.map(x=>({id:x.id,rid:Number(x.rake_id),do:Number(x.do_no),q:N(x.rr_qty),r:x.recv_qty==null?null:N(x.recv_qty),g:N(x.gcv_amt)}));
   // Legs: one per DO a rake is split into. A rake with no allocation keeps its own DO.
   // Penalties sit on the first leg only, so they are not counted twice.
   S.legs=[];
   S.rr.forEach(rk=>{
     const A=S.alloc.filter(x=>x.rid===rk.id);
     if(A.length)A.forEach((x,i)=>S.legs.push({no:rk.no,do:x.do,q:x.q,c:x.q,r:x.r==null?x.q:x.r,
-      ul:i?0:rk.ul,ol:i?0:rk.ol,gcv:i?0:rk.gcv,sh:i?0:rk.sh}));
+      ul:i?0:rk.ul,ol:i?0:rk.ol,gcv:x.g,sh:i?0:rk.sh}));
     else S.legs.push({no:rk.no,do:rk.do,q:rk.q,c:rk.c,r:rk.r,ul:rk.ul,ol:rk.ol,gcv:rk.gcv,sh:rk.sh});
   });
 }
@@ -447,8 +447,13 @@ function allot(){
   const B=[...S.rr].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   let head,body;
   if(alloc==='rr'){
-    head=['RR no.','Date','DO','RR qty','Received','RR − recv'];
-    body=B.map(r=>[esc(r.no),fD(r.d),r.do,f(r.q,2),f(r.r,2),f(r.q-r.r,2)]);
+    head=['RR no.','Date','DO','RR qty','Received','RR − recv','GCV'];
+    body=B.map(r=>{
+      const A=S.alloc.filter(x=>x.rid===r.id);
+      const gf=v=>{const n=+v||0;return f(n,Number.isInteger(Math.round(n*100)/100)?0:2)};
+      const gv=A.length?A.map(x=>gf(x.g)).join(' / '):gf(r.gcv);
+      return [esc(r.no),fD(r.d),r.do,f(r.q,2),f(r.r,2),f(r.q-r.r,2),gv];
+    });
   } else if(alloc==='do'){
     const agg={};
     B.forEach(r=>{const o=agg[r.do]||(agg[r.do]={n:0,q:0,r:0});o.n++;o.q+=r.q;o.r+=r.r});
@@ -577,8 +582,8 @@ function dash(){
 
   $('#exp').innerHTML=`<h2>Expenses <span>transport &amp; loading on lifted qty · shifting, misc &amp; staff on RR qty</span></h2>
   <table>
-    <tr><th>Particular</th><th>Amount</th><th>₹/MT</th><th>RR wt (MT)</th></tr>
-    ${EX.map(e=>`<tr><td>${e[1]}</td><td>${f(T.ex[e[0]])}</td><td>${f(pm(T.ex[e[0]],T[EXQ[e[0]]]),2)}</td><td>${f(T.rr,2)}</td></tr>`).join('')}
+    <tr><th>Particular</th><th>Amount</th><th>₹/MT</th><th>Qty (MT)</th></tr>
+    ${EX.map(e=>`<tr><td>${e[1]}</td><td>${f(T.ex[e[0]])}</td><td>${f(pm(T.ex[e[0]],T[EXQ[e[0]]]),2)}</td><td>${f(T[EXQ[e[0]]],2)}</td></tr>`).join('')}
     <tr class="t"><td>Total expense</td><td>${f(T.exT)}</td><td>${f(pm(T.exT,T.lift),2)}</td><td>${f(T.rr,2)}</td></tr>
     <tr><td>Total penalty</td><td>${f(T.pen)}</td><td>${f(pm(T.pen,T.rr),2)}</td><td>${f(T.rr,2)}</td></tr>
     <tr class="t"><td>Total (expense + penalty)</td><td>${f(T.exT+T.pen)}</td><td>${f(pm(T.exT+T.pen,T.lift),2)}</td><td>${f(T.rr,2)}</td></tr>
@@ -721,10 +726,11 @@ function de(){
     </div>
     <p class="note" style="margin:10px 0 6px">DO no. — tick every DO this rake carries, then enter the RR qty and received (MT) for each one.</p>
     <div class="tw"><table>
-      <tr><th></th><th>DO no.</th><th>Mine</th><th>RR qty (MT)</th><th>Received (MT)</th></tr>
+      <tr><th></th><th>DO no.</th><th>Mine</th><th>RR qty (MT)</th><th>Received (MT)</th><th>GCV ₹ (+ bonus / − penalty)</th></tr>
       ${S.dos.map(d=>`<tr><td><input type="checkbox" id="rdo_${d.id}"></td><td>${esc(d.name)}</td><td>${esc(d.mine)}</td>
         <td><input type="number" step="any" min="0" id="rdq_${d.id}" style="width:110px"></td>
-        <td><input type="number" step="any" min="0" id="rdr_${d.id}" style="width:110px"></td></tr>`).join('')||'<tr><td colspan="5" class="empty">No D.O.s yet.</td></tr>'}
+        <td><input type="number" step="any" min="0" id="rdr_${d.id}" style="width:110px"></td>
+        <td><input type="number" step="any" id="rdg_${d.id}" style="width:110px"></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No D.O.s yet.</td></tr>'}
     </table></div>
     <p class="note">RR qty total: <b id="rqTot">0.00</b> MT</p>
     <label class="fl note">Wagon-wise weights (optional, comma or space separated). If filled, RR qty is the sum of these.
@@ -829,13 +835,13 @@ function autoShort(){
   set('rs',sh.toFixed(2));
 }
 function fillRake(){
-  S.dos.forEach(d=>{const c=$('#rdo_'+d.id);if(c)c.checked=false;set('rdq_'+d.id,'');set('rdr_'+d.id,'')});
+  S.dos.forEach(d=>{const c=$('#rdo_'+d.id);if(c)c.checked=false;set('rdq_'+d.id,'');set('rdr_'+d.id,'');set('rdg_'+d.id,'')});
   const e=editR&&S.rr.find(x=>x.id==editR);
   if(e){
     set('rn',e.no);set('rd',e.d);set('rw',e.n);set('rc',e.c);set('ru',e.ul);set('rol',e.ol);
     const A=S.alloc.filter(x=>x.rid===e.id);
-    const list=A.length?A.map(x=>({do:x.do,q:x.q,r:x.r})):[{do:e.do,q:e.q,r:e.r}];
-    list.forEach(x=>{const c=$('#rdo_'+x.do);if(c){c.checked=true;set('rdq_'+x.do,x.q);set('rdr_'+x.do,x.r==null?'':x.r)}});
+    const list=A.length?A.map(x=>({do:x.do,q:x.q,r:x.r,g:x.g})):[{do:e.do,q:e.q,r:e.r,g:e.gcv}];
+    list.forEach(x=>{const c=$('#rdo_'+x.do);if(c){c.checked=true;set('rdq_'+x.do,x.q);set('rdr_'+x.do,x.r==null?'':x.r);set('rdg_'+x.do,x.g==null?'':x.g)}});
   }
   autoShort();
 }
@@ -847,7 +853,7 @@ async function saveR(){
   const P=pickedDOs(), w=parseWeights(g('rwt'));
   if(!g('rd'))return toast('Enter the date.','err');
   if(!P.length)return toast('Tick the DO no. this rake carries.','err');
-  const splits=P.map(d=>({do:d.id,q:splitQty(d),r:g('rdr_'+d.id)===''?null:(+g('rdr_'+d.id)||0)}));
+  const splits=P.map(d=>({do:d.id,q:splitQty(d),r:g('rdr_'+d.id)===''?null:(+g('rdr_'+d.id)||0),gc:+g('rdg_'+d.id)||0}));
   // one DO with only wagon weights entered: the weights give its RR qty
   if(P.length===1&&!splits[0].q&&w.length)splits[0].q=+w.reduce((a,b)=>a+b,0).toFixed(2);
   if(splits.some(x=>!(x.q>0)))return toast('Enter RR qty above zero for every ticked DO.','err');
@@ -862,19 +868,20 @@ async function saveR(){
     if(S.rr.some(r=>String(r.no)===rrNo&&r.id!=editR))return toast('This RR no. already exists.','err');
   }
   const recvAll=splits.every(x=>x.r!=null)?+splits.reduce((a,x)=>a+x.r,0).toFixed(2):null;
+  const gcvTot=+splits.reduce((a,x)=>a+x.gc,0).toFixed(2);
   const row={rake_no:rrNo,rake_date:g('rd'),do_no:P[0].id,
     wagons:w.length||+g('rw')||0,wagon_weights:w.length?w:null,
     rr_qty:q,chargeable_qty:numOrNull('rc'),received_qty:recvAll,
-    underload_amt:+g('ru')||0,overload_amt:+g('rol')||0,shortage_amt:+g('rs')||0};
+    underload_amt:+g('ru')||0,overload_amt:+g('rol')||0,shortage_amt:+g('rs')||0,gcv_amt:gcvTot};
   const {data,error}=editR?await db.from('hzl_rakes').update(row).eq('id',editR).select('id').single()
-                          :await db.from('hzl_rakes').insert({...row,gcv_amt:0}).select('id').single();
+                          :await db.from('hzl_rakes').insert(row).select('id').single();
   if(error)return toast(dbErr(error),'err',6000);
   const rid=data.id;
   // DO split: one allocation row per DO when the rake carries more than one DO; none when it carries one
   const {error:e2}=await db.from('hzl_rake_alloc').delete().eq('rake_id',rid);
   if(e2)return toast(dbErr(e2),'err',6000);
   if(P.length>1){
-    const {error:e3}=await db.from('hzl_rake_alloc').insert(splits.map(x=>({rake_id:rid,do_no:x.do,rr_qty:x.q,recv_qty:x.r})));
+    const {error:e3}=await db.from('hzl_rake_alloc').insert(splits.map(x=>({rake_id:rid,do_no:x.do,rr_qty:x.q,recv_qty:x.r,gcv_amt:x.gc})));
     if(e3)return toast(dbErr(e3),'err',6000);
   }
   await refresh();
