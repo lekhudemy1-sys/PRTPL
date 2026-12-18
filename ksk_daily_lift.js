@@ -109,6 +109,15 @@
           r.daily_dispatch_date = y.outD || '';
         }
       }
+      /* Closed D.O.s (Washery / RCR): no daily lift or dispatch */
+      if (typeof isClosed === 'function' && isClosed(r)) {
+        r.daily_lift = 0;
+        r.daily_lift_date = '';
+        if ('daily_dispatch' in r) {
+          r.daily_dispatch = 0;
+          r.daily_dispatch_date = '';
+        }
+      }
     }
     return r;
   };
