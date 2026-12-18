@@ -1397,11 +1397,13 @@ function cell(c,x){const[k,,t,g,gs]=c,v=x[k],cl=(g?'g'+g+' ':'')+(gs?'gs ':''),d
   const vv=zc?0:v,n=(k=='mines_bal'||k=='washery_bal')&&num(vv)<-.005;
   return`<td class="${cl}num ${n?'neg':''}">${t=='q'?fQ(vv):fI(vv)}${zc?'':dot}</td>`}
  return v==null||v===''?`<td class="${cl}"><span class="muted">–</span></td>`:`<td class="${cl}t" title="${esc(v)}">${esc(v)}</td>`}
+/* Footer total = sum of the values shown above (closed rows count as 0 for Daily Lift / Dispatch) */
+function shownSum(rs,k){return rs.reduce((s,x)=>s+((k=='daily_lift'||k=='daily_dispatch')&&isClosed(x)?0:(num(x[k])||0)),0)}
 function drawT(key,rows){const T=TD[key],cols=[],sr=S.sort[key];T.g.forEach(([,cs,g],gi)=>cs.forEach((c,ci)=>cols.push([...c,g,gi&&!ci])));
  const ar=k=>sr.k==k?(sr.d>0?' ▲':' ▼'):'';
  rows=[...rows].sort((a,b)=>{if(sr.k=='_s')return(stRank(a)-stRank(b))*sr.d||a.sn_no-b.sn_no;const x=a[sr.k],y=b[sr.k];if(x==null)return 1;if(y==null)return -1;return(typeof x=='number'?x-y:String(x).localeCompare(String(y),'en-IN',{numeric:true}))*sr.d});
  $(T.id).innerHTML=`<thead><tr class="grp">${T.g.map(([l,cs,g])=>`<th colspan="${cs.length}" class="${g?'g'+g:''}">${esc(l)}</th>`).join('')}</tr><tr>${cols.map(c=>`<th data-k="${c[0]}" data-t="${key}" class="so ${c[3]?'g'+c[3]:''} ${c[2]=='q'||c[2]=='i'?'num':''} ${c[4]?'gs':''}">${esc(c[1])}${ar(c[0])}</th>`).join('')}</tr></thead>`+
- (rows.length?'<tbody>'+rows.map(x=>'<tr>'+cols.map(c=>cell(c,x)).join('')+'</tr>').join('')+'</tbody><tfoot><tr>'+cols.map((c,i)=>i==0?`<td>Total · ${rows.length}</td>`:c[2]=='q'||c[2]=='i'?`<td class="num ${c[3]?'g'+c[3]:''}">${c[2]=='q'?fQ(sum(rows,c[0])):fI(sum(rows,c[0]))}</td>`:'<td></td>').join('')+'</tr></tfoot>':`<tbody><tr><td class="empty" colspan="${cols.length}">No D.O.s match.</td></tr></tbody>`);
+ (rows.length?'<tbody>'+rows.map(x=>'<tr>'+cols.map(c=>cell(c,x)).join('')+'</tr>').join('')+'</tbody><tfoot><tr>'+cols.map((c,i)=>i==0?`<td>Total · ${rows.length}</td>`:c[2]=='q'||c[2]=='i'?`<td class="num ${c[3]?'g'+c[3]:''}">${c[2]=='q'?fQ(shownSum(rows,c[0])):fI(shownSum(rows,c[0]))}</td>`:'<td></td>').join('')+'</tr></tfoot>':`<tbody><tr><td class="empty" colspan="${cols.length}">No D.O.s match.</td></tr></tbody>`);
  return rows.length}
 const card=(l,v,c,s,f)=>`<div class="card ${c}"><span>${l}</span><b>${f=='i'?fI(v):fQ(v)}</b><small>${s||''}</small></div>`;
 function filt(sec){const q=$('#f-q').value.trim().toLowerCase(),c=$('#f-col').value,h=$('#f-hide').checked;
