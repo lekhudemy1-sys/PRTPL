@@ -1391,7 +1391,11 @@ const TD={
 function cell(c,x){const[k,,t,g,gs]=c,v=x[k],cl=(g?'g'+g+' ':'')+(gs?'gs ':''),dot=x.m&&x.m[k]?'<i class="mv" title="Manual value"></i>':'';
  if(S.edit&&t!='id'){const dv=(S.draft[x.do_no]||{})[k],val=dv!==undefined?dv:(v??'');return`<td class="${cl}"><input class="ed${t=='q'||t=='i'?' n':''}${dv!==undefined?' chg':''}" data-do="${x.do_no}" data-k="${k}" value="${esc(val)}"></td>`}
  if(t=='dt')return`<td class="${cl}">${fD(v)}</td>`;if(t=='id')return`<td class="${cl}id">${esc(v)}${stPill(x)}</td>`;
- if(t=='q'||t=='i'){const n=(k=='mines_bal'||k=='washery_bal')&&num(v)<-.005;return`<td class="${cl}num ${n?'neg':''}">${t=='q'?fQ(v):fI(v)}${dot}</td>`}
+ if(t=='q'||t=='i'){
+  /* Closed D.O.s: Daily Lift and Daily Dispatch show 0 (display only; stored values are kept) */
+  const zc=(k=='daily_lift'||k=='daily_dispatch')&&isClosed(x);
+  const vv=zc?0:v,n=(k=='mines_bal'||k=='washery_bal')&&num(vv)<-.005;
+  return`<td class="${cl}num ${n?'neg':''}">${t=='q'?fQ(vv):fI(vv)}${zc?'':dot}</td>`}
  return v==null||v===''?`<td class="${cl}"><span class="muted">–</span></td>`:`<td class="${cl}t" title="${esc(v)}">${esc(v)}</td>`}
 function drawT(key,rows){const T=TD[key],cols=[],sr=S.sort[key];T.g.forEach(([,cs,g],gi)=>cs.forEach((c,ci)=>cols.push([...c,g,gi&&!ci])));
  const ar=k=>sr.k==k?(sr.d>0?' ▲':' ▼'):'';
