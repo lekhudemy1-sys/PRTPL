@@ -195,6 +195,10 @@ tr.warn td:first-child{box-shadow:inset 3px 0 var(--warn)}
     if (s < 86400) return Math.floor(s / 3600) + 'h ago';
     return Math.floor(s / 86400) + 'd ago';
   }
+  // One account = one name, however it was typed at sign-in ("Lekh", " lekh ", "LEKH" are the same account).
+  var ACCT_NAME = {};
+  function akey(s) { return String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function acctName(actor) { var k = akey(actor); return ACCT_NAME[k] || (k ? String(actor).trim() : 'guest'); }
   function status(dv) {
     var age = (Date.now() - new Date(dv.last_seen).getTime()) / 60000;
     if (dv.signed_in && age <= 6) return { cls: 'on', txt: 'ONLINE', col: 'var(--ok)' };
@@ -215,8 +219,9 @@ tr.warn td:first-child{box-shadow:inset 3px 0 var(--warn)}
 
   var ERR = { denied: 'ACCESS DENIED. attempt logged.', locked: 'LOCKED. too many failed attempts. wait 15 minutes.', not_configured: 'CONSOLE NOT CONFIGURED. set the passcode in the database first.' };
 
+  // The account filter is applied here (not on the server), so "Lekh" and "lekh" pick up the same events.
   function filters(pass) {
-    return { p_passcode: pass, p_hours: +$('win').value, p_kind: $('kind').value, p_actor: $('who').value.trim(), p_limit: 500 };
+    return { p_passcode: pass, p_hours: +$('win').value, p_kind: $('kind').value, p_actor: '', p_limit: 500 };
   }
 
   async function load(initial) {
@@ -277,20 +282,40 @@ tr.warn td:first-child{box-shadow:inset 3px 0 var(--warn)}
     $('s_on').textContent = st.online_now || 0;
     $('stamp').textContent = 'synced ' + when(DATA.server_time || new Date());
 
-    var devs = DATA.devices || [];
-    $('devCount').textContent = devs.length + ' seen in 30 days';
-    $('devs').innerHTML = devs.length ? devs.map(function (dv) {
+    // Group devices by account: one card per account, with its devices listed inside it.
+    var devs = DATA.devices || [], accts = {}, rank = { on: 0, idle: 1, off: 2 };
+    ACCT_NAME = {};
+    devs.forEach(function (dv) {
+      var k = akey(dv.actor) || 'guest';
+      var a = accts[k] || (accts[k] = { key: k, name: '', list: [], last: 0, cls: 'off' });
+      a.list.push(dv);
+      var t = new Date(dv.last_seen).getTime() || 0;
+      if (t >= a.last) { a.last = t; a.seen = dv.last_seen; a.name = dv.actor_name || dv.actor || a.name; }
       var s = status(dv);
+      if (rank[s.cls] < rank[a.cls]) { a.cls = s.cls; a.txt = s.txt; a.col = s.col; }
+    });
+    Object.keys(accts).forEach(function (k) { if (k !== 'guest') ACCT_NAME[k] = accts[k].name; });
+    var list = Object.keys(accts).map(function (k) { return accts[k]; }).sort(function (x, y) { return rank[x.cls] - rank[y.cls] || y.last - x.last; });
+    var nDev = devs.length, nAcc = list.length;
+    $('devCount').textContent = nAcc + ' account' + (nAcc === 1 ? '' : 's') + ' · ' + nDev + ' device' + (nDev === 1 ? '' : 's') + ' in 30 days';
+    $('devs').innerHTML = list.length ? list.map(function (a) {
+      var plats = {};
+      a.list.forEach(function (dv) { plats[dv.platform || '-'] = 1; });
       return '<div class="dev">' +
-        '<div style="display:flex;align-items:center;gap:8px"><span class="dot ' + s.cls + '"></span><span class="tag" style="color:' + s.col + '">' + s.txt + '</span></div>' +
-        '<div class="n" style="margin-top:6px">' + esc(dv.actor_name || dv.actor || 'guest') + '</div>' +
-        '<div class="r"><span>platform</span><b>' + esc(dv.platform || '-') + '</b></div>' +
-        '<div class="r"><span>ip</span><b>' + esc(dv.ip || '-') + '</b></div>' +
-        '<div class="r"><span>screen</span><b>' + esc(dv.screen || '-') + '</b></div>' +
-        '<div class="r"><span>page</span><b>' + esc(dv.page || '-') + '</b></div>' +
-        '<div class="r"><span>last seen</span><b>' + esc(ago(dv.last_seen)) + '</b></div>' +
-        '<div class="r"><span>first seen</span><b>' + esc(when(dv.first_seen)) + '</b></div>' +
-        (dv.signed_in ? '<div style="margin-top:8px"><button type="button" data-signout="' + esc(dv.device_id) + '">Sign out</button></div>' : '') +
+        '<div style="display:flex;align-items:center;gap:8px"><span class="dot ' + a.cls + '"></span><span class="tag" style="color:' + a.col + '">' + a.txt + '</span></div>' +
+        '<div class="n" style="margin-top:6px">' + esc(a.name || a.key || 'guest') + '</div>' +
+        '<div class="r"><span>devices</span><b>' + a.list.length + '</b></div>' +
+        '<div class="r"><span>platform</span><b>' + esc(Object.keys(plats).join(', ')) + '</b></div>' +
+        '<div class="r"><span>last seen</span><b>' + esc(ago(a.seen)) + '</b></div>' +
+        a.list.map(function (dv) {
+          var s = status(dv);
+          return '<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px">' +
+            '<div class="r"><span>' + esc(dv.platform || '-') + ' · ' + esc(dv.ip || '-') + '</span><b class="tag" style="color:' + s.col + '">' + s.txt + '</b></div>' +
+            '<div class="r"><span>page</span><b>' + esc(dv.page || '-') + '</b></div>' +
+            '<div class="r"><span>seen</span><b>' + esc(ago(dv.last_seen)) + ' · first ' + esc(when(dv.first_seen)) + '</b></div>' +
+            (dv.signed_in ? '<div style="margin-top:6px"><button type="button" data-signout="' + esc(dv.device_id) + '">Sign out this device</button></div>' : '') +
+            '</div>';
+        }).join('') +
         '</div>';
     }).join('') : '<div class="empty">no device has reported yet. data starts from the moment the tracker went live.</div>';
 
@@ -300,10 +325,11 @@ tr.warn td:first-child{box-shadow:inset 3px 0 var(--warn)}
   }
 
   function applySearch() {
-    var q = $('q').value.trim().toLowerCase();
+    var q = $('q').value.trim().toLowerCase(), who = akey($('who').value);
     var list = EVENTS.filter(function (e) {
+      if (who && akey(e.actor) !== who) return false;
       if (!q) return true;
-      return (e.kind + ' ' + (e.actor || '') + ' ' + (e.page || '') + ' ' + detail(e) + ' ' + (e.ip || '')).toLowerCase().indexOf(q) > -1;
+      return (e.kind + ' ' + acctName(e.actor) + ' ' + (e.page || '') + ' ' + detail(e) + ' ' + (e.ip || '')).toLowerCase().indexOf(q) > -1;
     });
     $('evCount').textContent = list.length + ' of ' + EVENTS.length + ' events';
     $('rows').innerHTML = list.length ? list.map(function (e) {
@@ -311,7 +337,7 @@ tr.warn td:first-child{box-shadow:inset 3px 0 var(--warn)}
       return '<tr class="' + rowClass(e) + '">' +
         '<td class="mute" style="white-space:nowrap">' + esc(when(e.occurred_at)) + '</td>' +
         '<td><span class="k-' + esc(e.kind) + '">' + esc(e.kind.toUpperCase()) + '</span></td>' +
-        '<td>' + esc(e.actor || 'guest') + '</td>' +
+        '<td>' + esc(acctName(e.actor)) + '</td>' +
         '<td class="hide-sm mute">' + esc(e.page || '') + '</td>' +
         '<td class="d">' + esc(detail(e)) + '</td>' +
         '<td class="hide-sm mute">' + esc((dv ? dv.platform : '') + (e.ip ? ' · ' + e.ip : '')) + '</td>' +
@@ -321,8 +347,8 @@ tr.warn td:first-child{box-shadow:inset 3px 0 var(--warn)}
 
   function csvCell(v) { var s = String(v == null ? '' : v).replace(/"/g, '""'); return /[",\n]/.test(s) ? '"' + s + '"' : s; }
   function exportCsv() {
-    var rows = [['time', 'type', 'user', 'page', 'detail', 'ip', 'device_id']];
-    EVENTS.forEach(function (e) { rows.push([e.occurred_at, e.kind, e.actor, e.page, detail(e), e.ip, e.device_id]); });
+    var rows = [['time', 'type', 'user', 'account', 'page', 'detail', 'ip', 'device_id']];
+    EVENTS.forEach(function (e) { rows.push([e.occurred_at, e.kind, acctName(e.actor), akey(e.actor), e.page, detail(e), e.ip, e.device_id]); });
     var blob = new Blob([rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n')], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'activity_' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.csv';
@@ -452,7 +478,7 @@ tr.warn td:first-child{box-shadow:inset 3px 0 var(--warn)}
   $('lockBtn').addEventListener('click', lock);
   $('win').addEventListener('change', function () { load(false); });
   $('kind').addEventListener('change', function () { load(false); });
-  $('who').addEventListener('input', function () { clearTimeout(qT); qT = setTimeout(function () { load(false); }, 450); });
+  $('who').addEventListener('input', applySearch);
   $('q').addEventListener('input', applySearch);
   $('csv').addEventListener('click', exportCsv);
 

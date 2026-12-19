@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.0.3] — 2026-12-19
+
+### Changed
+- **Activity console** (`sys-health-7c1e.html`): one card per account. Devices of the same account are listed inside it, and the user filter and events match the account regardless of case or extra spaces. CSV export gains an `account` column.
+- **Activity tracker** (`activity-tracker.js`): the account name is normalised (trimmed, lower case) when it is recorded, so one person gets one actor key.
+- **Data assistant mapping** (`ai-chat.js`) now follows *PRTPL Portal: Sheets, Projects and Tables*: project labels (jz, pc, lf, nl = gc prtpl_amm), `pjpb_mis_columns`, `amm_box_rates`, and the activity tables are mapped to their folders.
+- **Backup** (`need backup`): each table is paged in primary-key order (previously `id` only, so tables without `id` could repeat or drop rows). A table whose server count is missing is flagged in `manifest.csv` instead of passing as `ok`.
+- Service worker cache bumped to `prtpl-v2.8`.
+
 ## [3.0.2] — 2026-12-19
 
 ### Changed

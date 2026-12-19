@@ -30,12 +30,15 @@
     }
   } catch (e) { devId = 'nostore-' + Math.random().toString(36).slice(2, 10); }
 
+  // One account = one actor key. Case and surrounding spaces are ignored, so "Lekh", " lekh " and "LEKH" count as the same account.
+  function accountKey(u) { return String(u == null ? '' : u).trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 80); }
+
   function who() {
     try {
       var a = JSON.parse(localStorage.getItem('amm-auth') || 'null');
       // the apps decide when a sign-in ends (maxSessionHours), so the tracker only checks that one exists
-      if (a && a.user) {
-        return { actor: String(a.user).slice(0, 80), name: String(a.name || a.user).slice(0, 120), signed: true };
+      if (a && a.user && accountKey(a.user)) {
+        return { actor: accountKey(a.user), name: String(a.name || a.user).trim().slice(0, 120), signed: true };
       }
     } catch (e) {}
     return { actor: 'guest', name: '', signed: false };
@@ -121,7 +124,7 @@
 
   function loginWatch(body, res) {
     var user = '';
-    try { user = String(JSON.parse(body).p_username || '').slice(0, 80); } catch (e) {}   // the password is never read
+    try { user = accountKey(JSON.parse(body).p_username); } catch (e) {}   // the password is never read
     var fail = function () { push('login', { user: user, ok: false }, user || 'guest'); };
     res.then(function (r) {
       return r.clone().json().then(function (j) {
