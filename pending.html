@@ -1304,6 +1304,12 @@ html.pd-panel .pd-bar{margin-top:14px}
 .pd-open{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 12px;border-radius:12px;font:600 12.5px var(--pd-body);color:#fff;text-decoration:none;background:linear-gradient(135deg,var(--c,var(--pr-a,#1d4ed8)),var(--pr-b,#3b82f6))}
 .pd-open:hover{filter:brightness(1.06)}
 .pd-open:focus-visible{outline:2px solid var(--pr-a,#1d4ed8);outline-offset:2px}
+.pd-metric.ok{--sev:var(--pd-ok)}
+.pd-metric.warn{--sev:var(--pd-warn)}
+.pd-metric.late{--sev:var(--pd-late)}
+.pd-metric-top b{color:var(--sev,inherit)}
+.pd-metric-top em{color:var(--sev,var(--pd-mute))}
+.pd-prog i{background:var(--sev,var(--pd-mute))}
 </style>
 </head>
 <body>
@@ -1402,11 +1408,11 @@ html.pd-panel .pd-bar{margin-top:14px}
       pend: [],
       up: { src: 'gced', table: 'dashboard', cols: ['updated_at'] } },
 
-    { id: 'jhabua-rcr', href: 'jhabua_sub_group.html', open: 'Open Jhabua RCR', g: 'rcr', kind: 'up', name: 'Jhabua RCR', sub: 'Excel upload', src: 'lfls', table: 'jhabua_rcr_uploads', cols: ['created_at'] },
+    { id: 'jhabua-rcr', href: 'jhabua_sub_group.html', open: 'Open Jhabua RCR', g: 'rcr', kind: 'up', name: 'Jhabua RCR', sub: 'Excel upload', src: 'lfls', table: 'jhabua_rcr_uploads', cols: ['report_date', 'uploaded_at'] },
     { id: 'hzl-rcr', href: 'hzl_rcr.html', open: 'Open HZL RCR', g: 'rcr', kind: 'up', name: 'HZL RCR', sub: 'Excel import', src: 'gced', table: 'hzl_movements', cols: ['created_at'], filters: [['source', 'eq.EXCEL']] },
 
-    { id: 'ksk-disp', href: 'ksk_dashboard.html', open: 'Open KSK', g: 'rcr', kind: 'up', name: 'Dispatch', sub: 'Multi upload',  src: 'lfls', table: 'ksk_multi_upload_rows', cols: ['uploaded_at', 'created_at'] },
-    { id: 'ksk-do', href: 'ksk_dashboard.html', open: 'Open KSK',   g: 'rcr', kind: 'up', name: 'D.O. details', sub: 'Single upload', src: 'lfls', table: 'ksk_sheet_rows',      cols: ['uploaded_at', 'created_at'] },
+    { id: 'ksk-disp', href: 'ksk_dashboard.html', open: 'Open KSK', g: 'rcr', kind: 'up', name: 'KSK Dispatch', sub: 'Multi upload',  src: 'lfls', table: 'ksk_multi_upload_rows', cols: ['created_at', 'uploaded_at'] },
+    { id: 'ksk-do', href: 'ksk_dashboard.html', open: 'Open KSK',   g: 'rcr', kind: 'up', name: 'KSK D.O. details', sub: 'Single upload', src: 'lfls', table: 'ksk_sheet_rows',      cols: ['uploaded_at', 'created_at'] },
 
     { id: 'daily', href: 'daily_rake_loading.html', open: 'Open Daily Rake', g: 'daily', kind: 'daily', name: 'Daily Rake Loading', src: 'jzkr', table: 'amm_daily_entries' },
 
@@ -1560,7 +1566,7 @@ html.pd-panel .pd-bar{margin-top:14px}
       });
     } else if (c.kind === 'secl') {
       job = Promise.all([
-        sbLatest(c.src, c.table, 'entry_date', [['subsidiary', 'eq.SECL']]),
+        sbLatest(c.src, c.table, 'entry_date', [['subsidiary', 'ilike.secl']]),
         loadLatest(c.src, c.table, c.cols)
       ]).then(function (r) {
         return { last: r[0][0] ? r[0][0].entry_date : null, up: r[1] };
@@ -1589,7 +1595,12 @@ html.pd-panel .pd-bar{margin-top:14px}
     if (st.err) return 'late';
     if (c.kind === 'amm') return null;
     if (c.kind === 'up' && st.m.up && st.m.up.err) return 'late';
-    return tone(ageOf(mainRaw(c, st)));
+    var age = ageOf(mainRaw(c, st));
+    if (c.g === 'rcr' || c.g === 'odr') {
+      if (age == null) return 'mute';
+      return age <= 0 ? 'ok' : age === 1 ? 'warn' : 'late';
+    }
+    return tone(age);
   }
   function keyOf(c) { var x = rawDate(mainRaw(c, STATE[c.id])); return x ? x.getTime() : null; }
   function groupColor(id) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === id) return GROUPS[i].c; return '#1d4ed8'; }
@@ -1619,7 +1630,8 @@ html.pd-panel .pd-bar{margin-top:14px}
       pill = '<span class="pd-status mute"><i></i>' + esc(rangeLabel()) + '</span>';
       body = '<div class="pd-big"><b>' + m.amm.total + '</b><span>Total rakes</span></div>' +
         m.amm.pend.map(function (p) {
-          return '<div class="pd-metric"><div class="pd-metric-top"><span>' + esc(p.label) + '</span>' +
+          var sev = p.n === 0 ? 'ok' : p.pct < 25 ? 'warn' : 'late';
+          return '<div class="pd-metric ' + sev + '"><div class="pd-metric-top"><span>' + esc(p.label) + '</span>' +
             '<b>' + p.n + ' / ' + m.amm.total + '<em>' + p.pct + '%</em></b></div>' +
             '<div class="pd-prog"><i style="width:' + p.pct + '%"></i></div>' +
             '<small>' + esc(p.note) + '</small></div>';
@@ -1778,7 +1790,7 @@ html.pd-panel .pd-bar{margin-top:14px}
 
   /* ================= start ================= */
   applyMode(getMode());
-  setMonth(curYM());
+  setMonth(todayISO().slice(0, 7));
   buildMonthOptions();
   syncFilterUI();
   renderAll();
