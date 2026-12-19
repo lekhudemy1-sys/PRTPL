@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hindustan Zinc RCR · Billing</title>
+<title>Hindustan Zinc · Billing</title>
 <script>
 /* apply saved theme before first paint (no flash) */
 (function(){var t;try{t=localStorage.getItem("ksk-theme")}catch(e){}
@@ -65,7 +65,8 @@ document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark");}
   --grain-k:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
 }
 *{box-sizing:border-box}
-html{scrollbar-color:var(--line2) var(--bg)}
+html{scrollbar-color:var(--line2) var(--bg);overflow-x:hidden}
+body{overflow-x:hidden}
 body{
   margin:0;min-height:100vh;color:var(--ink);font-family:var(--body);
   background:
@@ -177,7 +178,10 @@ header h1{margin:0;font:900 25px/1 var(--display-xl);letter-spacing:.06em;text-t
 /* =========================================================
    LAYOUT
    ========================================================= */
-main{padding:24px 28px 44px;max-width:1640px;margin:0 auto}
+main{width:100%;max-width:none;margin:0;padding:12px 12px 28px;min-width:0}
+.card,.scroll{width:100%;max-width:100%;min-width:0}
+#tbl{width:100%;max-width:100%;min-width:0}
+.table-wrap{max-width:100%;overflow-x:hidden}
 .status{
   margin:0 0 16px;padding:11px 16px;border-radius:6px;font-size:14px;font-weight:600;display:none;
   border:1px solid;border-left-width:6px;animation:fadeUp .35s ease both;
@@ -283,11 +287,28 @@ body.editing .card::before{height:6px;background:var(--hazard);background-size:3
 .tb-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #btnAdd{padding:8px 16px}
 
-.scroll{overflow-x:auto;overflow-y:visible}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:1640px;font-size:13.5px}
+.scroll{width:100%;max-width:100%;overflow-x:hidden;overflow-y:visible}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;table-layout:fixed;font-size:clamp(10px,.78vw,13px)}
+/* Keep all sixteen billing columns visible without a horizontal scrollbar. */
+table th:nth-child(1),table td:nth-child(1){width:3%}
+table th:nth-child(2),table td:nth-child(2){width:8%}
+table th:nth-child(3),table td:nth-child(3){width:7%}
+table th:nth-child(4),table td:nth-child(4){width:5%}
+table th:nth-child(5),table td:nth-child(5){width:6%}
+table th:nth-child(6),table td:nth-child(6){width:5%}
+table th:nth-child(7),table td:nth-child(7){width:7%}
+table th:nth-child(8),table td:nth-child(8){width:5%}
+table th:nth-child(9),table td:nth-child(9){width:7%}
+table th:nth-child(10),table td:nth-child(10){width:6%}
+table th:nth-child(11),table td:nth-child(11){width:7%}
+table th:nth-child(12),table td:nth-child(12){width:8%}
+table th:nth-child(13),table td:nth-child(13){width:5%}
+table th:nth-child(14),table td:nth-child(14){width:5%}
+table th:nth-child(15),table td:nth-child(15){width:7%}
+table th:nth-child(16),table td:nth-child(16){width:9%}
 thead th{
   position:sticky;top:0;z-index:2;text-align:left;white-space:nowrap;
-  padding:13px 12px;font:700 13px var(--display);text-transform:uppercase;letter-spacing:.14em;
+  padding:11px 4px;font:700 clamp(9px,.7vw,12px) var(--display);text-transform:uppercase;letter-spacing:.07em;
   color:#ffb81c;background:linear-gradient(#2a2f37,#1a1d23);border-bottom:2px solid var(--accent-d);
 }
 thead th.num{text-align:center}
@@ -302,13 +323,12 @@ tbody tr.new{--rowbg:var(--row-new) !important}
 tbody tr.dirty{--rowbg:var(--row-dirty) !important}
 tbody tr.dirty td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
 tbody tr.filtered{display:none}
-td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:5px 3px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-th:nth-child(1),td:nth-child(1){position:sticky;left:0;width:64px;min-width:64px;max-width:64px}
-th:nth-child(2),td:nth-child(2){position:sticky;left:64px;min-width:170px}
-td:nth-child(-n+2){background:var(--rowbg);z-index:1}
-th:nth-child(-n+2){z-index:3}
-td:nth-child(2){box-shadow:1px 0 0 var(--line2),10px 0 14px -10px rgba(0,0,0,.45)}
+/* Fluid full-width layout: no frozen columns or forced minimum widths. */
+th:nth-child(1),td:nth-child(1),th:nth-child(2),td:nth-child(2){position:relative;left:auto;min-width:0;max-width:none}
+td:nth-child(1),td:nth-child(2){background:var(--rowbg);z-index:auto}
+th:nth-child(1),th:nth-child(2){z-index:2}
 td.sr{color:var(--muted);text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 td.sr span{
   display:inline-grid;place-items:center;min-width:30px;height:26px;padding:0 6px;border-radius:4px;
@@ -317,9 +337,11 @@ td.sr span{
 }
 tr.paid td.sr span{border-color:var(--ok);color:#7fe3b4}
 
-/* related-column groups: Invoice (1-5) | Amounts (6-9) | Receipt (10-12) | Other (13-14) */
-th:nth-child(6),td:nth-child(6),th:nth-child(10),td:nth-child(10),th:nth-child(13),td:nth-child(13){box-shadow:inset 2px 0 0 var(--line2)}
-td:nth-child(n+6):nth-child(-n+9),td:nth-child(n+13){background-image:linear-gradient(rgba(255,184,28,.045),rgba(255,184,28,.045))}
+/* Clear vertical partitions between table groups and around billing/remark. */
+th:nth-child(5),td:nth-child(5),th:nth-child(9),td:nth-child(9),th:nth-child(12),td:nth-child(12),
+th:nth-child(13),td:nth-child(13),th:nth-child(16),td:nth-child(16){border-left:2px solid var(--line2)}
+.grp th.billing{border-left:2px solid var(--line2)}
+td:nth-child(n+5):nth-child(-n+8),td:nth-child(n+13){background-image:linear-gradient(rgba(255,184,28,.045),rgba(255,184,28,.045))}
 thead tr.grp th{
   position:static;left:auto;width:auto;min-width:0;max-width:none;z-index:2;
   padding:7px 12px;font:800 12px var(--display);letter-spacing:.22em;text-transform:uppercase;
@@ -327,7 +349,7 @@ thead tr.grp th{
 }
 
 input{
-  width:100%;min-width:118px;font:inherit;color:var(--ink);padding:8px 10px;border-radius:6px;
+  width:100%;min-width:0;max-width:100%;font:inherit;color:var(--ink);padding:7px 4px;border-radius:6px;
   border:1px solid transparent;background:transparent;outline:none;
   transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;
 }
@@ -451,7 +473,25 @@ tbody tr.skel{animation:none}
   .hero{height:270px}.hero-copy{left:16px;top:14px;transform:none;max-width:94%}.hero h2{font-size:32px;margin:6px 0 8px}
   .stat .value{font-size:30px}.btn{padding:8px 12px;font-size:13px}
   .search{max-width:none}
+  main{padding:14px 8px 24px}
+  .toolbar{padding:12px 10px;gap:9px}
+  .scroll{overflow-x:hidden}
+  table{font-size:9px}
+  thead th{padding:8px 2px;letter-spacing:0;font-size:8px}
+  td{padding:4px 2px}
+  input{padding:6px 1px;font-size:9px}
 }
+
+/* Full-height ledger: the table body takes the remaining viewport space */
+.card{display:flex;flex-direction:column;min-height:0}
+.scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.filters{display:flex;gap:8px;align-items:center;flex:1;min-width:280px;max-width:640px;flex-wrap:wrap}
+.filters .search{flex:1;min-width:200px;max-width:380px}
+.tsel{padding:10px 12px;border-radius:8px;cursor:pointer;min-width:110px;background:linear-gradient(var(--input-bg),var(--surface2));border:1px solid var(--input-line);color:var(--ink);font:800 14px var(--display);letter-spacing:.12em;text-transform:uppercase}
+.tsel:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
+.modal-input{width:100%;padding:11px 12px;border-radius:8px;margin-bottom:6px;background:var(--input-bg);border:1px solid var(--input-line);color:var(--ink);font:500 15px var(--body)}
+.modal-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
+
 </style>
 </head>
 <body>
@@ -489,7 +529,7 @@ tbody tr.skel{animation:none}
         </svg>
       </div>
       <div>
-        <h1 id="partyName">Hindustan Zinc RCR</h1>
+        <h1 id="partyName">Hindustan Zinc</h1>
         <div class="crumb">Coal dispatch<b>·</b>Billing records<b>·</b>RCR</div>
       </div>
     </div>
@@ -499,7 +539,7 @@ tbody tr.skel{animation:none}
       <button class="btn ghost hidden" id="btnCancel">Cancel</button>
       <button class="btn" id="btnImage">🖼 Generate image</button>
       <button class="btn" id="btnDownload">⤓ Download CSV</button>
-      <a class="btn white" href="home_page.html">← Back to billing</a>
+      <a class="btn white" href="home_page.html">← Back to Home</a>
       <button class="theme" id="themeBtn" title="Switch night / day shift" aria-label="Switch between dark and light mode">
         <svg class="moon" viewBox="0 0 24 24" fill="currentColor"><path d="M21 14.5A9 9 0 0 1 9.5 3a9 9 0 1 0 11.5 11.5z"/></svg>
         <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
@@ -689,16 +729,23 @@ tbody tr.skel{animation:none}
         <div class="count" id="count">Loading…</div>
         <div class="legend"><span><i class="rc"></i>Payment received</span><span><i></i>Pending</span></div>
       </div>
-      <div class="search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l5 3V9l5 3V5h8v16z"/><path d="M7 21v-3M11 21v-3M15 21v-3"/></svg>
-        <div class="pdrop" id="pdrop">
-          <button type="button" class="pdrop-btn" id="pdropBtn" aria-haspopup="listbox" aria-expanded="false">
-            <span id="pdropLabel">Hindustan Zinc RCR</span>
-            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-          <ul class="pdrop-menu" id="pdropMenu" role="listbox"></ul>
-          <select id="party" hidden aria-label="Select party"></select>
+      <div class="filters">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l5 3V9l5 3V5h8v16z"/><path d="M7 21v-3M11 21v-3M15 21v-3"/></svg>
+          <div class="pdrop" id="pdrop">
+            <button type="button" class="pdrop-btn" id="pdropBtn" aria-haspopup="listbox" aria-expanded="false">
+              <span id="pdropLabel">Hindustan Zinc</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <ul class="pdrop-menu" id="pdropMenu" role="listbox"></ul>
+            <select id="party" hidden aria-label="Select party"></select>
+          </div>
         </div>
+        <select id="typeSel" class="tsel" aria-label="Select type">
+          <option value="RCR">RCR</option>
+          <option value="AMM">AMM</option>
+        </select>
+        <button class="btn white" id="btnAddParty" type="button">＋ Party</button>
       </div>
       <div class="tb-right">
         <button class="btn primary hidden" id="btnAdd">＋ Add row</button>
@@ -708,26 +755,28 @@ tbody tr.skel{animation:none}
     <div class="scroll">
       <table id="tbl">
         <thead>
-          <tr class="grp">
-            <th colspan="5">Invoice</th><th colspan="4">Amounts</th><th colspan="3">Receipt</th><th colspan="2">Other</th>
-          </tr>
-          <tr>
-            <th>Sr No.</th>
-            <th>Invoice No.</th>
-            <th>Invoice Date</th>
-            <th class="num">Bill Qty</th>
-            <th>D.O</th>
-            <th class="num">Basic</th>
-            <th class="num">Tax</th>
-            <th class="num">Total Avg Recv</th>
-            <th class="num">TDS 2%</th>
-            <th class="num">Payment Recv</th>
-            <th class="num">Deduction</th>
-            <th>Recv Date</th>
-            <th>Remark</th>
-            <th>Party</th>
-          </tr>
-        </thead>
+  <tr class="grp">
+    <th colspan="4">Invoice</th><th colspan="4">Amounts</th><th colspan="3">Receipt</th><th colspan="1">Other</th><th colspan="4" class="billing">Billing entry</th>
+  </tr>
+  <tr>
+    <th>Sr No.</th>
+    <th>Invoice No.</th>
+    <th>Invoice Date</th>
+    <th>D.O</th>
+    <th class="num">Basic</th>
+    <th class="num">Tax</th>
+    <th class="num">Total Avg Recv</th>
+    <th class="num">TDS 2%</th>
+    <th class="num">Payment Recv</th>
+    <th class="num">Deduction</th>
+    <th>Recv Date</th>
+    <th>Party</th>
+    <th class="num">Bill Qty</th>
+    <th class="num">Pmt Rate</th>
+    <th class="num">Bill Amount</th>
+    <th>Remark</th>
+  </tr>
+</thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -758,6 +807,17 @@ tbody tr.skel{animation:none}
   </div>
 </div>
 
+<div class="modal" id="partyModal">
+  <div class="box">
+    <h3>Add party</h3>
+    <input id="newParty" class="modal-input" placeholder="Party name, e.g. NALCO" maxlength="60">
+    <div class="row">
+      <button class="btn ghost" id="partyCancel" type="button">Cancel</button>
+      <button class="btn primary" id="partySave" type="button">Add party</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ---------- CONFIG ---------- */
 const CONFIG = {
@@ -769,30 +829,34 @@ const CONFIG = {
 
 /* Column keys = database column names. Change a key here if your column is named differently. */
 const COLUMNS = [
-  { key: null },                               // Sr No. (auto)
-  { key: "inv_no",          type: "text" },     // Invoice No.
-  { key: "invoice_date",    type: "date" },
-  { key: "bill_qty",        type: "number" },
-  { key: "d_o",             type: "text" },     // D.O
-  { key: "basic",           type: "number" },
-  { key: "tax",             type: "number" },
-  { key: "total_avg_recv",  type: "number" },
-  { key: "tds_2",           type: "number" },   // TDS 2%
-  { key: "payment_recv",    type: "number" },
-  { key: "deduction",       type: "number" },
-  { key: "recv_date",       type: "date" },
-  { key: "remark",          type: "text" },
-  { key: "party",           type: "party" }   // filled from the party dropdown
+  { key: null },                               // 0  Sr No. (auto)
+  { key: "inv_no",          type: "text" },     // 1  Invoice No.
+  { key: "invoice_date",    type: "date" },    // 2
+  { key: "d_o",             type: "text" },     // 3  D.O
+  { key: "basic",           type: "number" },   // 4
+  { key: "tax",             type: "number" },   // 5
+  { key: "total_avg_recv",  type: "number" },   // 6
+  { key: "tds_2",           type: "number" },   // 7  TDS 2%
+  { key: "payment_recv",    type: "number" },   // 8
+  { key: "deduction",       type: "number" },   // 9
+  { key: "recv_date",       type: "date" },     // 10
+  { key: "party",           type: "party" },    // 11 filled from the party dropdown
+  { key: "bill_qty",        type: "number" },   // 12 Bill Qty
+  { key: "pmt_rate",        type: "number" },   // 13 Pmt Rate
+  { key: "bill_amount",     type: "number" },   // 14 Bill Amount
+  { key: "remark",          type: "text" }      // 15 Remark
 ];
 
 /* ---------- PARTIES (dropdown) ----------
    Every party's records sit in the same `billing` table, tagged by a `party` column. */
 const PARTIES = [
-  { key: "hindustan_zinc", label: "Hindustan Zinc RCR" },
-  { key: "jhabua_pjpb",    label: "Jhabua (PJPB) RCR" },
-  { key: "ksk_mahanadi",   label: "KSK Mahanadi RCR" }
+  { key: "hindustan_zinc", label: "Hindustan Zinc" },
+  { key: "jhabua_pjpb",    label: "Jhabua (PJPB)" },
+  { key: "ksk_mahanadi",   label: "KSK Mahanadi" }
 ];
 let party = PARTIES[0].key;
+const TYPES = ["RCR", "AMM"];
+let type = "RCR";
 const currentLabel = () => PARTIES.find(p => p.key === party).label;
 function applyParty() {
   const l = currentLabel();
@@ -822,7 +886,7 @@ function setStatus(msg, cls = "info") {
 /* Loading feedback lives in the hero scene: the truck/silo story plays there, plus a chip,
    a fast-moving hazard stripe on the top bar and a skeleton in the table. */
 const SKELETON = Array.from({ length: 7 }, (_, i) =>
-  `<tr class="skel"><td colspan="13" class="skelc"><div class="bar" style="width:${72 + (i * 13) % 24}%"></div></td></tr>`).join("");
+  `<tr class="skel"><td colspan="16" class="skelc"><div class="bar" style="width:${72 + (i * 13) % 24}%"></div></td></tr>`).join("");
 function showLoader(msg) {
   $("loadText").textContent = msg;
   document.body.classList.add("loading");
@@ -856,7 +920,7 @@ async function api(path, opts = {}) {
 async function load() {
   showLoader("Loading ledger");
   try {
-    rows = await api(`${CONFIG.table}?select=*&party=eq.${party}&order=${CONFIG.pk}.asc`);
+    rows = await api(`${CONFIG.table}?select=*&party=eq.${encodeURIComponent(party)}&type=eq.${encodeURIComponent(type)}&order=${CONFIG.pk}.asc`);
     render();
     $("status").classList.remove("show");
   } catch (e) {
@@ -919,12 +983,22 @@ function render() {
   applyMode();
   updateCount();
   updateStats(true);
+  fitTable();
 }
 
 /* row count under the toolbar title */
 function updateCount() {
   $("count").textContent = `${rows.length} record${rows.length === 1 ? "" : "s"}`;
 }
+
+/* Keep the ledger table within the remaining viewport height. */
+function fitTable() {
+  const s = document.querySelector(".scroll");
+  if (!s || innerWidth <= 760) { if (s) s.style.height = ""; return; }
+  const top = s.getBoundingClientRect().top;
+  s.style.height = Math.max(260, innerHeight - top - 14) + "px";
+}
+addEventListener("resize", fitTable);
 
 /* number that counts up like coal filling a wagon */
 function setStat(id, val, kind, animate) {
@@ -1039,6 +1113,7 @@ function readRow(tr) {
     else v = v === "" ? null : v;
     payload[col.key] = v;
   });
+  payload.type = type;   // saved in database, not displayed as a table column
   return payload;
 }
 
@@ -1056,7 +1131,7 @@ $("btnSave").addEventListener("click", async () => {
       const payload = readRow(tr);
       if (!tr.dataset.id) {
         // New row: skip it if every field is empty, otherwise insert it
-        if (Object.entries(payload).every(([k, v]) => k === "party" || v === null)) return null;
+        if (Object.entries(payload).every(([k, v]) => k === "party" || k === "type" || v === null)) return null;
         return api(CONFIG.table, {
           method: "POST",
           headers: { Prefer: "return=minimal" },
@@ -1173,13 +1248,16 @@ async function generateImage() {
     const D = '"Big Shoulders Display","Barlow Condensed","Arial Narrow",Impact,sans-serif';
     const H = '"Barlow Condensed","Arial Narrow",sans-serif', B = '"Barlow",system-ui,sans-serif';
 
-    const cols = [
+    const IMG_COLS = [
       { h: "Sr No.", w: 70, a: "c" }, { h: "Invoice No.", w: 170, a: "l" }, { h: "Invoice Date", w: 140, a: "l", d: 1 },
-      { h: "Bill Qty", w: 110, a: "r", n: 1 }, { h: "D.O", w: 130, a: "l" }, { h: "Basic", w: 150, a: "r", n: 1 },
-      { h: "Tax", w: 130, a: "r", n: 1 }, { h: "Total Avg Recv", w: 170, a: "r", n: 1 }, { h: "TDS 2%", w: 120, a: "r", n: 1 },
+      { h: "D.O", w: 130, a: "l" }, { h: "Basic", w: 150, a: "r", n: 1 }, { h: "Tax", w: 130, a: "r", n: 1 },
+      { h: "Total Avg Recv", w: 170, a: "r", n: 1 }, { h: "TDS 2%", w: 120, a: "r", n: 1 },
       { h: "Payment Recv", w: 160, a: "r", n: 1 }, { h: "Deduction", w: 130, a: "r", n: 1 },
-      { h: "Recv Date", w: 140, a: "l", d: 1 }, { h: "Remark", w: 240, a: "l" }
+      { h: "Recv Date", w: 140, a: "l", d: 1 }, { h: "Party", w: 170, a: "c" },
+      { h: "Bill Qty", w: 120, a: "r", n: 1 }, { h: "Pmt Rate", w: 130, a: "r", n: 1 },
+      { h: "Bill Amount", w: 160, a: "r", n: 1 }, { h: "Remark", w: 240, a: "l" }
     ];
+    const cols = IMG_COLS;
     const cellPad = 14;
     { /* make every column at least as wide as its (letter-spaced) header text */
       const m = document.createElement("canvas").getContext("2d");
@@ -1192,7 +1270,7 @@ async function generateImage() {
     }));
     const num = x => parseFloat(x) || 0;
     const tot = i => data.reduce((a, r) => a + num(r[i]), 0);
-    const basic = tot(5), payment = tot(9), deduction = tot(10), receivable = tot(7);
+    const basic = tot(4), payment = tot(8), deduction = tot(9), receivable = tot(6);
     const pct = receivable > 0 ? payment / receivable * 100 : 0;
 
     const pad = 40, tableW = cols.reduce((a, c) => a + c.w, 0), W = tableW + pad * 2;
@@ -1397,45 +1475,98 @@ $("imgCopy").addEventListener("click", async () => {
   size(); addEventListener("resize", size); frame();
 })();
 
-/* ---------- PARTY DROPDOWN (themed) ---------- */
-const partySel = $("party");   // hidden <select> holds the value; the themed menu drives it
+/* ---------- PARTY DROPDOWN + DYNAMIC PARTY LIST ---------- */
+const partySel = $("party");
 const pdrop = $("pdrop"), pdropBtn = $("pdropBtn"), pdropMenu = $("pdropMenu");
-PARTIES.forEach(p => {
-  partySel.add(new Option(p.label, p.key));
-  const li = document.createElement("li");
-  li.setAttribute("role", "option");
-  li.dataset.key = p.key;
-  li.textContent = p.label;
-  li.addEventListener("click", () => {
-    setPartyMenu(false);
-    if (p.key === party) return;
-    partySel.value = p.key;
-    partySel.dispatchEvent(new Event("change"));
-  });
-  pdropMenu.appendChild(li);
-});
 function setPartyMenu(open) {
   pdrop.classList.toggle("open", open);
   pdropBtn.setAttribute("aria-expanded", String(open));
 }
+function renderPartyMenu() {
+  pdropMenu.innerHTML = "";
+  partySel.innerHTML = "";
+  PARTIES.forEach(p => {
+    partySel.add(new Option(p.label, p.key));
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.dataset.key = p.key;
+    li.textContent = p.label;
+    li.addEventListener("click", () => {
+      setPartyMenu(false);
+      if (p.key === party) return;
+      partySel.value = p.key;
+      partySel.dispatchEvent(new Event("change"));
+    });
+    pdropMenu.appendChild(li);
+  });
+  partySel.value = party;
+  applyParty();
+}
+async function loadParties() {
+  try {
+    const extra = await api("parties?select=key,label&order=label.asc");
+    extra.forEach(p => { if (!PARTIES.some(x => x.key === p.key)) PARTIES.push(p); });
+  } catch (e) { /* Built-in parties remain available until parties table is configured. */ }
+}
 pdropBtn.addEventListener("click", e => { e.stopPropagation(); setPartyMenu(!pdrop.classList.contains("open")); });
 document.addEventListener("click", e => { if (!pdrop.contains(e.target)) setPartyMenu(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") setPartyMenu(false); });
-
-partySel.value = party;
 partySel.addEventListener("change", () => {
   if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) {
-    partySel.value = party;   // stay on the current party
+    partySel.value = party;
     return;
   }
   party = partySel.value;
   editMode = false;
+  applyMode();
   applyParty();
   load();
 });
 
-applyParty();
-load();
+/* Add a new party to the separate parties table, then select it. */
+$("btnAddParty").addEventListener("click", () => {
+  $("newParty").value = "";
+  $("partyModal").classList.add("show");
+  setTimeout(() => $("newParty").focus(), 50);
+});
+$("partyCancel").addEventListener("click", () => $("partyModal").classList.remove("show"));
+$("partyModal").addEventListener("click", e => { if (e.target.id === "partyModal") $("partyModal").classList.remove("show"); });
+$("newParty").addEventListener("keydown", e => { if (e.key === "Enter") $("partySave").click(); });
+$("partySave").addEventListener("click", async () => {
+  const label = $("newParty").value.trim();
+  const key = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  if (!key) { setStatus("Enter a valid party name.", "err"); return; }
+  if (PARTIES.some(p => p.key === key)) { setStatus("That party already exists.", "err"); return; }
+  try {
+    await api("parties", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ key, label }) });
+    PARTIES.push({ key, label });
+    $("partyModal").classList.remove("show");
+    renderPartyMenu();
+    partySel.value = key;
+    partySel.dispatchEvent(new Event("change"));
+    setStatus(`Party "${label}" added.`, "ok");
+  } catch (e) { setStatus("Could not add party: " + e.message, "err"); }
+});
+
+/* Type is stored on every row and filters the ledger without adding a visible column. */
+const typeSel = $("typeSel");
+typeSel.addEventListener("change", () => {
+  if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) {
+    typeSel.value = type;
+    return;
+  }
+  type = typeSel.value;
+  editMode = false;
+  applyMode();
+  load();
+});
+
+loadParties().then(() => {
+  renderPartyMenu();
+  typeSel.value = type;
+  fitTable();
+  load();
+});
 </script>
 </body>
 </html>
