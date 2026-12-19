@@ -1,9 +1,10 @@
 /* Prithvi Realcon - Data assistant (ai-chat.js)
-   Read-only. Pure JavaScript, no AI service, no server.
+   Reads live data. Writes (insert / update / delete) are controlled by ALLOW_WRITES below. Exact data modules + optional Gemini AI for custom reports / analysis.
    Add to any page:  <script src="ai-chat.js"></script>
    ---------------------------------------------------------------
    Modules: rake dispatch, daily rake loading (+ image), Gujarat / HZL / PJPB billing and performance, ODR pending rakes, KSK inward and dispatch,
    penalty check sheet, profit and loss (password), NALCO MIS, Jhabua sub group.
+   AI: paste a free Gemini API key (header gear / "set gemini key"). Hybrid routing — exact tables when matched, Gemini for analysis & custom reports.
    Understands typos, follow-up questions ("and for November", "same for HZL"), voice input; copy / CSV / PNG on every answer.
    Exports: CSV and PNG on every answer.
    Backup: type "need backup" to download every table of all databases as one zip (folder per area, one CSV per table, manifest.csv).
@@ -14,6 +15,8 @@
   window.__PRAI = true;
 
   /* ===== CONFIG (project URL + public anon key, same as your pages) ===== */
+  // Set to false to disable every write path (studio database panel, PRAI.rest writes).
+  const ALLOW_WRITES = true;
   const CONFIG = {
       "jz": {
           "url": "https://jzkrywwrsewchtiqsczk.supabase.co",
@@ -33,6 +36,20 @@
       }
   };
   // jz = dispatch / daily loading / ODR / profit & loss     pc = HZL, PJPB, Gujarat, penalty sheet     lf = KSK, Jhabua RCR     nl = NALCO MIS, BALCO, HZL RCR
+
+  /* ===== Gemini AI (free API key stored in localStorage) ===== */
+  const AI_KEY_LS = 'prai-gemini-key';
+  // Current free-tier-friendly models (Dec 2026). Older 1.5 / 2.0 IDs were shut down.
+  // Discover models supported by the user's API key at runtime; model IDs change over time.
+  const AI_MODELS = [];
+  const AI_MODEL = null;
+  const AI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/';
+  const AI_LIST_URL = 'https://generativelanguage.googleapis.com/v1beta/models?key=';
+  const readAiKey = () => { try { return (localStorage.getItem(AI_KEY_LS) || '').trim(); } catch (e) { return ''; } };
+  const writeAiKey = k => { try { if (k) localStorage.setItem(AI_KEY_LS, k.trim()); else localStorage.removeItem(AI_KEY_LS); } catch (e) {} };
+  // Questions that should prefer AI analysis over exact table match
+  const AI_INTENT_RE = /\b(analy[sz]e|analysis|insight|insights|summar(?:y|ise|ize)|compare|comparison|trend|trends|why|explain|report|custom report|recommendation|recommend|suggest|forecast|predict|outlook|breakdown|deep dive|what does this mean|how is .* performing|performance summary|write a|generate a)\b/i;
+  const AI_FORCE_RE = /^\s*(ai|gemini|ask ai|with ai)\b[:\s-]*/i;
 
   /* ===== helpers ===== */
   const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -1396,7 +1413,10 @@
     const t = q.trim().toLowerCase();
     if (/^(hi|hii+|hello|hey|namaste|good (morning|afternoon|evening))\b[\s!.]*$/.test(t)) return textRes('Hello. What would you like to know about your data?', ['Ask about rakes, billing, penalties, profit and loss, ODR, KSK, NALCO or Jhabua.'], EXAMPLES.slice(0, 4).map(e => [e, e]));
     if (/^(thanks|thank you|thx|ok thanks|great|nice|good)\b[\s!.]*$/.test(t)) return textRes('You are welcome. Ask anything else whenever you like.', [], []);
-    if (/^(who are you|what are you|your name|what is this)\b/.test(t)) return textRes('I am the Prithvi Realcon data assistant.', ['I read your live sheets (read-only) and calculate the numbers exactly as the dashboards do. Nothing I do changes your data.'], EXAMPLES.slice(0, 3).map(e => [e, e]));
+    if (/^(who are you|what are you|your name|what is this)\b/.test(t)) return textRes('I am the Prithvi Realcon data assistant.', [
+      'I read your live sheets (read-only) and calculate the numbers exactly as the dashboards do. Nothing I do changes your data.',
+      readAiKey() ? 'Gemini AI is also connected for custom reports and analysis when you ask for insights, trends, or comparisons.' : 'You can add a free Gemini API key (key icon) for custom reports and analysis.'
+    ], EXAMPLES.slice(0, 3).map(e => [e, e]));
     return null;
   }
   function closest(q) {
@@ -1407,16 +1427,213 @@
 
   const IMGRE = /\b(image|png|picture|photo|snapshot|screenshot)\b/i;
   const CSVRE = /\b(csv|excel|download|export)\b/i;
+
+  /* ===== Gemini helpers ===== */
+  function resToPlain(res) {
+    if (!res) return '';
+    const lines = [];
+    if (res.headline) lines.push(res.headline);
+    if (res.title) lines.push('Title: ' + res.title + (res.subtitle ? ' (' + res.subtitle + ')' : ''));
+    if (res.kind === 'table' && res.cols && res.rows) {
+      lines.push(res.cols.map(c => c.label).join('\t'));
+      res.rows.forEach(r => lines.push(res.cols.map(c => cell(res, c, r)).join('\t')));
+      if (res.total) lines.push(res.cols.map(c => cell(res, c, res.total)).join('\t'));
+    }
+    (res.notes || []).forEach(n => lines.push(n));
+    return lines.join('\n');
+  }
+
+  async function listGeminiModels() {
+    const key = readAiKey();
+    if (!key) throw new Error('No Gemini API key set.');
+    const r = await fetch(AI_LIST_URL + encodeURIComponent(key));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || ('List models HTTP ' + r.status));
+    const models = (j.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0)
+      .map(m => (m.name || '').replace(/^models\//, ''))
+      .filter(Boolean);
+    return models;
+  }
+
+  async function callGemini(userText, systemText) {
+    const key = readAiKey();
+    if (!key) throw new Error('No Gemini API key set. Click the key icon in the chat header and paste your free key from Google AI Studio.');
+
+    // Discover models supported by this API key; avoid stale hard-coded model names.
+    let models = [];
+    let lastErr = null;
+    // List models first so we never depend on stale or invented model IDs.
+    const availableAtStart = await listGeminiModels();
+    models = availableAtStart.filter(m => /flash/i.test(m) &&
+      !/tts|live|image|embed|audio|transcribe|lyria|genie/i.test(m));
+    if (!models.length) models = availableAtStart.filter(m =>
+      !/tts|live|image|embed|audio|transcribe|lyria|genie/i.test(m));
+    if (!models.length) throw new Error('This API key has no compatible text-generation model.');
+
+    async function tryModel(model) {
+      const url = AI_ENDPOINT + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+      const body = {
+        system_instruction: { parts: [{ text: systemText }] },
+        contents: [{ role: 'user', parts: [{ text: userText }] }],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
+      };
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const msg = (j.error && j.error.message) || ('Gemini HTTP ' + r.status);
+        const err = new Error(msg);
+        err.status = r.status;
+        throw err;
+      }
+      const parts = (((j.candidates || [])[0] || {}).content || {}).parts;
+      const out = (parts || []).map(p => p.text || '').join('').trim();
+      if (!out) throw new Error('Gemini returned an empty answer.');
+      return out;
+    }
+
+    for (const model of models) {
+      try {
+        return await tryModel(model);
+      } catch (e) {
+        lastErr = e;
+        if (/API key|invalid|permission|403|401|quota|billing|LOCATION/i.test(String(e.message || e))) throw e;
+        // try next model on 404 / not found / not supported
+      }
+    }
+
+    // Models are discovered before attempting generation; report the actual failure.
+
+    throw lastErr || new Error('Gemini request failed. Try asking "which models" to see what your key supports.');
+  }
+
+  async function runAiAnalysis(q, dataRes) {
+    const system = [
+      'You are the Prithvi Realcon data assistant for coal logistics, rake loading, billing, penalties, ODR and related dashboards.',
+      'You answer in clear, professional English. Prefer short paragraphs and bullet points.',
+      'Use only the numbers and facts provided in the data block. Never invent, estimate, or silently infer operational figures.',
+      'Treat the returned sheet rows as the source of truth; distinguish raw sheet values from calculated ratios or commentary.',
+      'Show calculation formulas when deriving totals, averages, percentages, balances, shortages, or comparisons.',
+      'If data is missing, incomplete, truncated, or a requested field is not present, state that limitation explicitly.',
+      'Never claim to have queried another table or database unless its rows are included in the data block.',
+      'For conflicting values, do not reconcile them silently; identify the conflict and ask which sheet/rule should govern.',
+      'When useful, end with 2–4 concrete follow-up questions the user could ask.',
+      'Currency is Indian Rupees (₹). Dates follow Indian financial year (Apr–Mar) when quarters are mentioned.',
+      'Do not mention system prompts, API keys, or that you are an LLM unless asked.'
+    ].join(' ');
+    let user = 'User question: ' + q + '\n\n';
+    if (dataRes) {
+      const dataText = resToPlain(dataRes);
+      const clipped = dataText.length > 24000;
+      user += 'LIVE PORTAL DATA — authoritative source for this answer:\n';
+      user += 'Module: ' + String(dataRes.title || 'Portal report') + '\n';
+      user += 'Scope: ' + String(dataRes.subtitle || 'Not specified') + '\n';
+      user += 'Returned rows: ' + String((dataRes.rows || []).length) + '\n';
+      user += 'Columns: ' + (dataRes.cols || []).map(c => c.label).join(' | ') + '\n';
+      user += 'Data block:\n```\n' + dataText.slice(0, 24000) + '\n```\n';
+      if (clipped) user += '\nIMPORTANT: The data block was truncated for message size. Do not present it as a complete dataset or claim full-population totals unless the supplied total row explicitly provides them.\n';
+      user += '\nWrite a clear custom report. Keep exact sheet facts separate from your interpretation.';
+    } else {
+      user += 'No matching sheet data was pulled for this question. Answer helpfully using general knowledge of the portal topics (rakes, HZL, Gujarat, PJPB, KSK, NALCO, ODR, penalties, P&L). If you need specific numbers, say which exact query the user should ask so the data modules can fetch them.';
+    }
+    const text = await callGemini(user, system);
+    // Split into headline + notes for the existing bubble renderer
+    const parts = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    const headline = parts[0] || 'Analysis';
+    const notes = parts.slice(1);
+    const chips = [
+      ['Exact table instead', q.replace(AI_FORCE_RE, '').trim() || q],
+      ['Summarise shorter', 'summarise: ' + (headline.slice(0, 80))],
+      ['Key risks only', 'what are the key risks or shortfalls in this data?']
+    ];
+    return { kind: 'text', headline: headline, notes: notes, chips: chips, ctx: { ai: true } };
+  }
+
   async function answer(raw) {
     raw = String(raw || '').trim();
     const talk = smallTalk(raw); if (talk) return talk;
     if (/^\s*(help|\?|what can you do|what can i ask|examples?)\s*\??\s*$/i.test(raw)) return helpResult();
-    const fx = fixTypos(raw), fu = followUp(fx.text), q = fu.text;
+
+    // Manage Gemini key from chat: "set gemini key <KEY>" or "clear gemini key"
+    const setKeyM = raw.match(/^\s*(?:set|save)\s+(?:gemini\s+)?(?:api\s+)?key\s+([A-Za-z0-9_\-.]{20,})\s*$/i);
+    if (setKeyM) {
+      writeAiKey(setKeyM[1]);
+      return textRes('Gemini API key saved on this device.', ['You can now ask for analysis, custom reports, insights, or comparisons. Type "clear gemini key" to remove it.'], [['Analyse HZL performance', 'analyse hzl performance this quarter'], ['Custom report Gujarat', 'generate a custom report for gujarat billing']]);
+    }
+    if (/^\s*(clear|remove|delete)\s+(?:gemini\s+)?(?:api\s+)?key\s*$/i.test(raw)) {
+      writeAiKey('');
+      return textRes('Gemini API key removed from this device.', ['Exact data modules still work. Add a key again anytime from the key icon or by typing: set gemini key YOUR_KEY'], []);
+    }
+    if (/^\s*(gemini|ai)\s+(status|key)\s*$/i.test(raw) || /^\s*is\s+(gemini|ai)\s+(on|ready|set)\s*\??\s*$/i.test(raw)) {
+      const k = readAiKey();
+      return textRes(k ? 'Gemini is ready (key ending …' + k.slice(-4) + ').' : 'No Gemini key on this device yet.', [k ? 'Ask for analysis, trends, custom reports, or comparisons. Prefer models: ' +  'the models available to your API key'  : 'Get a free key at https://aistudio.google.com/apikey then type: set gemini key YOUR_KEY'], k ? [['Which models', 'which models'], ['Analyse last month', 'analyse performance last month']] : [['How to get a free key', 'help']]);
+    }
+    if (/^\s*(which|what|list|show)\s+(gemini\s+)?models?\b/i.test(raw) || /^\s*which\s+model\s+(i\s+)?have\b/i.test(raw) || /^\s*models?\s*\??\s*$/i.test(raw)) {
+      if (!readAiKey()) {
+        return textRes('No Gemini key set yet.', ['Paste a free key (header key icon) first. Preferred models we try: ' +  'the models available to your API key' ], []);
+      }
+      try {
+        const available = await listGeminiModels();
+        const textOnes = available.filter(m => !/tts|live|image|embed|audio|transcribe|nano-banana|omni|lyria|genie/i.test(m));
+        const notes = [
+          'Available text models: ' + textOnes.slice(0, 12).join(', '),
+          textOnes.length ? 'All text models on your key: ' + textOnes.slice(0, 20).join(', ') + (textOnes.length > 20 ? ' …' : '') : 'No generateContent text models found for this key.',
+          'We auto-pick the first working model when you ask for analysis.'
+        ];
+        return textRes('Models available for your Gemini key', notes, [['Analyse HZL', 'analyse hzl this quarter'], ['Gemini status', 'gemini status']]);
+      } catch (e) {
+        return textRes('Could not list models.', [String(e.message || e), 'Check that your API key has access to a Gemini text-generation model.'], []);
+      }
+    }
+
+    const forceAi = AI_FORCE_RE.test(raw);
+    const q0 = forceAi ? raw.replace(AI_FORCE_RE, '').trim() || raw : raw;
+    const fx = fixTypos(q0), fu = followUp(fx.text), q = fu.text;
+    const wantAi = forceAi || AI_INTENT_RE.test(q);
+
     let best = null, bs = 0;
     MODULES.forEach(m => { const s = m.score(q); if (s > bs) { bs = s; best = m; } });
+
+    // Hybrid: exact module when score is solid and user did not ask for analysis
+    if (best && bs >= 2 && !wantAi) {
+      const res = await best.run(q);
+      res.ctx = res.ctx || {};
+      if (res.ctx.image == null) res.ctx.image = IMGRE.test(q);
+      if (res.ctx.csv == null) res.ctx.csv = CSVRE.test(q);
+      if (!res.secret) {
+        LAST = stripFormat(q);
+        res.notes = res.notes || [];
+        if (fu.followed) res.notes.push('Following on from your last question: "' + stripFormat(LAST) + '".');
+        else if (fx.changed) res.notes.push('Read as: "' + q + '".');
+        if (readAiKey()) res.notes.push('Tip: say "analyse …" or "ai: …" for Gemini insights on this data.');
+      }
+      return res;
+    }
+
+    // AI path (or weak match)
+    if (readAiKey() && (wantAi || !best || bs < 2)) {
+      let dataRes = null;
+      if (best && bs > 0) {
+        try {
+          dataRes = await best.run(q);
+          if (dataRes && dataRes.secret) return dataRes; // password gate still applies
+        } catch (e) { /* continue without data */ }
+      }
+      const aiRes = await runAiAnalysis(q, dataRes);
+      LAST = stripFormat(q);
+      if (fu.followed) aiRes.notes.unshift('Following on from your last question.');
+      if (dataRes && dataRes.kind === 'table') {
+        // Attach the exact table under the analysis so user still gets numbers + export
+        aiRes.notes = aiRes.notes || [];
+        aiRes._table = dataRes;
+      }
+      return aiRes;
+    }
+
     if (!best) {
       const c = closest(raw);
-      return textRes('I could not match that to a sheet yet.', ['Try one of these, or add a party, a month or a date.'], c.map(e => [e, e]));
+      const hint = readAiKey() ? 'Or ask for analysis (e.g. "analyse HZL this quarter").' : 'Add a free Gemini key (header key icon) for open-ended analysis, or try one of these:';
+      return textRes('I could not match that to a sheet yet.', [hint], c.map(e => [e, e]));
     }
     const res = await best.run(q);
     res.ctx = res.ctx || {};
@@ -1432,7 +1649,13 @@
   }
   const stripFormat = s => s.replace(/\b(as\s+)?(an?\s+)?(image|png|picture|csv|excel|download|export)\b/gi, ' ').replace(/\s+/g, ' ').trim();
   function helpResult() {
-    return textRes('Here is what you can ask me. Tap any example.', ['Add a date or period ("Oct 2026", "Q2", "1 Oct to 25 Oct", "last month"). Say "as image" or "csv" for a picture or a file. You can also follow up, for example "and for November" or "same for HZL".'], EXAMPLES.map(e => [e, e]));
+    const notes = [
+      'Add a date or period ("Oct 2026", "Q2", "1 Oct to 25 Oct", "last month"). Say "as image", "Excel", or "CSV" to export a PNG image or spreadsheet. You can also follow up, for example "and for November" or "same for HZL".',
+      readAiKey()
+        ? 'Gemini AI is on: ask "analyse …", "custom report …", "compare …", or prefix with "ai:" for free-form analysis on live data.'
+        : 'Optional: paste a free Gemini API key (key icon in the header, or type "set gemini key YOUR_KEY") to unlock custom reports and analysis. Get a key at aistudio.google.com/apikey'
+    ];
+    return textRes('Here is what you can ask me. Tap any example.', notes, EXAMPLES.map(e => [e, e]));
   }
 
   /* ===== full backup: every table in all three projects, one zip (send "need backup") ===== */
@@ -1598,7 +1821,7 @@
     return { name: root + '.zip', blob: bkZip(files), tables: tables, rows: rowsSaved, problems: problems };
   }
 
-  /* ===== export: CSV + PNG ===== */
+  /* ===== export: CSV + XLSX + PNG ===== */
   function cell(res, col, row) {
     if (col.key === 'label') return row.label;
     const v = row[col.key];
@@ -1612,6 +1835,35 @@
     res.rows.concat(res.total ? [res.total] : []).forEach(r => lines.push(res.cols.map(c => q(c.key === 'label' ? r.label : (c.text ? (r[c.key] == null ? '' : r[c.key]) : c.f ? Math.round((Number(r[c.key]) || 0) * 100) / 100 : (res.decimals ? Number(r[c.key] || 0).toFixed(res.decimals) : (r[c.key] || 0))))).join(',')));
     return '\ufeff' + lines.join('\r\n');
   }
+
+  function toXlsx(res) {
+    if (!res || !res.cols || !res.rows) throw new Error('No table data to export.');
+    const xmlEsc = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+    const colName = n => { let s=''; while(n){ const r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26); } return s; };
+    const cols = res.cols;
+    const rows = [cols.map(c => c.label)];
+    (res.rows || []).forEach(r => rows.push(cols.map(c => {
+      const v = r[c.key];
+      return c.key === 'label' ? (r.label || '') : (v == null ? '' : v);
+    })));
+    if (res.total) rows.push(cols.map(c => c.key === 'label' ? (res.total.label || 'Total') : (res.total[c.key] == null ? '' : res.total[c.key])));
+    const sheetRows = rows.map((row, ri) => '<row r="' + (ri+1) + '">' + row.map((v, ci) => {
+      const ref = colName(ci+1) + (ri+1);
+      if (ri === 0) return '<c r="' + ref + '" t="inlineStr" s="1"><is><t>' + xmlEsc(v) + '</t></is></c>';
+      if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
+    }).join('') + '</row>').join('');
+    const files = [
+      {name:'[Content_Types].xml',data:new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')},
+      {name:'_rels/.rels',data:new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')},
+      {name:'xl/workbook.xml',data:new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets></workbook>')},
+      {name:'xl/_rels/workbook.xml.rels',data:new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')},
+      {name:'xl/styles.xml',data:new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Aptos"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17365D"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs></styleSheet>')},
+      {name:'xl/worksheets/sheet1.xml',data:new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>' + sheetRows + '</sheetData><autoFilter ref="A1:' + colName(cols.length) + rows.length + '"/></worksheet>')}
+    ];
+    return bkZip(files);
+  }
+
   function download(name, blob) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
@@ -1700,6 +1952,7 @@
   const ICON_CHAT = SVG('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/>');
   const ICON_SPARK = SVG('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>');
   const ICON_PALETTE = SVG('<circle cx="8.5" cy="7.5" r="1.3"/><circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="10.5" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 1 0 0 20c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a5 5 0 0 0 5-5C22 6 17.5 2 12 2z"/>');
+  const ICON_KEY = SVG('<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>');
   const ICON_NEW = SVG('<path d="M12 5v14M5 12h14"/>');
   const ICON_X = SVG('<path d="M18 6 6 18M6 6l12 12"/>');
   const ICON_SEND = SVG('<path d="M5 12h13M13 6l6 6-6 6"/>');
@@ -1757,6 +2010,20 @@ svg{display:block}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .seg button{border:0;background:none;padding:7px 4px;border-radius:8px;cursor:pointer;color:var(--mute);font-weight:600;font-size:13px}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.14)}
+.aikey{padding:14px 16px;background:var(--card);border-bottom:1px solid var(--line);animation:fade .2s ease}
+.ai-help{margin:0 0 10px;font-size:12.5px;line-height:1.45;color:var(--mute)}
+.ai-help a{color:var(--a);text-decoration:none;font-weight:600}
+.ai-help a:hover{text-decoration:underline}
+.ai-row{display:flex;gap:8px;align-items:center}
+.ai-input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.ai-input:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 22%,transparent)}
+.ai-save{flex:none;padding:9px 14px;border:0;border-radius:10px;background:var(--a);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+.ai-save:hover{filter:brightness(1.06)}
+.ai-row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.ai-clear{border:0;background:none;color:var(--mute);font-weight:600;font-size:12.5px;cursor:pointer;padding:4px 0}
+.ai-clear:hover{color:var(--ink);text-decoration:underline}
+.ai-st{font-size:12px;color:var(--mute);font-weight:600}
+.msg.bot .bub .ai-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent);padding:2px 8px;border-radius:999px;margin-bottom:6px}
 
 .log{position:relative;flex:1;overflow:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth;overscroll-behavior:contain}
 .day{align-self:center;font-size:11.5px;color:var(--mute);background:var(--card);border:1px solid var(--line);padding:2px 11px;border-radius:999px}
@@ -1867,6 +2134,7 @@ textarea::placeholder{color:var(--mute)}
         '<header class="hd"><div class="bot"><div class="bot-av">' + ICON_SPARK + '</div><i class="dot"></i></div>' +
           '<div class="ttl"><b>Prithvi assistant</b><small class="st">Online · reads your live data</small></div>' +
           '<div class="acts">' +
+            '<button class="ib" type="button" data-act="ai" title="Gemini API key" aria-label="Gemini API key" aria-expanded="false">' + ICON_KEY + '</button>' +
             '<button class="ib" type="button" data-act="look" title="Appearance" aria-label="Appearance" aria-expanded="false">' + ICON_PALETTE + '</button>' +
             '<button class="ib" type="button" data-act="clear" title="New chat" aria-label="New chat">' + ICON_NEW + '</button>' +
             '<button class="ib" type="button" data-act="close" title="Close" aria-label="Close">' + ICON_X + '</button>' +
@@ -1876,6 +2144,13 @@ textarea::placeholder{color:var(--mute)}
           '<div class="sw"><button type="button" class="auto" data-theme="auto" title="Match this page" aria-label="Match page theme"></button>' + swatches + '</div>' +
           '<p class="lk-t">Appearance</p>' +
           '<div class="seg"><button type="button" data-mode="light">Light</button><button type="button" data-mode="auto">Auto</button><button type="button" data-mode="dark">Dark</button></div>' +
+        '</div>' +
+        '<div class="aikey" hidden>' +
+          '<p class="lk-t">Gemini API key (free)</p>' +
+          '<p class="ai-help">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Stored only on this device.</p>' +
+          '<div class="ai-row"><input class="ai-input" type="password" placeholder="Paste Gemini API key" autocomplete="off" spellcheck="false" aria-label="Gemini API key">' +
+          '<button class="ai-save" type="button">Save</button></div>' +
+          '<div class="ai-row2"><button class="ai-clear" type="button">Clear key</button><span class="ai-st"></span></div>' +
         '</div>' +
         '<div class="log" aria-live="polite"></div>' +
         '<button class="jump" type="button" aria-label="Jump to latest" hidden>' + ICON_DOWN + '</button>' +
@@ -1887,9 +2162,20 @@ textarea::placeholder{color:var(--mute)}
       '</section>';
 
     const $ = s => root.querySelector(s);
-    const fab = $('.fab'), panel = $('.panel'), log = $('.log'), ta = $('textarea'), form = $('.bar'), send = $('.send'), look = $('.look'), stEl = $('.st'), quick = $('.quick'), jump = $('.jump'), mic = $('.mic');
+    const fab = $('.fab'), panel = $('.panel'), log = $('.log'), ta = $('textarea'), form = $('.bar'), send = $('.send'), look = $('.look'), aikey = $('.aikey'), stEl = $('.st'), quick = $('.quick'), jump = $('.jump'), mic = $('.mic');
+    const aiInput = $('.ai-input'), aiSt = $('.ai-st');
     let busy = false, hb = null, mode = 'float', secretFn = null;
-    const ST_IDLE = 'Online · reads your live data';
+    function idleStatus() {
+      const k = readAiKey();
+      return k ? 'Online · data + Gemini' : 'Online · reads your live data';
+    }
+    const ST_IDLE = idleStatus();
+    function refreshAiStatus() {
+      const k = readAiKey();
+      stEl.textContent = busy ? stEl.textContent : idleStatus();
+      if (aiSt) aiSt.textContent = k ? 'Key saved (…' + k.slice(-4) + ')' : 'No key yet';
+      if (aiInput && document.activeElement !== aiInput) aiInput.value = k ? '••••••••••••' + k.slice(-4) : '';
+    }
 
     function applyLook() {
       const l = readLook(), html = document.documentElement;
@@ -1917,7 +2203,7 @@ textarea::placeholder{color:var(--mute)}
     jump.onclick = scrollDown;
     function setBusy(b) {
       busy = b; send.disabled = b; panel.classList.toggle('busy', b);
-      stEl.textContent = b ? 'Working on it…' : ST_IDLE;
+      stEl.textContent = b ? 'Working on it…' : idleStatus();
       if (b) quick.innerHTML = '';
     }
     function setQuick(list) {
@@ -1926,8 +2212,23 @@ textarea::placeholder{color:var(--mute)}
     function defaultQuick() {
       const rec = readRecent().slice(0, 3).map(x => [x, x]);
       const have = new Set(rec.map(r => r[1]));
-      setQuick(rec.concat(['rake loading status', 'profit and loss by party', 'penalty sheet yesterday', 'total billing gujarat'].filter(x => !have.has(x)).map(x => [x, x])));
+      const extras = readAiKey()
+        ? ['analyse hzl this quarter', 'custom report gujarat billing', 'rake loading status', 'penalty sheet yesterday']
+        : ['rake loading status', 'profit and loss by party', 'penalty sheet yesterday', 'total billing gujarat'];
+      setQuick(rec.concat(extras.filter(x => !have.has(x)).map(x => [x, x])));
     }
+    refreshAiStatus();
+    $('.ai-save') && $('.ai-save').addEventListener('click', () => {
+      const v = (aiInput.value || '').trim();
+      if (!v || /^•+$/.test(v.replace(/[.…]/g, ''))) { aiSt.textContent = 'Paste a real key first'; return; }
+      if (v.length < 20) { aiSt.textContent = 'Key looks too short'; return; }
+      writeAiKey(v); refreshAiStatus(); aiSt.textContent = 'Saved · Gemini ready';
+    });
+    $('.ai-clear') && $('.ai-clear').addEventListener('click', () => {
+      writeAiKey(''); if (aiInput) aiInput.value = ''; refreshAiStatus(); aiSt.textContent = 'Key cleared';
+    });
+    if (aiInput) aiInput.addEventListener('focus', () => { if (readAiKey() && /^•/.test(aiInput.value)) aiInput.value = ''; });
+    if (aiInput) aiInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('.ai-save').click(); } });
 
     /* placement: header chip beside Search (hub pages) > quick-menu item (dashboards) > floating button */
     const bar = document.querySelector('.top-right, .pr-floatbar');
@@ -1961,8 +2262,16 @@ textarea::placeholder{color:var(--mute)}
       const b = e.target.closest('[data-act],[data-theme],[data-mode]'); if (!b) return;
       if (b.dataset.act === 'close') toggle(false);
       else if (b.dataset.act === 'clear') resetChat();
-      else if (b.dataset.act === 'look') { const open = look.hidden; look.hidden = !open; b.setAttribute('aria-expanded', String(open)); }
-      else if (b.dataset.theme) { const l = readLook(); l.theme = b.dataset.theme; writeLook(l); applyLook(); }
+      else if (b.dataset.act === 'look') {
+        const open = look.hidden; look.hidden = !open; b.setAttribute('aria-expanded', String(open));
+        if (aikey) aikey.hidden = true;
+        const aiBtn = root.querySelector('[data-act=ai]'); if (aiBtn) aiBtn.setAttribute('aria-expanded', 'false');
+      } else if (b.dataset.act === 'ai') {
+        const open = aikey.hidden; aikey.hidden = !open; b.setAttribute('aria-expanded', String(open));
+        look.hidden = true;
+        const lookBtn = root.querySelector('[data-act=look]'); if (lookBtn) lookBtn.setAttribute('aria-expanded', 'false');
+        if (open) { refreshAiStatus(); setTimeout(() => aiInput && aiInput.focus(), 40); }
+      } else if (b.dataset.theme) { const l = readLook(); l.theme = b.dataset.theme; writeLook(l); applyLook(); }
       else if (b.dataset.mode) { const l = readLook(); l.mode = b.dataset.mode; writeLook(l); applyLook(); }
     });
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; });
@@ -1971,13 +2280,16 @@ textarea::placeholder{color:var(--mute)}
     root.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (q) ask(q.dataset.q); });
     log.addEventListener('click', e => {
       const ex = e.target.closest('[data-ex]'); if (!ex) return;
-      const d = ex.closest('.msg'), res = d && d._res; if (!res) return;
-      if (ex.dataset.ex === 'csv') download(fileStem(res) + '.csv', new Blob([toCSV(res)], { type: 'text/csv;charset=utf-8' }));
+      const d = ex.closest('.msg'), rawRes = d && d._res; if (!rawRes) return;
+      const tableRes = (rawRes._table && rawRes._table.rows) ? rawRes._table : rawRes;
+      if (ex.dataset.ex === 'csv') download(fileStem(tableRes) + '.csv', new Blob([toCSV(tableRes)], { type: 'text/csv;charset=utf-8' }));
+      else if (ex.dataset.ex === 'xlsx') download(fileStem(tableRes) + '.xlsx', toXlsx(tableRes));
       else if (ex.dataset.ex === 'copy') {
-        const txt = plainText(res), done = () => { const o = ex.innerHTML; ex.innerHTML = ICON_CHECK + 'Copied'; setTimeout(() => { ex.innerHTML = o; }, 1400); };
+        const txt = (rawRes.ctx && rawRes.ctx.ai) ? ([rawRes.headline].concat(rawRes.notes || []).join('\n') + (rawRes._table ? '\n\n' + plainText(rawRes._table) : '')) : plainText(tableRes);
+        const done = () => { const o = ex.innerHTML; ex.innerHTML = ICON_CHECK + 'Copied'; setTimeout(() => { ex.innerHTML = o; }, 1400); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => { });
         else { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (er) { } t.remove(); }
-      } else showPng(d, res);
+      } else showPng(d, tableRes);
     });
 
     /* voice input (where the browser supports it) */
@@ -1996,8 +2308,12 @@ textarea::placeholder{color:var(--mute)}
     /* ---- messages ---- */
     function welcome() {
       const d = document.createElement('div'); d.className = 'welcome';
+      const aiLine = readAiKey()
+        ? 'Gemini is ready — ask for analysis, custom reports, or comparisons on live data.'
+        : 'Optional: click the key icon to paste a free Gemini API key for custom reports and analysis.';
       d.innerHTML = '<div class="w-top"><div class="w-av">' + ICON_SPARK + '</div><h2>How can I help with your data?</h2>' +
-        '<p>Ask in plain words. I read the live sheets and work out the numbers the way your dashboards do.</p></div>' +
+        '<p>Ask in plain words. I read the live sheets and work out the numbers the way your dashboards do.</p>' +
+        '<p style="margin-top:6px">' + esc(aiLine) + '</p></div>' +
         STARTERS.map(g => '<section class="grp"><h3>' + esc(g.t) + (g.fresh ? '<span class="new">New</span>' : '') + '</h3>' +
           g.q.map(x => '<button class="start" type="button" data-q="' + esc(x) + '">' + ICON_BOLT + '<span>' + esc(x) + '</span></button>').join('') + '</section>').join('');
       log.appendChild(d); defaultQuick(); log.scrollTop = 0;
@@ -2031,14 +2347,25 @@ textarea::placeholder{color:var(--mute)}
       const foot = res.total ? '<tr class="tot">' + res.cols.map(c => '<td class="' + c.align + '"><span>' + esc(cell(res, c, res.total).replace(/^(-?)\u20b9 /, '$1\u20b9')) + '</span></td>').join('') + '</tr>' : '';
       return '<div class="tw"><table><thead>' + head + '</thead><tbody>' + body + foot + '</tbody></table></div>';
     }
-    const LEAD = /^(Following on|Read as|Best margin|.* has the highest penalty)/;
+    const LEAD = /^(Following on|Read as|Best margin|.* has the highest penalty|Tip:)/;
     function resBody(res) {
       const table = res.kind === 'table' && res.rows && res.rows.length, notes = res.notes || [];
-      let h = '<div class="hl">' + esc(res.headline).replace(/\u20b9 /g, '\u20b9\u00a0') + '</div>';
+      const attached = res._table && res._table.rows && res._table.rows.length;
+      let h = '';
+      if (res.ctx && res.ctx.ai) h += '<div class="ai-badge">Gemini analysis</div>';
+      h += '<div class="hl">' + esc(res.headline).replace(/\u20b9 /g, '\u20b9\u00a0') + '</div>';
       notes.filter(n => LEAD.test(n)).forEach(n => { h += '<p class="note lead">' + esc(n) + '</p>'; });
       if (table) h += tableHtml(res);
       notes.filter(n => !LEAD.test(n)).forEach(n => { h += '<p class="note">' + esc(n) + '</p>'; });
-      if (table) h += '<div class="acts2"><button class="ex" type="button" data-ex="copy">' + ICON_COPY + 'Copy</button><button class="ex" type="button" data-ex="csv">' + ICON_DL + 'CSV</button><button class="ex" type="button" data-ex="png">' + ICON_IMG + 'Image</button></div><div class="pv"></div>';
+      if (attached) {
+        h += '<p class="note lead">Source numbers from your live sheet:</p>';
+        h += tableHtml(res._table);
+        h += '<div class="acts2"><button class="ex" type="button" data-ex="copy">' + ICON_COPY + 'Copy</button><button class="ex" type="button" data-ex="csv">' + ICON_DL + 'CSV</button><button class="ex" type="button" data-ex="xlsx">' + ICON_DL + 'Excel</button><button class="ex" type="button" data-ex="png">' + ICON_IMG + 'Image</button></div><div class="pv"></div>';
+      } else if (table) {
+        h += '<div class="acts2"><button class="ex" type="button" data-ex="copy">' + ICON_COPY + 'Copy</button><button class="ex" type="button" data-ex="csv">' + ICON_DL + 'CSV</button><button class="ex" type="button" data-ex="xlsx">' + ICON_DL + 'Excel</button><button class="ex" type="button" data-ex="png">' + ICON_IMG + 'Image</button></div><div class="pv"></div>';
+      } else if (res.ctx && res.ctx.ai) {
+        h += '<div class="acts2"><button class="ex" type="button" data-ex="copy">' + ICON_COPY + 'Copy</button></div>';
+      }
       return h;
     }
     function addBot(res) {
@@ -2121,7 +2448,12 @@ textarea::placeholder{color:var(--mute)}
     }
   }
 
-  window.PRAI = { MODULES: MODULES, answer: answer, rest: rest, helpers: { nk, esc, fmt, iso, dmy, parseDates, fyOf, fyName, qLabel, qRange, monLabel, MON3, daysBetween, endOfMonth, mk, today, accent, cell, toCSV, drawPng, download, fileStem, compose }, _test: { parseDates, understand, runDispatch, D, ensureDispatch } };
+  window.PRAI = {
+    MODULES: MODULES, answer: answer, rest: rest, config: CONFIG, allowWrites: ALLOW_WRITES,
+    ai: { readKey: readAiKey, writeKey: writeAiKey, call: callGemini, run: runAiAnalysis },
+    helpers: { nk, esc, fmt, iso, dmy, parseDates, fyOf, fyName, qLabel, qRange, monLabel, MON3, daysBetween, endOfMonth, mk, today, accent, cell, toCSV, toXlsx, drawPng, download, fileStem, compose },
+    _test: { parseDates, understand, runDispatch, D, ensureDispatch }
+  };
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountV2); else mountV2();
   }
