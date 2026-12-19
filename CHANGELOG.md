@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.2] — 2026-12-19
+
+### Changed
+- **Pending sheet** rebuilt: AMM cards (Gujarat, HZL, NALCO/NLOD, PJPB, BALCO) now have Month / Start date / End date filters. Gujarat and HZL show total rakes with pending quality and coal bill (Gujarat) or recv wt (HZL) counts, plus an Open AMM button. NALCO shows total rakes and pending recv. PJPB and BALCO show total rakes and last Excel upload time.
+- Added KSK group (Dispatch multi upload, D.O. details single upload), Daily Rake card (today's total rakes, updated date), Coal India card (SECL last rake date and upload) and ODR upload dates for HZL and NALCO.
+- The old per-card "Last rake · Recv / Rake 2" expander was removed.
+- Data assistant backup (`need backup`): the new Pending-page tables are now filed in their own folders (HZL RCR, BALCO, PJPB, Jhabua RCR, KSK RCR billing). Tables with no mapping still go to `other`.
+
 ## [3.0.1] — 2026-11-04
 
 ### Added

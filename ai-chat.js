@@ -32,7 +32,7 @@
           "key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZWRzeXh2Zm1seXVqaGZ0aXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2Mjg5ODMsImV4cCI6MjExMDIwNDk4M30.QsFXFMT1zS62UIfdbgtpXJHEicCVglvXHqgvik5Q5Rk"
       }
   };
-  // jz = dispatch / daily loading / ODR / profit & loss     pc = HZL, PJPB, Gujarat, penalty sheet     lf = KSK, Jhabua     nl = NALCO MIS
+  // jz = dispatch / daily loading / ODR / profit & loss     pc = HZL, PJPB, Gujarat, penalty sheet     lf = KSK, Jhabua RCR     nl = NALCO MIS, BALCO, HZL RCR
 
   /* ===== helpers ===== */
   const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -1440,7 +1440,7 @@
   const ACTIVITY_RE = /^\s*show\s+activity\s*$/i;
   /* "open <name>" opens <name>.html in this folder, e.g. "open balco" -> balco.html. Only plain page names are accepted. */
   const OPEN_RE = /^\s*open\s+([a-z0-9][a-z0-9_-]*)\s*$/i;
-  const BK_DB = { jz: 'jz (dispatch, daily loading, ODR)', pc: 'pc (HZL, Gujarat, PJPB)', lf: 'lf (KSK, Jhabua)', nl: 'nl (NALCO MIS)' };
+  const BK_DB = { jz: 'jz (dispatch, daily loading, ODR, KSK RCR billing)', pc: 'pc (HZL, Gujarat, PJPB)', lf: 'lf (KSK, Jhabua RCR)', nl: 'nl (NALCO MIS, BALCO, HZL RCR)' };
   // Folder for each known table. Any table the database exposes that is not listed goes to "other".
   const BK_FOLDER = {
     dispatch_entries: 'coal india',
@@ -1454,15 +1454,29 @@
     rake_entries: 'profit and loss', entry_expenses: 'profit and loss', expense_heads: 'profit and loss', parties: 'profit and loss', activity_log: 'profit and loss',
     jhabua_sub_group: 'jhabua sub group', jhabua_sub_group_config: 'jhabua sub group',
     nalco_rake_records: 'nalco mis', nalco_rake_targets: 'nalco mis', nalco_dashboard_values: 'nalco mis',
-    ksk_sheet_rows: 'ksk', ksk_dashboard_values: 'ksk', ksk_rcr_rakes: 'ksk', ksk_rcr_rake_alloc: 'ksk', ksk_multi_upload_rows: 'ksk', ksk_inward_sum: 'ksk', ksk_dispatch_sum: 'ksk'
+    ksk_sheet_rows: 'ksk', ksk_dashboard_values: 'ksk', ksk_rcr_rakes: 'ksk', ksk_rcr_rake_alloc: 'ksk', ksk_multi_upload_rows: 'ksk', ksk_inward_sum: 'ksk', ksk_dispatch_sum: 'ksk',
+    hzl_do: 'rcr hzl', hzl_movements: 'rcr hzl', hzl_rakes: 'rcr hzl', hzl_rake_alloc: 'rcr hzl', hzl_settings: 'rcr hzl',
+    dashboard: 'amm balco', mis_rake_log: 'amm balco',
+    pjpb_mis_rows: 'amm pjpb', pjpb_mis_imports: 'amm pjpb',
+    jhabua_rcr_dos: 'jhabua rcr', jhabua_rcr_lifts: 'jhabua rcr', jhabua_rcr_rakes: 'jhabua rcr', jhabua_rcr_settings: 'jhabua rcr', jhabua_rcr_uploads: 'jhabua rcr'
   };
+  // Table-name prefixes for tables that are created per upload or per period
+  const BK_PREFIX = [['jhabua_rcr_', 'jhabua rcr'], ['jhabua_mis_', 'jhabua rcr'], ['ksk_rcr_billing', 'ksk rcr billing']];
+  function bkFolderOf(t) {
+    if (BK_FOLDER[t]) return BK_FOLDER[t];
+    const hit = BK_PREFIX.find(p => t.indexOf(p[0]) === 0);
+    return hit ? hit[1] : 'other';
+  }
   // Fallback list if the database cannot describe itself (which project each known table lives in)
   const BK_PROJECT = { amm_penalty_entries: 'pc', amm_penalty_live_overrides: 'pc', rake_entries: 'jz', entry_expenses: 'jz', expense_heads: 'jz', parties: 'jz', activity_log: 'jz',
     jhabua_sub_group: 'lf', jhabua_sub_group_config: 'lf', nalco_rake_records: 'nl', nalco_rake_targets: 'nl', nalco_dashboard_values: 'nl',
     dispatch_entries: 'jz', HZL_ODR: 'jz', hzl_filters: 'jz', NALCO_ODR: 'jz', nalco_filters: 'jz', amm_daily_entries: 'jz',
     hzl_rake_records: 'pc', hzl_rake_targets: 'pc', hzl_dashboard_values: 'pc', gujarat_rake_records: 'pc', gujarat_rake_targets: 'pc', gujarat_dashboard_values: 'pc',
     pjpb_rake_records: 'pc', pjpb_rake_targets: 'pc', pjpb_periods: 'pc', pjpb_settings: 'pc', pjpb_areas: 'pc', pjpb_sources: 'pc',
-    ksk_sheet_rows: 'lf', ksk_dashboard_values: 'lf', ksk_rcr_rakes: 'lf', ksk_rcr_rake_alloc: 'lf', ksk_multi_upload_rows: 'lf', ksk_inward_sum: 'lf', ksk_dispatch_sum: 'lf' };
+    ksk_sheet_rows: 'lf', ksk_dashboard_values: 'lf', ksk_rcr_rakes: 'lf', ksk_rcr_rake_alloc: 'lf', ksk_multi_upload_rows: 'lf', ksk_inward_sum: 'lf', ksk_dispatch_sum: 'lf',
+    hzl_do: 'nl', hzl_movements: 'nl', hzl_rakes: 'nl', hzl_rake_alloc: 'nl', hzl_settings: 'nl', dashboard: 'nl', mis_rake_log: 'nl',
+    pjpb_mis_rows: 'pc', pjpb_mis_imports: 'pc',
+    jhabua_rcr_dos: 'lf', jhabua_rcr_lifts: 'lf', jhabua_rcr_rakes: 'lf', jhabua_rcr_settings: 'lf', jhabua_rcr_uploads: 'lf' };
 
   // Ask PostgREST for every table/view the key can see, with column lists.
   async function bkDescribe(proj) {
@@ -1550,10 +1564,10 @@
       const names = desc ? desc.names : Object.keys(BK_PROJECT).filter(t => BK_PROJECT[t] === proj);
       const defs = desc ? desc.defs : {};
       Object.keys(BK_PROJECT).filter(t => BK_PROJECT[t] === proj && names.indexOf(t) < 0).forEach(t => {
-        problems++; manifest.push({ database: proj, folder: BK_FOLDER[t] || 'other', table: t, rows_expected: null, rows_saved: 0, status: 'not visible with this connection', file: null });
+        problems++; manifest.push({ database: proj, folder: bkFolderOf(t), table: t, rows_expected: null, rows_saved: 0, status: 'not visible with this connection', file: null });
       });
       for (const t of names) {
-        const folder = BK_FOLDER[t] || 'other';
+        const folder = bkFolderOf(t);
         const file = folder === 'other' ? 'other/' + proj + '_' + t + '.csv' : folder + '/' + t + '.csv';
         const props = defs[t] && defs[t].properties ? Object.keys(defs[t].properties) : [];
         try {

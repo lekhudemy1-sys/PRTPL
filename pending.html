@@ -1282,29 +1282,38 @@ html.pd-panel .pd-bar{margin-top:14px}
     .pd-fab{right:16px;bottom:16px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- AMM filter, metrics and open links ---------- */
+.pd-filter{display:flex;align-items:flex-end;gap:10px 12px;flex-wrap:wrap;margin:14px 4px 0;padding:12px 14px;border-radius:18px;background:var(--pd-surface);border:1px solid var(--pd-line);box-shadow:var(--pd-shadow)}
+.pd-filter[hidden]{display:none}
+.pd-filter label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--pd-mute);text-transform:uppercase;letter-spacing:.6px;min-width:0}
+.pd-filter select,.pd-filter input[type=date]{font:600 13px var(--pd-body);color:var(--pd-ink);background:var(--pd-bg);border:1px solid var(--pd-line);border-radius:12px;padding:8px 10px;outline:none;min-width:150px;color-scheme:inherit}
+.pd-filter select:focus,.pd-filter input:focus{border-color:var(--pr-a,#1d4ed8)}
+.pd-filter .pd-note{font-size:12.5px;color:var(--pd-mute);margin-left:auto;align-self:center}
+.pd-big{margin:12px 0 2px}
+.pd-big b{display:block;font-family:var(--pd-display);font-size:30px;font-weight:800;line-height:1.05;letter-spacing:-.4px}
+.pd-big span{font-size:12px;color:var(--pd-mute)}
+.pd-metric{padding:9px 0 8px;border-top:1px solid color-mix(in srgb,var(--pd-line) 70%,transparent)}
+.pd-metric-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+.pd-metric-top span{color:var(--pd-mute);min-width:0}
+.pd-metric-top b{font-weight:700;white-space:nowrap}
+.pd-metric-top em{font-style:normal;font-weight:600;color:var(--pd-mute);margin-left:6px}
+.pd-metric small{display:block;margin-top:3px;font-size:11px;color:var(--pd-mute);opacity:.85}
+.pd-prog{height:6px;margin-top:7px;border-radius:99px;background:color-mix(in srgb,var(--pd-line) 80%,transparent);overflow:hidden}
+.pd-prog i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--c,#1d4ed8),color-mix(in srgb,var(--c,#1d4ed8) 55%,#fff))}
+.pd-open{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 12px;border-radius:12px;font:600 12.5px var(--pd-body);color:#fff;text-decoration:none;background:linear-gradient(135deg,var(--c,var(--pr-a,#1d4ed8)),var(--pr-b,#3b82f6))}
+.pd-open:hover{filter:brightness(1.06)}
+.pd-open:focus-visible{outline:2px solid var(--pr-a,#1d4ed8);outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="pd-wrap">
 
-  <header class="pd-top">
-    <div class="pd-brand">
-      <span class="pd-mark"><i class="fas fa-layer-group"></i></span>
-      <div><b>Prithvi Realcon</b><small>Pending · sheet change data</small></div>
-    </div>
-    <div class="pd-tools">
-      <span class="pd-clock" id="pdClock"></span>
-      <a class="pd-btn pd-back" href="home_page.html" aria-label="Back" title="Back"><i class="fas fa-arrow-left"></i></a>
-      <button class="pd-btn pd-close-panel" id="pdPanelClose" type="button" aria-label="Close"><i class="fas fa-xmark"></i></button>
-      <button class="pd-btn" id="pdTheme" type="button" aria-label="Change theme" title="Change theme"></button>
-          </div>
-  </header>
-
   <main>
     <div class="pd-hero">
       <div>
         <h1>Pending</h1>
-        <p>Latest change in each sheet, in one place.</p>
+        <p>Latest change in each sheet, in one place. AMM counts follow the date filter.</p>
       </div>
       <div class="pd-stats">
         <div><b id="stTotal">0</b><span>Sources</span></div>
@@ -1312,6 +1321,7 @@ html.pd-panel .pd-bar{margin-top:14px}
         <div><b id="stLate">0</b><span>Pending</span></div>
       </div>
     </div>
+
     <div class="pd-bar">
       <nav class="pd-tabs" id="pdTabs" role="tablist" aria-label="Sections"></nav>
       <label class="pd-sort"><span>Sort</span>
@@ -1322,12 +1332,19 @@ html.pd-panel .pd-bar{margin-top:14px}
         </select>
       </label>
     </div>
+
+    <div class="pd-filter" id="pdFilter" hidden>
+      <label>Month <select id="fMonth" aria-label="Month"></select></label>
+      <label>Start date <input type="date" id="fFrom" aria-label="Start date"></label>
+      <label>End date <input type="date" id="fTo" aria-label="End date"></label>
+      <button class="pd-btn" id="fClear" type="button">Show all dates</button>
+      <span class="pd-note" id="fNote"></span>
+    </div>
+
     <div id="pdSections"></div>
     <p class="pd-foot" id="pdStamp">Loading…</p>
   </main>
 </div>
-
-
 
 <script>
 (function () {
@@ -1345,34 +1362,70 @@ html.pd-panel .pd-bar{margin-top:14px}
 
   /* ================= GROUPS ================= */
   var GROUPS = [
-    { id: 'amm',   title: 'AMM',        hint: 'Party wise',           icon: 'fa-industry',          c: '#1d4ed8' },
-    { id: 'rcr',   title: 'RCR',        hint: 'Last Excel upload',    icon: 'fa-train',             c: '#0f8a6a' },
-    { id: 'daily', title: 'Daily Rake', hint: 'Last data filled',     icon: 'fa-calendar-check',    c: '#c2410c' },
-    { id: 'coal',  title: 'Coal India', hint: 'Dispatch dashboard',   icon: 'fa-chart-column',      c: '#7c3aed' },
-    { id: 'odr',   title: 'ODR',        hint: 'Last Excel upload',    icon: 'fa-file-excel',        c: '#be185d' }
+    { id: 'amm',   title: 'AMM',        hint: 'Filtered by date',    icon: 'fa-industry',        c: '#1d4ed8' },
+    { id: 'rcr',   title: 'RCR',        hint: 'Last Excel upload',   icon: 'fa-train',           c: '#0f8a6a' },
+    { id: 'ksk',   title: 'KSK',        hint: 'Last Excel upload',   icon: 'fa-warehouse',       c: '#0e7490' },
+    { id: 'daily', title: 'Daily Rake', hint: 'Today\'s loading',    icon: 'fa-calendar-check',  c: '#c2410c' },
+    { id: 'coal',  title: 'Coal India', hint: 'SECL dispatch',       icon: 'fa-chart-column',    c: '#7c3aed' },
+    { id: 'odr',   title: 'ODR',        hint: 'Last Excel upload',   icon: 'fa-file-excel',      c: '#be185d' }
   ];
 
   /* ================= CARDS =================
-     cols  = date columns tried in order (first one that exists is used)
-     kind  = 'upload' (Excel upload date) or 'entry' (last data filled)
-     detail = adds the "Last rake · Recv / Rake 2" expander */
-  var ITEMS = [
-    { g: 'amm',   name: 'Gujarat',            src: 'pycm', table: 'gujarat_rake_records', cols: ['date', 'rake_date', 'created_at'], kind: 'entry',  detail: true },
-    { g: 'amm',   name: 'HZL',                src: 'pycm', table: 'hzl_rake_records',     cols: ['date', 'rake_date', 'created_at'], kind: 'entry',  detail: true },
-    { g: 'amm',   name: 'NALCO',              src: 'gced', table: 'nalco_rake_records',   cols: ['date', 'created_at'],             kind: 'entry',  detail: true },
-    { g: 'amm',   name: 'PJPB',               src: 'pycm', table: 'pjpb_mis_imports',     cols: ['imported_at', 'created_at'],      kind: 'upload' },
-    { g: 'amm',   name: 'BALCO',              src: 'gced', table: 'dashboard',            cols: ['updated_at'],                     kind: 'upload' },
-    { g: 'rcr',   name: 'HZL',                src: 'gced', table: 'hzl_do',               cols: ['updated_at'],                     kind: 'upload' },
-    { g: 'rcr',   name: 'Jhabua',             src: 'lfls', table: 'jhabua_sub_group',     cols: ['updated_at', 'created_at'],       kind: 'upload' },
-    { g: 'daily', name: 'Daily Rake Loading', src: 'jzkr', table: 'amm_daily_entries',    cols: ['report_date'],                    kind: 'entry' },
-    { g: 'coal',  name: 'Dispatch Dashboard', src: 'jzkr', table: 'dispatch_entries',     cols: ['uploaded_at', 'created_at', 'entry_date'], kind: 'upload' },
-    { g: 'odr',   name: 'HZL ODR',            src: 'jzkr', table: 'HZL_ODR',              cols: ['uploaded_at', 'created_at'],      kind: 'upload' },
-    { g: 'odr',   name: 'NALCO ODR',          src: 'jzkr', table: 'NALCO_ODR',            cols: ['uploaded_at', 'created_at'],      kind: 'upload' }
-  ];
+     kind 'amm'   party AMM: total rakes inside the date filter, empty-column counts (pending),
+                  optional latest upload (PJPB, BALCO)
+     kind 'up'    latest Excel upload; cols = date columns tried in order (first that exists is used)
+     kind 'daily' today's loading from amm_daily_entries (sum of each party's d)
+     kind 'secl'  SECL last rake date (dispatch_entries.entry_date) + latest upload
+     pend.col     a row counts as pending when that column is empty (null) */
+  var CARDS = [
+    { id: 'gujarat', g: 'amm', kind: 'amm', name: 'Gujarat AMM', src: 'pycm', table: 'gujarat_rake_records', dcol: 'date',
+      href: 'gujarat_dashboard.html', open: 'Open Gujarat AMM',
+      pend: [
+        { label: 'Quality pending',   note: 'Empty GCV ARB column',                 col: 'gcv_arb' },
+        { label: 'Coal bill pending', note: 'Empty Underload paid by SECL column',  col: 'ul_paid_secl' }
+      ] },
+    { id: 'hzl-amm', g: 'amm', kind: 'amm', name: 'HZL AMM', src: 'pycm', table: 'hzl_rake_records', dcol: 'date',
+      href: 'hzl_dashboard.html', open: 'Open HZL AMM',
+      pend: [
+        { label: 'Recv wt pending',   note: 'Empty received wt column',  col: 'recv_wt' },
+        { label: 'Quality pending',   note: 'Empty GCV ARB column',      col: 'gcv_arb' }
+      ] },
+    { id: 'nalco-amm', g: 'amm', kind: 'amm', name: 'NALCO (NLOD) AMM', src: 'gced', table: 'nalco_rake_records', dcol: 'date',
+      href: 'nalco_dashboard.html', open: 'Open NALCO AMM',
+      pend: [
+        { label: 'Recv pending', note: 'Empty recv column', col: 'recv_wt' }
+      ] },
+    { id: 'pjpb-amm', href: 'pjpb_dashboard.html', open: 'Open PJPB', g: 'amm', kind: 'amm', name: 'PJPB', src: 'pycm', table: 'pjpb_mis_rows', dcol: 'loading_date',
+      pend: [],
+      up: { src: 'pycm', table: 'pjpb_mis_imports', cols: ['imported_at', 'created_at'] } },
+    { id: 'balco-amm', href: 'balco.html', open: 'Open BALCO', g: 'amm', kind: 'amm', name: 'BALCO', src: 'gced', table: 'mis_rake_log', dcol: 'rake_date',
+      extra: [['rr_number', 'not.is.null']],
+      pend: [],
+      up: { src: 'gced', table: 'dashboard', cols: ['updated_at'] } },
 
-  var STATE = [];   // one entry per ITEMS index
+    { id: 'jhabua-rcr', href: 'jhabua_sub_group.html', open: 'Open Jhabua RCR', g: 'rcr', kind: 'up', name: 'Jhabua / PJPB RCR', src: 'lfls', table: 'jhabua_sub_group', cols: ['updated_at', 'created_at'] },
+    { id: 'hzl-rcr', href: 'hzl_rcr.html', open: 'Open HZL RCR', g: 'rcr', kind: 'up', name: 'HZL RCR', sub: 'Excel import', src: 'gced', table: 'hzl_movements', cols: ['created_at'], filters: [['source', 'eq.EXCEL']] },
+
+    { id: 'ksk-disp', href: 'ksk_dashboard.html', open: 'Open KSK', g: 'ksk', kind: 'up', name: 'Dispatch', sub: 'Multi upload',  src: 'lfls', table: 'ksk_multi_upload_rows', cols: ['uploaded_at', 'created_at'] },
+    { id: 'ksk-do', href: 'ksk_dashboard.html', open: 'Open KSK',   g: 'ksk', kind: 'up', name: 'D.O. details', sub: 'Single upload', src: 'lfls', table: 'ksk_sheet_rows',      cols: ['uploaded_at', 'created_at'] },
+
+    { id: 'daily', href: 'daily_rake_loading.html', open: 'Open Daily Rake', g: 'daily', kind: 'daily', name: 'Daily Rake Loading', src: 'jzkr', table: 'amm_daily_entries' },
+
+    { id: 'secl', href: 'dispatch_dashboard.html', open: 'Open Dispatch', g: 'coal', kind: 'secl', name: 'SECL dispatch', src: 'jzkr', table: 'dispatch_entries', cols: ['uploaded_at', 'created_at'] },
+
+    { id: 'hzl-odr', href: 'hzl_odr.html', open: 'Open HZL ODR',   g: 'odr', kind: 'up', name: 'HZL ODR',   src: 'jzkr', table: 'HZL_ODR',   cols: ['uploaded_at', 'created_at'] },
+    { id: 'nalco-odr', href: 'nlod_odr.html', open: 'Open NALCO ODR', g: 'odr', kind: 'up', name: 'NALCO ODR', src: 'jzkr', table: 'NALCO_ODR', cols: ['uploaded_at', 'created_at'] }
+  ];
+  CARDS.forEach(function (c, i) { c.seq = i; });
+
+  var STATE = {};                                   // card id -> { m: model } | { err: message }
+  var TAB = 'amm', SORT = 'new';
+  var FILTER = { month: '', from: '', to: '' };     // month: 'YYYY-MM' | 'all' | '' (custom range)
+  var TONE_TXT = { ok: 'Current', warn: 'Due', late: 'Pending', mute: 'No date' };
+
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+  var pad2 = function (n) { return String(n).padStart(2, '0'); };
 
   /* ================= dates ================= */
   function toDay(v) {
@@ -1383,111 +1436,228 @@ html.pd-panel .pd-bar{margin-top:14px}
     var x = new Date(v); if (isNaN(x)) return null;
     return new Date(x.getFullYear(), x.getMonth(), x.getDate());
   }
+  function rawDate(raw) {
+    if (!raw) return null;
+    var x = /^\d{4}-\d{2}-\d{2}$/.test(String(raw)) ? toDay(raw) : new Date(raw);
+    return x && !isNaN(x) ? x : null;
+  }
   function dayDiff(d) {
     var t = new Date(); var today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
     return Math.round((today - d) / 864e5);
   }
+  function ageOf(raw) { var x = rawDate(raw); return x ? dayDiff(toDay(x)) : null; }
   function fmtDay(d) { return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
-  function agoText(n) { return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n + ' days ago'; }
   function tone(n) { return n == null ? 'mute' : n <= 1 ? 'ok' : n <= 3 ? 'warn' : 'late'; }
-  var TONE_TXT = { ok: 'Current', warn: 'Due', late: 'Pending', mute: 'No date' };
+  function todayISO() { var t = new Date(); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); }
+  function curYM() { var t = new Date(); return t.getFullYear() + '-' + pad2(t.getMonth() + 1); }
+  function monthName(ym) { var p = ym.split('-').map(Number); return new Date(p[0], p[1] - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }); }
+
+  // Today / Yesterday / date
+  function whenDay(raw) {
+    var x = rawDate(raw); if (!x) return null;
+    var d = toDay(x), n = dayDiff(d);
+    return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : fmtDay(d);
+  }
+  function whenTime(raw) {
+    var x = rawDate(raw);
+    if (!x || String(raw).indexOf('T') < 0) return '';
+    return x.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+  function whenFull(raw) {
+    var d = whenDay(raw); if (!d) return null;
+    var t = whenTime(raw); return t ? d + ' · ' + t : d;
+  }
 
   /* ================= data ================= */
-  function sbGet(src, table, order) {
-    var s = SRC[src];
-    var p = new URLSearchParams({ select: '*', limit: '1' });
-    if (order) p.set('order', order + '.desc.nullslast');
-    return fetch(s.url + '/rest/v1/' + encodeURIComponent(table) + '?' + p.toString(), {
-      headers: { apikey: s.key, Authorization: 'Bearer ' + s.key, Accept: 'application/json' }
-    }).then(function (r) {
-      if (!r.ok) return r.text().then(function (t) {
-        var m = ''; try { var j = JSON.parse(t); m = j.message || j.hint || ''; } catch (e) { m = t; }
-        throw new Error(r.status + (m ? ' · ' + m : ''));
-      });
-      return r.json();
+  function baseUrl(src, table) { return SRC[src].url + '/rest/v1/' + encodeURIComponent(table); }
+  function headers(src, extra) {
+    var h = { apikey: SRC[src].key, Authorization: 'Bearer ' + SRC[src].key, Accept: 'application/json' };
+    if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+    return h;
+  }
+  function failed(r) {
+    return r.text().then(function (t) {
+      var m = ''; try { var j = JSON.parse(t); m = j.message || j.hint || ''; } catch (e) { m = t; }
+      throw new Error(r.status + (m ? ' · ' + m : ''));
     });
   }
-  function loadItem(it) {
-    var lastErr = null, i = 0;
+  // Latest row (ordered by `order` when given). filters = [[key, PostgREST value], ...]
+  function sbLatest(src, table, order, filters) {
+    var p = new URLSearchParams({ select: '*', limit: '1' });
+    if (order) p.set('order', order + '.desc.nullslast');
+    (filters || []).forEach(function (f) { p.append(f[0], f[1]); });
+    return fetch(baseUrl(src, table) + '?' + p.toString(), { headers: headers(src) })
+      .then(function (r) { return r.ok ? r.json() : failed(r); });
+  }
+  // Exact row count from Content-Range (limit=1 keeps the body tiny)
+  function sbCount(src, table, filters) {
+    var p = new URLSearchParams({ select: '*', limit: '1' });
+    filters.forEach(function (f) { p.append(f[0], f[1]); });
+    return fetch(baseUrl(src, table) + '?' + p.toString(), { headers: headers(src, { Prefer: 'count=exact' }) })
+      .then(function (r) {
+        if (!r.ok) return failed(r);
+        var n = parseInt((r.headers.get('Content-Range') || '').split('/')[1], 10);
+        if (isNaN(n)) throw new Error('Row count not returned');
+        return n;
+      });
+  }
+  // Latest value of the first date column that exists
+  function loadLatest(src, table, cols, filters) {
+    var i = 0, lastErr = null;
     function tryCol() {
-      if (i >= it.cols.length) {
+      if (i >= cols.length) {
         // no date column worked: at least confirm the table is reachable
-        return sbGet(it.src, it.table, null).then(function (rows) {
-          return { col: null, row: rows[0] || null, err: null, noDate: true };
-        }, function (e) { return { col: null, row: null, err: (lastErr || e).message }; });
+        return sbLatest(src, table, null, filters).then(function () {
+          return { col: null, raw: null, noDate: true };
+        }, function (e) { return { err: (lastErr || e).message }; });
       }
-      var col = it.cols[i++];
-      return sbGet(it.src, it.table, col).then(function (rows) {
-        return { col: col, row: rows[0] || null, err: null };
+      var col = cols[i++];
+      return sbLatest(src, table, col, filters).then(function (rows) {
+        return { col: col, raw: rows[0] ? rows[0][col] : null };
       }, function (e) { lastErr = e; return tryCol(); });
     }
     return tryCol();
   }
-
-  /* ================= render ================= */
-  function view(st) {
-    var raw = st.col && st.row ? st.row[st.col] : null;
-    var d = toDay(raw);
-    return { d: d, n: d ? dayDiff(d) : null, raw: raw, col: st.col, row: st.row, noDate: !st.col };
+  function dateFilters(col) {
+    var parts = [];
+    if (FILTER.from) parts.push(col + '.gte.' + FILTER.from);
+    if (FILTER.to) parts.push(col + '.lte.' + FILTER.to);
+    return parts.length ? [['and', '(' + parts.join(',') + ')']] : [];
   }
-  function pick(row, keys) {
-    for (var k = 0; k < keys.length; k++) { var v = row && row[keys[k]]; if (v != null && v !== '') return v; }
+  function loadAmm(c) {
+    var base = dateFilters(c.dcol).concat(c.extra || []);
+    var jobs = [sbCount(c.src, c.table, base)].concat(c.pend.map(function (p) {
+      return sbCount(c.src, c.table, base.concat([[p.col, 'is.null']]));
+    }));
+    return Promise.all(jobs).then(function (n) {
+      var total = n[0];
+      return {
+        total: total,
+        pend: c.pend.map(function (p, i) {
+          var k = n[i + 1];
+          return { label: p.label, note: p.note, n: k, pct: total ? Math.round(k / total * 100) : 0 };
+        })
+      };
+    });
+  }
+  function loadCard(c) {
+    var job;
+    if (c.kind === 'amm') {
+      job = Promise.all([loadAmm(c), c.up ? loadLatest(c.up.src, c.up.table, c.up.cols) : null])
+        .then(function (r) { return { amm: r[0], up: r[1] }; });
+    } else if (c.kind === 'up') {
+      job = loadLatest(c.src, c.table, c.cols, c.filters).then(function (u) { return { up: u }; });
+    } else if (c.kind === 'daily') {
+      job = sbLatest(c.src, c.table, 'report_date').then(function (rows) {
+        var row = rows[0];
+        if (!row) return { empty: true };
+        var isToday = String(row.report_date).slice(0, 10) === todayISO();
+        var total = 0;
+        if (row.entries) Object.keys(row.entries).forEach(function (k) {
+          var e = row.entries[k];
+          if (e && e.d != null && e.d !== '') total += Number(e.d) || 0;
+        });
+        return { empty: false, reportDate: row.report_date, updated: row.updated_at, isToday: isToday, total: total };
+      });
+    } else if (c.kind === 'secl') {
+      job = Promise.all([
+        sbLatest(c.src, c.table, 'entry_date', [['subsidiary', 'eq.SECL']]),
+        loadLatest(c.src, c.table, c.cols)
+      ]).then(function (r) {
+        return { last: r[0][0] ? r[0][0].entry_date : null, up: r[1] };
+      });
+    }
+    return job.then(function (m) { return { m: m }; }, function (e) { return { err: e.message || String(e) }; });
+  }
+
+  /* ================= tone + card model ================= */
+  function upText(u) {
+    if (!u) return '—';
+    if (u.err) return u.err;
+    return whenFull(u.raw) || (u.noDate ? 'No date column' : 'No rows yet');
+  }
+  function mainRaw(c, st) {
+    if (!st || st.err) return null;
+    var m = st.m;
+    if (c.kind === 'up') return m.up ? m.up.raw : null;
+    if (c.kind === 'daily') return m.updated || null;
+    if (c.kind === 'secl') return m.last || null;
     return null;
   }
-  function prettyKey(k) { return k.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
-  function valText(v) {
-    if (v == null || v === '') return '—';
-    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) { var d = toDay(v); return d ? fmtDay(d) : v; }
-    return String(v);
+  function toneOf(c) {
+    var st = STATE[c.id];
+    if (!st) return null;
+    if (st.err) return 'late';
+    if (c.kind === 'amm') return null;
+    if (c.kind === 'up' && st.m.up && st.m.up.err) return 'late';
+    return tone(ageOf(mainRaw(c, st)));
+  }
+  function keyOf(c) { var x = rawDate(mainRaw(c, STATE[c.id])); return x ? x.getTime() : null; }
+  function groupColor(id) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === id) return GROUPS[i].c; return '#1d4ed8'; }
+  function pillHTML(t) { return t ? '<span class="pd-status ' + t + '"><i></i>' + TONE_TXT[t] + '</span>' : ''; }
+
+  function rangeLabel() {
+    if (!FILTER.from && !FILTER.to) return 'All dates';
+    if (FILTER.month && FILTER.month !== 'all') return monthName(FILTER.month);
+    return (FILTER.from ? fmtDay(toDay(FILTER.from)) : 'start') + ' to ' + (FILTER.to ? fmtDay(toDay(FILTER.to)) : 'onwards');
   }
 
-  function cardHTML(it, st, i) {
+  function openBtn(c) {
+    return c.href ? '<a class="pd-open" href="' + esc(c.href) + '"><i class="fas fa-arrow-up-right-from-square"></i>' + esc(c.open) + '</a>' : '';
+  }
+  function cardHTML(c, st, i) {
+    var color = groupColor(c.g);
     if (!st) return '<article class="pd-card pd-skel" style="--i:' + i + '"></article>';
     if (st.err) {
       return '<article class="pd-card" style="--i:' + i + ';--c:#dc2626">' +
-        '<div class="pd-card-top"><span class="pd-name">' + esc(it.name) + '</span><span class="pd-status late"><i></i>Error</span></div>' +
+        '<div class="pd-card-top"><span class="pd-name">' + esc(c.name) + '</span><span class="pd-status late"><i></i>Error</span></div>' +
         '<div class="pd-err"><i class="fas fa-circle-exclamation"></i><span>' + esc(st.err) + '</span></div>' +
-        '<div class="pd-src">' + esc(it.table) + '</div></article>';
+        '<div class="pd-src">' + esc(c.table) + '</div></article>';
     }
-    var v = view(st);
-    var kindTxt = it.kind === 'upload' ? 'Excel upload' : 'Last data filled';
-    var t = v.noDate ? 'mute' : tone(v.n);
-    var dateTxt = v.d ? fmtDay(v.d) : (v.noDate ? 'No date column' : 'No rows yet');
-    var timeTxt = (v.raw && String(v.raw).indexOf('T') > -1) ? ' · ' + new Date(v.raw).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
-    var sub = v.d ? kindTxt + ' · ' + agoText(v.n) + timeTxt
-                  : (v.noDate ? 'Add an uploaded_at column to show the upload date' : kindTxt);
+    var m = st.m, body = '', pill = '';
 
-    var detail = '';
-    if (it.detail && v.row) {
-      var lastRake = pick(v.row, ['rake_no', 'rake_number', 'rake', 'rr_no', 'sr_no']);
-      var recv = Object.keys(v.row).filter(function (k) {
-        return k !== v.col && /recv|rake.?2/i.test(k) && v.row[k] != null && v.row[k] !== '';
-      }).map(function (k) { return [prettyKey(k), valText(v.row[k])]; });
-      if (!recv.length) recv = [['Recv / Rake 2', '—']];
-      var rows = [['Record date', dateTxt], ['Last rake', valText(lastRake)]].concat(recv);
-      detail = '<button class="pd-more" type="button" data-more="' + i + '" aria-expanded="false"><i class="fas fa-chevron-down"></i>Last rake · Recv / Rake 2</button>' +
-        '<div class="pd-inner" id="pd-in-' + i + '" hidden>' +
-        rows.map(function (r) { return '<div class="pd-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('') +
-        '</div>';
+    if (c.kind === 'amm') {
+      pill = '<span class="pd-status mute"><i></i>' + esc(rangeLabel()) + '</span>';
+      body = '<div class="pd-big"><b>' + m.amm.total + '</b><span>Total rakes</span></div>' +
+        m.amm.pend.map(function (p) {
+          return '<div class="pd-metric"><div class="pd-metric-top"><span>' + esc(p.label) + '</span>' +
+            '<b>' + p.n + ' / ' + m.amm.total + '<em>' + p.pct + '%</em></b></div>' +
+            '<div class="pd-prog"><i style="width:' + p.pct + '%"></i></div>' +
+            '<small>' + esc(p.note) + '</small></div>';
+        }).join('') +
+        (m.up ? '<div class="pd-row"><span>Last Excel upload</span><b>' + esc(upText(m.up)) + '</b></div>' : '') ;
+    } else if (c.kind === 'up') {
+      var u = m.up, d = u.err ? null : whenDay(u.raw);
+      var sub = u.err ? u.err
+        : (!d && u.noDate) ? 'Add an uploaded_at column to show the upload date'
+        : (c.sub ? c.sub + ' · ' : '') + 'Excel upload' + (d && whenTime(u.raw) ? ' · ' + whenTime(u.raw) : '');
+      body = '<div class="pd-date">' + esc(d || (u.err ? '—' : u.noDate ? 'No date column' : 'No rows yet')) + '</div>' +
+        '<div class="pd-sub">' + esc(sub) + '</div>';
+    } else if (c.kind === 'daily') {
+      body = m.empty ? '<div class="pd-sub">No daily entries saved yet</div>'
+        : '<div class="pd-big"><b>' + m.total + '</b><span>Today\'s total rakes</span></div>' +
+          '' +
+          '<div class="pd-row"><span>Updated</span><b>' + esc(whenFull(m.updated) || '—') + '</b></div>' +
+          '<div class="pd-row"><span>Report date</span><b>' + esc(whenDay(m.reportDate) || '—') + '</b></div>';
+    } else if (c.kind === 'secl') {
+      body = '<div class="pd-date">' + esc(whenDay(m.last) || 'No SECL rake yet') + '</div>' +
+        '<div class="pd-sub">SECL last rake date</div>' +
+        '<div class="pd-row"><span>Excel upload</span><b>' + esc(upText(m.up)) + '</b></div>';
     }
 
-    return '<article class="pd-card" style="--i:' + i + ';--c:' + groupColor(it.g) + '">' +
-      '<div class="pd-card-top"><span class="pd-name">' + esc(it.name) + '</span>' +
-      '<span class="pd-status ' + t + '"><i></i>' + TONE_TXT[t] + '</span></div>' +
-      '<div class="pd-date">' + esc(dateTxt) + '</div>' +
-      '<div class="pd-sub">' + esc(sub) + '</div>' +
-      '<div class="pd-src">' + esc(it.table) + ' · ' + esc(v.col || 'no date column') + '</div>' +
-      detail + '</article>';
+    return '<article class="pd-card" style="--i:' + i + ';--c:' + color + '">' +
+      '<div class="pd-card-top"><span class="pd-name">' + esc(c.name) + '</span>' +
+      (c.kind === 'amm' ? pill : pillHTML(toneOf(c))) + '</div>' +
+      body + openBtn(c) +
+      '<div class="pd-src">' + esc(c.table) + (c.dcol ? ' · ' + esc(c.dcol) : '') + '</div></article>';
   }
-  function groupColor(id) { for (var g of GROUPS) if (g.id === id) return g.c; return '#1d4ed8'; }
 
-  var TAB = 'all', SORT = 'new';
-  function sortIdx(list) {
-    function key(i) { var st = STATE[i]; if (!st || st.err) return null; var v = view(st); return v.d ? v.d.getTime() : null; }
+  /* ================= render ================= */
+  function sortCards(list) {
     return list.slice().sort(function (a, b) {
-      if (SORT === 'name') return ITEMS[a].name.localeCompare(ITEMS[b].name);
-      var ka = key(a), kb = key(b);
-      if (ka == null && kb == null) return a - b;
+      if (SORT === 'name') return a.name.localeCompare(b.name);
+      var ka = keyOf(a), kb = keyOf(b);
+      if (ka == null && kb == null) return a.seq - b.seq;
       if (ka == null) return 1;
       if (kb == null) return -1;
       return SORT === 'old' ? ka - kb : kb - ka;
@@ -1496,9 +1666,9 @@ html.pd-panel .pd-bar{margin-top:14px}
   function renderAll() {
     var html = '';
     GROUPS.forEach(function (g) {
-      if (TAB !== 'all' && TAB !== g.id) return;
-      var idx = ITEMS.map(function (it, i) { return i; }).filter(function (i) { return ITEMS[i].g === g.id; });
-      var cards = sortIdx(idx).map(function (i) { return cardHTML(ITEMS[i], STATE[i], i); }).join('');
+      if (TAB !== g.id) return;
+      var list = sortCards(CARDS.filter(function (c) { return c.g === g.id; }));
+      var cards = list.map(function (c) { return cardHTML(c, STATE[c.id], c.seq); }).join('');
       html += '<section class="pd-sec" style="--c:' + g.c + '">' +
         '<div class="pd-sec-head"><span class="pd-sec-ico"><i class="fas ' + g.icon + '"></i></span>' +
         '<h2>' + esc(g.title) + '</h2><span class="pd-pill">' + esc(g.hint) + '</span></div>' +
@@ -1509,28 +1679,78 @@ html.pd-panel .pd-bar{margin-top:14px}
       var on = t.getAttribute('data-tab') === TAB;
       t.classList.toggle('on', on); t.setAttribute('aria-selected', String(on));
     });
+    $('#pdFilter').hidden = TAB !== 'amm';
+    updateFilterNote();
     updateStats();
+  }
+  function updateFilterNote() {
+    var bad = FILTER.from && FILTER.to && FILTER.from > FILTER.to;
+    $('#fNote').textContent = bad ? 'Start date is after end date' : 'Showing ' + rangeLabel();
   }
   function updateStats() {
     var ok = 0, late = 0;
-    ITEMS.forEach(function (it, i) {
-      var st = STATE[i]; if (!st || st.err) { late++; return; }
-      var v = view(st); if (v.noDate || v.n == null) { late++; return; }
-      if (tone(v.n) === 'ok') ok++; else if (tone(v.n) === 'late') late++;
+    CARDS.forEach(function (c) {
+      var t = toneOf(c);
+      if (t === 'ok') ok++; else if (t === 'late' || t === 'mute') late++;
     });
-    $('#stTotal').textContent = ITEMS.length;
+    $('#stTotal').textContent = CARDS.length;
     $('#stOk').textContent = ok;
     $('#stLate').textContent = late;
   }
 
+  /* ================= loads ================= */
+  // Non-AMM cards (independent of the date filter)
   function load() {
-    if (!STATE.length) { renderAll(); }
-    return Promise.all(ITEMS.map(loadItem)).then(function (res) {
-      STATE = res;
+    var list = CARDS.filter(function (c) { return c.kind !== 'amm'; });
+    return Promise.all(list.map(loadCard)).then(function (res) {
+      list.forEach(function (c, i) { STATE[c.id] = res[i]; });
       renderAll();
       $('#pdStamp').textContent = 'Updated ' + new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
     });
   }
+  // AMM cards: re-run whenever the date filter changes
+  var AMM_GEN = 0;
+  function refreshAmm() {
+    var g = ++AMM_GEN, list = CARDS.filter(function (c) { return c.kind === 'amm'; });
+    $('#fNote').textContent = 'Updating…';
+    return Promise.all(list.map(loadCard)).then(function (res) {
+      if (g !== AMM_GEN) return;
+      list.forEach(function (c, i) { STATE[c.id] = res[i]; });
+      renderAll();
+    });
+  }
+
+  /* ================= filter ================= */
+  function setMonth(ym) {
+    var p = ym.split('-').map(Number);
+    FILTER.month = ym;
+    FILTER.from = p[0] + '-' + pad2(p[1]) + '-01';
+    FILTER.to = p[0] + '-' + pad2(p[1]) + '-' + pad2(new Date(p[0], p[1], 0).getDate());
+  }
+  function buildMonthOptions() {
+    var now = new Date(), html = '<option value="all">All dates</option>';
+    for (var i = 0; i < 24; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      var v = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+      html += '<option value="' + v + '">' + monthName(v) + '</option>';
+    }
+    $('#fMonth').innerHTML = html + '<option value="">Custom range</option>';
+  }
+  function syncFilterUI() {
+    $('#fMonth').value = FILTER.month || '';
+    $('#fFrom').value = FILTER.from || '';
+    $('#fTo').value = FILTER.to || '';
+  }
+  $('#fMonth').addEventListener('change', function (e) {
+    var v = e.target.value;
+    if (v === 'all') { FILTER.month = 'all'; FILTER.from = ''; FILTER.to = ''; }
+    else if (v) setMonth(v);
+    else FILTER.month = '';
+    syncFilterUI(); refreshAmm();
+  });
+  $('#fFrom').addEventListener('change', function (e) { FILTER.month = ''; FILTER.from = e.target.value; syncFilterUI(); refreshAmm(); });
+  $('#fTo').addEventListener('change', function (e) { FILTER.month = ''; FILTER.to = e.target.value; syncFilterUI(); refreshAmm(); });
+  $('#fClear').addEventListener('click', function () { FILTER.month = 'all'; FILTER.from = ''; FILTER.to = ''; syncFilterUI(); refreshAmm(); });
 
   /* ================= theme + clock ================= */
   function getMode() {
@@ -1541,34 +1761,16 @@ html.pd-panel .pd-bar{margin-top:14px}
   function applyMode(m) {
     document.documentElement.setAttribute('data-pm', m);
     try { localStorage.setItem('pend-mode', m); } catch (e) {}
-    $('#pdTheme').innerHTML = m === 'dark' ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
-  }
-  function tick() {
-    $('#pdClock').textContent = new Date().toLocaleString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    var tb = $('#pdTheme'); if (tb) tb.innerHTML = m === 'dark' ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
   }
 
   /* ================= events ================= */
-  document.addEventListener('click', function (e) {
-    var m = e.target.closest('[data-more]');
-    if (m) {
-      var box = document.getElementById('pd-in-' + m.getAttribute('data-more'));
-      box.hidden = !box.hidden;
-      m.classList.toggle('open', !box.hidden);
-      m.setAttribute('aria-expanded', String(!box.hidden));
-    }
-  });
-  $('#pdTheme').addEventListener('click', function () {
-    applyMode(document.documentElement.getAttribute('data-pm') === 'dark' ? 'light' : 'dark');
-  });
-
   function askClose() {
     if (IN_PANEL && window.parent !== window) window.parent.postMessage({ type: 'pending-close' }, location.origin);
   }
-  $('#pdPanelClose').addEventListener('click', askClose);
   if (IN_PANEL) document.addEventListener('keydown', function (e) { if (e.key === 'Escape') askClose(); });
 
-  $('#pdTabs').innerHTML = '<button class="pd-tab on" type="button" role="tab" data-tab="all">All</button>' +
-    GROUPS.map(function (g) { return '<button class="pd-tab" type="button" role="tab" data-tab="' + g.id + '">' + esc(g.title) + '</button>'; }).join('');
+  $('#pdTabs').innerHTML = GROUPS.map(function (g) { return '<button class="pd-tab" type="button" role="tab" data-tab="' + g.id + '">' + esc(g.title) + '</button>'; }).join('');
   $('#pdTabs').addEventListener('click', function (e) {
     var t = e.target.closest('.pd-tab'); if (!t) return;
     TAB = t.getAttribute('data-tab'); renderAll();
@@ -1577,9 +1779,13 @@ html.pd-panel .pd-bar{margin-top:14px}
 
   /* ================= start ================= */
   applyMode(getMode());
-  tick(); setInterval(tick, 30000);
+  setMonth(curYM());
+  buildMonthOptions();
+  syncFilterUI();
+  renderAll();
   load();
-  setInterval(load, 5 * 60 * 1000);
+  refreshAmm();
+  setInterval(function () { load(); refreshAmm(); }, 5 * 60 * 1000);
 })();
 </script>
 </body>
