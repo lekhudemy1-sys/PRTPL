@@ -1364,7 +1364,6 @@ html.pd-panel .pd-bar{margin-top:14px}
   var GROUPS = [
     { id: 'amm',   title: 'AMM',        hint: 'Filtered by date',    icon: 'fa-industry',        c: '#1d4ed8' },
     { id: 'rcr',   title: 'RCR',        hint: 'Last Excel upload',   icon: 'fa-train',           c: '#0f8a6a' },
-    { id: 'ksk',   title: 'KSK',        hint: 'Last Excel upload',   icon: 'fa-warehouse',       c: '#0e7490' },
     { id: 'daily', title: 'Daily Rake', hint: 'Today\'s loading',    icon: 'fa-calendar-check',  c: '#c2410c' },
     { id: 'coal',  title: 'Coal India', hint: 'SECL dispatch',       icon: 'fa-chart-column',    c: '#7c3aed' },
     { id: 'odr',   title: 'ODR',        hint: 'Last Excel upload',   icon: 'fa-file-excel',      c: '#be185d' }
@@ -1393,7 +1392,7 @@ html.pd-panel .pd-bar{margin-top:14px}
     { id: 'nalco-amm', g: 'amm', kind: 'amm', name: 'NALCO (NLOD) AMM', src: 'gced', table: 'nalco_rake_records', dcol: 'date',
       href: 'nalco_dashboard.html', open: 'Open NALCO AMM',
       pend: [
-        { label: 'Recv pending', note: 'Empty recv column', col: 'recv_wt' }
+        { label: 'Recv wt pending', note: 'Empty received wt column', col: 'recv_wt' }
       ] },
     { id: 'pjpb-amm', href: 'pjpb_dashboard.html', open: 'Open PJPB', g: 'amm', kind: 'amm', name: 'PJPB', src: 'pycm', table: 'pjpb_mis_rows', dcol: 'loading_date',
       pend: [],
@@ -1403,11 +1402,11 @@ html.pd-panel .pd-bar{margin-top:14px}
       pend: [],
       up: { src: 'gced', table: 'dashboard', cols: ['updated_at'] } },
 
-    { id: 'jhabua-rcr', href: 'jhabua_sub_group.html', open: 'Open Jhabua RCR', g: 'rcr', kind: 'up', name: 'Jhabua / PJPB RCR', src: 'lfls', table: 'jhabua_sub_group', cols: ['updated_at', 'created_at'] },
+    { id: 'jhabua-rcr', href: 'jhabua_sub_group.html', open: 'Open Jhabua RCR', g: 'rcr', kind: 'up', name: 'Jhabua RCR', sub: 'Excel upload', src: 'lfls', table: 'jhabua_rcr_uploads', cols: ['created_at'] },
     { id: 'hzl-rcr', href: 'hzl_rcr.html', open: 'Open HZL RCR', g: 'rcr', kind: 'up', name: 'HZL RCR', sub: 'Excel import', src: 'gced', table: 'hzl_movements', cols: ['created_at'], filters: [['source', 'eq.EXCEL']] },
 
-    { id: 'ksk-disp', href: 'ksk_dashboard.html', open: 'Open KSK', g: 'ksk', kind: 'up', name: 'Dispatch', sub: 'Multi upload',  src: 'lfls', table: 'ksk_multi_upload_rows', cols: ['uploaded_at', 'created_at'] },
-    { id: 'ksk-do', href: 'ksk_dashboard.html', open: 'Open KSK',   g: 'ksk', kind: 'up', name: 'D.O. details', sub: 'Single upload', src: 'lfls', table: 'ksk_sheet_rows',      cols: ['uploaded_at', 'created_at'] },
+    { id: 'ksk-disp', href: 'ksk_dashboard.html', open: 'Open KSK', g: 'rcr', kind: 'up', name: 'Dispatch', sub: 'Multi upload',  src: 'lfls', table: 'ksk_multi_upload_rows', cols: ['uploaded_at', 'created_at'] },
+    { id: 'ksk-do', href: 'ksk_dashboard.html', open: 'Open KSK',   g: 'rcr', kind: 'up', name: 'D.O. details', sub: 'Single upload', src: 'lfls', table: 'ksk_sheet_rows',      cols: ['uploaded_at', 'created_at'] },
 
     { id: 'daily', href: 'daily_rake_loading.html', open: 'Open Daily Rake', g: 'daily', kind: 'daily', name: 'Daily Rake Loading', src: 'jzkr', table: 'amm_daily_entries' },
 
