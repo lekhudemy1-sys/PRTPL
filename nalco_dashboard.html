@@ -80,7 +80,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 .tbl td{padding:.35rem .45rem;border-bottom:1px solid var(--line);text-align:center;font-weight:600;white-space:nowrap}.tbl tr:nth-child(even) td{background:var(--zebra)}
 .tbl td input{width:100%;min-width:6rem;border:1px solid var(--line);border-radius:8px;padding:.3rem .4rem;font:600 .8rem var(--body);text-align:center;background:#fff}
 .tbl td input[readonly]{background:#e6eef8}
-.tbl tr.dirty td{background:#fff6d6!important}.tbl tfoot td{background:var(--t);font-weight:800;position:sticky;bottom:0}
+.tbl tr.red-row td{background:#f8c9cf!important}.tbl tr.red-row td input{background:#f8c9cf;color:#7a0a1d}.tbl tr.dirty td{background:#fff6d6!important}.tbl tfoot td{background:var(--t);font-weight:800;position:sticky;bottom:0}
 .status{font-size:.85rem;font-weight:600;margin-top:.7rem;min-height:1.2em}.err{color:var(--neg)}.ok{color:#0c6b4a}
 .drop{border:2px dashed #9dc1ee;border-radius:16px;padding:1.6rem;text-align:center;background:#f4f9ff;cursor:pointer}.drop i{font-size:1.8rem;color:var(--navy2)}
 .lock{display:flex;align-items:center;justify-content:center;min-height:70vh}.lc{width:min(380px,92vw);text-align:center}.lc input{margin:.8rem 0;width:100%;border:1px solid var(--line);border-radius:11px;padding:.6rem;font-size:1rem;text-align:center;letter-spacing:.3em}
@@ -171,7 +171,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <div class="panel"><div class="drop" id="drop"><i class="fas fa-cloud-arrow-up"></i><p>Drop an .xlsx / .xls file here or click to browse</p><input type="file" id="file" accept=".xlsx,.xls" hidden></div>
 <div class="fg" style="margin-top:.8rem;max-width:320px"><div><label>Sheet</label><select id="sheet" class="field"></select></div></div><div class="status" id="us"></div></div>
 <div class="panel hidden" id="prev"><h2><i class="fas fa-eye"></i> Preview (<span id="pc">0</span> rows)</h2><div class="tw"><table class="tbl" id="pt"></table></div>
-<div class="tb" style="margin-top:.8rem"><button class="btn" id="imp"><i class="fas fa-database"></i> Save to database</button><span class="muted">Existing rows with the same Date + Sr No are updated, not duplicated.</span></div></div></section>
+<div class="tb" style="margin-top:.8rem"><span class="muted">Saves automatically when a file is opened. Existing rows with the same Date + Sr No are updated, not duplicated. Rows with red font in the Excel are marked red in the Records Log.</span></div></div></section>
 <section class="view" id="view-log"><div class="topbar"><div><h1>Records Log</h1><div class="period">Edit or delete saved rake records</div></div></div>
 <div class="panel"><div class="tb"><input class="field" id="ls" placeholder="Search RR no, siding, area..."><select class="field" id="lm"></select><select class="field" id="lmon" aria-label="Month"></select><button class="soft" id="lr"><i class="fas fa-rotate"></i> Reload</button><button class="btn" id="lsave"><i class="fas fa-floppy-disk"></i> Save All</button><span class="muted" id="lc2"></span></div>
 <div class="tw"><table class="tbl" id="lt2"></table></div><div class="status" id="lstat"></div></div></section>
@@ -303,10 +303,12 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
   </div>
 </div>
 
+<div class="mb hidden" id="uiDlg"><div class="modal" style="width:min(460px,94vw);max-height:none"><div class="mh"><h2 id="uiDlgTitle"></h2></div><div class="abody"><p id="uiDlgMsg" style="font-weight:600;line-height:1.5;white-space:pre-line"></p><div class="tb" style="justify-content:flex-end;margin-top:1.1rem"><button class="soft" id="uiDlgCancel">Cancel</button><button class="btn" id="uiDlgOk">OK</button></div></div></div></div>
 <div class="toast" id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const SB='https://gcedsyxvfmlyujhftiyf.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZWRzeXh2Zm1seXVqaGZ0aXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2Mjg5ODMsImV4cCI6MjExMDIwNDk4M30.QsFXFMT1zS62UIfdbgtpXJHEicCVglvXHqgvik5Q5Rk';
 const PASS='1234',RECS='nalco_rake_records',TGT='nalco_rake_targets',VAL='nalco_dashboard_values';
@@ -398,11 +400,12 @@ async function loadVals(periods){
  const keys=[...periods,'global',...periods.map(p=>'ovr-m:'+p)];
  const rows=unwrap(await db.from(VAL).select('period_key,field_key,field_value').in('period_key',keys));
  applyTT(null);   // built-in Tracker targets, replaced below by any saved ones
+ RED_ROWS=new Set();   // red record marks, replaced below by any saved ones
  periods.forEach(p=>{SET[p]={};OVR['ovr-m:'+p]={}});
  rows.forEach(r=>{const k=r.period_key,f=r.field_key,v=r.field_value;
   if(k==='global'){let j=null;try{j=JSON.parse(v)}catch(e){}
    if(f==='formulas'&&j)mergeF(j);if(f==='notice'&&j)NOTICE={on:!!j.on,text:String(j.text||'')};
-   if(f==='custom_cols'&&Array.isArray(j))CUSTOM_COLS=j;if(f==='tracker_targets'&&j)applyTT(j);if(f==='alert_cols'&&Array.isArray(j))ALERT_KEYS=j}
+   if(f==='custom_cols'&&Array.isArray(j))CUSTOM_COLS=j;if(f==='tracker_targets'&&j)applyTT(j);if(f==='red_rows'&&Array.isArray(j))RED_ROWS=new Set(j.map(String));if(f==='alert_cols'&&Array.isArray(j))ALERT_KEYS=j}
   else if(k.startsWith('ovr-m:')){if(isNum(v)&&OVR[k])OVR[k][f]=Number(v)}
   else if(SET[k])SET[k][f]=v});
  renderCustomEntry();renderCustomAdmin();fillNotice()}
@@ -506,21 +509,73 @@ function toDb(c,v){if(v===''||v==null)return null;const t=TYPE[c];if(t==='d')ret
 let wb=null,rows=[];
 $('drop').onclick=()=>$('file').click();$('file').onchange=e=>{if(e.target.files[0])readFile(e.target.files[0])};
 $('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0])};
-function readFile(f){const r=new FileReader();r.onload=e=>{try{wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:false});
- $('sheet').innerHTML=wb.SheetNames.map(n=>`<option>${esc(n)}</option>`).join('');$('sheet').value=wb.SheetNames.find(n=>/^mis$/i.test(n))||wb.SheetNames[0];loadSheet();setSt('us','Loaded '+f.name,'ok')}catch(x){setSt('us','Could not read file: '+x.message,'err')}};r.readAsArrayBuffer(f)}
+function readFile(f){const r=new FileReader();r.onload=async e=>{try{WB_BUF=e.target.result;UPLOAD_NAME=f.name;wb=XLSX.read(new Uint8Array(WB_BUF),{type:'array',cellDates:false});
+ $('sheet').innerHTML=wb.SheetNames.map(n=>`<option>${esc(n)}</option>`).join('');$('sheet').value=wb.SheetNames.find(n=>/^mis$/i.test(n))||wb.SheetNames[0];setSt('us','Loaded '+f.name,'ok');await loadSheet()}catch(x){setSt('us','Could not read file: '+x.message,'err')}};r.readAsArrayBuffer(f)}
 $('sheet').onchange=loadSheet;
-function loadSheet(){
- const aoa=XLSX.utils.sheet_to_json(wb.Sheets[$('sheet').value],{header:1,defval:'',raw:true});
+let WB_BUF=null,UPLOAD_NAME='',REDCELLS=new Set(),REDCHECK=false;
+async function loadSheet(){
+ const ws=wb.Sheets[$('sheet').value],rng=XLSX.utils.decode_range(ws['!ref']||'A1');
+ const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:true});
+ const rc=await redFontCells(WB_BUF,$('sheet').value);REDCHECK=rc!==null;REDCELLS=rc||new Set();
  const h=aoa.findIndex(r=>r.some(c=>norm(c)==='srno'));if(h<0){setSt('us','No "Sr No" header row found in this sheet','err');return}
  const map=aoa[h].map(x=>HMAP[norm(x)]||null);rows=[];
  for(let i=h+1;i<aoa.length;i++){const d={};map.forEach((c,j)=>{if(c)d[c]=toDb(c,aoa[i][j])});
   d.area=up(d.area).replace('TALCHAR','TALCHER');if(d.date&&AREAS.includes(d.area)&&d.sr_no!=null){d.ul_ch=null;d.ul_qty=d.ch_wt!=null&&d.rr_wt!=null?+(d.ch_wt-d.rr_wt).toFixed(2):null;
-   if(d.sick_box==null&&d.supply_box!=null&&d.load_box!=null)d.sick_box=d.supply_box-d.load_box;rows.push(d)}}   // blank / formula-filler rows are skipped
+   if(d.sick_box==null&&d.supply_box!=null&&d.load_box!=null)d.sick_box=d.supply_box-d.load_box;d._red=aoa[i].some((_,j)=>REDCELLS.has(XLSX.utils.encode_col(rng.s.c+j)+(rng.s.r+i+1)));rows.push(d)}}   // blank / formula-filler rows are skipped
  const cols=Object.values(HMAP);$('pt').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(0,25).map(r=>'<tr>'+cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')+'</tr>').join('')+'</tbody>';
- $('pc').textContent=rows.length;$('prev').classList.toggle('hidden',!rows.length);if(!rows.length)setSt('us','No valid rake rows found (need Date, Area TALCHER/IB/CKP and Sr No)','err')}
-$('imp').onclick=async()=>{if(!rows.length||!confirm(`Save ${rows.length} rows to the database?`))return;const b=$('imp');b.disabled=true;
- try{for(let i=0;i<rows.length;i+=100){const{error}=await db.from(RECS).upsert(rows.slice(i,i+100),{onConflict:'date,sr_no'});if(error)throw error}
-  setSt('us',`Saved ${rows.length} rows`,'ok');toast('Saved '+rows.length+' rows');rows=[];$('prev').classList.add('hidden')}catch(e){setSt('us','Import failed: '+e.message,'err')}b.disabled=false};
+ $('pc').textContent=rows.length;$('prev').classList.toggle('hidden',!rows.length);if(!rows.length)setSt('us','No valid rake rows found (need Date, Area TALCHER/IB/CKP and Sr No)','err');else autoSaveUpload()}
+
+/* ---------- themed popups (replace the browser's alert and confirm) ---------- */
+function uiDialog({title='NALCO Performance',message='',ok='OK',cancel=null}={}){
+ return new Promise(resolve=>{
+  const box=$('uiDlg'),okB=$('uiDlgOk'),cnB=$('uiDlgCancel');
+  $('uiDlgTitle').textContent=title;$('uiDlgMsg').textContent=message;
+  okB.textContent=ok;cnB.classList.toggle('hidden',!cancel);cnB.textContent=cancel||'Cancel';
+  const done=v=>{box.classList.add('hidden');okB.onclick=cnB.onclick=box.onclick=null;document.removeEventListener('keydown',onKey);resolve(v)};
+  const onKey=e=>{if(e.key==='Escape'&&cancel)done(false);else if(e.key==='Enter'){e.preventDefault();done(true)}};
+  okB.onclick=()=>done(true);cnB.onclick=()=>done(false);box.onclick=e=>{if(e.target===box&&cancel)done(false)};
+  document.addEventListener('keydown',onKey);box.classList.remove('hidden');okB.focus();
+ })}
+const uiConfirm=(message,o={})=>uiDialog({message,cancel:'Cancel',...o});   // resolves true / false
+const uiAlert=(message,o={})=>uiDialog({message,...o}).then(()=>{});          // resolves when OK is pressed
+
+/* ---------- upload helpers: red font check and automatic save ---------- */
+// The free SheetJS build does not read font colours, so the .xlsx is opened as a zip and its styles are read directly.
+function isRedRGB(hex){const h=String(hex).slice(-6),r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return r>=150&&g<=100&&b<=100}
+async function redFontCells(buf,sheetName){
+ if(!buf||typeof JSZip==='undefined')return null;
+ const z=await JSZip.loadAsync(buf),xml=async p=>{const f=z.file(p);return f?new DOMParser().parseFromString(await f.async('string'),'application/xml'):null};
+ const wbx=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels'),sty=await xml('xl/styles.xml');
+ const sh=[...wbx.getElementsByTagName('sheet')].find(s=>s.getAttribute('name')===sheetName);if(!sh)return new Set();
+ const rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===sh.getAttribute('r:id'));if(!rel)return new Set();
+ const t=rel.getAttribute('Target'),sx=await xml(t.startsWith('/')?t.slice(1):'xl/'+t);
+ const fonts=sty.getElementsByTagName('fonts')[0],cx=sty.getElementsByTagName('cellXfs')[0];
+ const redFont=[...(fonts?fonts.getElementsByTagName('font'):[])].map(f=>{const c=f.getElementsByTagName('color')[0];if(!c)return false;return c.getAttribute('rgb')?isRedRGB(c.getAttribute('rgb')):c.getAttribute('indexed')==='10'});
+ const redXf=[...(cx?cx.getElementsByTagName('xf'):[])].map(x=>!!redFont[Number(x.getAttribute('fontId')||0)]);
+ const out=new Set();
+ [...sx.getElementsByTagName('c')].forEach(c=>{if(redXf[Number(c.getAttribute('s')||0)])out.add(c.getAttribute('r'))});
+ return out}
+// Saves the parsed rows: matching Date + Sr No are updated, others inserted. Rows with red font are marked red.
+async function autoSaveUpload(){
+ if(!rows.length)return;
+ const key=r=>`${String(r.date).slice(0,10)}|${Number(r.sr_no)}`;
+ const payload=rows.map(({_red,...r})=>r),redKeys=new Set(rows.filter(r=>r._red).map(key));
+ setSt('us',`Saving ${payload.length} rows...`,'');
+ try{
+  const dates=payload.map(r=>r.date).sort();
+  const had=new Set((await fetchAll(q=>q.gte('date',dates[0]).lte('date',dates[dates.length-1]))).map(key));
+  const added=payload.filter(r=>!had.has(key(r))).length;
+  const saved=[];
+  for(let i=0;i<payload.length;i+=100){const{data,error}=await db.from(RECS).upsert(payload.slice(i,i+100),{onConflict:'date,sr_no'}).select('id,date,sr_no');if(error)throw error;saved.push(...(data||[]))}
+  const redIds=saved.filter(r=>redKeys.has(key(r))).map(r=>String(r.id));
+  if(redIds.length){const next=new Set([...RED_ROWS,...redIds]);if(await saveGlobal('red_rows',[...next]))RED_ROWS=next}
+  setSt('us',`Saved ${payload.length} rows`,'ok');loadDash();
+  await uiAlert(`${UPLOAD_NAME||'Upload'} saved: ${payload.length} rows, ${added} new and ${payload.length-added} updated.`+
+   (redIds.length?`\n${redIds.length} record(s) marked red (red font in the Excel).`:'')+
+   (REDCHECK?'':'\nThe red-font check could not run, so no rows were marked red.'),{title:'Upload saved'});
+ }catch(e){setSt('us','Import failed: '+e.message,'err');await uiAlert('Import failed: '+e.message,{title:'Upload failed'})}
+}
+/* ---------- end upload helpers ---------- */
 
 /* ---------- records log ---------- */
 const LC=COLS.map(c=>c[0]);
@@ -531,7 +586,7 @@ function recalcRow(tr){const val=k=>{const i=tr.querySelector(`input[data-col="$
   if(i){const n=v.length?String(+v.reduce((a,b)=>a+b,0).toFixed(2)):'';if(String(i.value)!==n){i.value=n;changed=true}}}
  {const c=val('ch_wt'),r=val('rr_wt'),i=tr.querySelector('input[data-col="ul_qty"]');if(i){const n=c!=null&&r!=null?String(+(c-r).toFixed(2)):'';if(String(i.value)!==n){i.value=n;changed=true}}}
  return changed}
-let LOG=[];
+let LOG=[],RED_ROWS=new Set();   // RED_ROWS: ids of records shown in red (saved as a global setting)
 const monLabel=m=>{const p=m.split('-');return MON[Number(p[1])-1]+' '+p[0]};
 function fillLogMonths(){const keep=$('lmon').value,ms=[...new Set(LOG.map(r=>String(r.date||'').slice(0,7)).filter(Boolean))].sort().reverse();
  $('lmon').innerHTML='<option value="">All months</option>'+ms.map(m=>`<option value="${m}">${monLabel(m)}</option>`).join('');$('lmon').value=ms.includes(keep)?keep:''}
@@ -540,7 +595,7 @@ function renderLog(){const q=$('ls').value.toLowerCase(),m=$('lm').value,mo=$('l
  const f=LOG.filter(r=>(!q||JSON.stringify(r).toLowerCase().includes(q))&&(!m||(r.date&&ctOf(r.date)===m))&&(!mo||String(r.date||'').slice(0,7)===mo)),sh=f.slice(-150);
  $('lc2').textContent=`${f.length} of ${LOG.length} records`+(f.length>150?' (showing latest 150; totals cover all)':'');
  const fT=n=>n.toLocaleString('en-IN',{maximumFractionDigits:2}),ex=r=>r.extra||{};
- $('lt2').innerHTML=`<thead><tr><th>Actions</th>${LC.map(c=>`<th>${LBL[c]}</th>`).join('')}${CUSTOM_COLS.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>`+sh.map(r=>`<tr data-id="${r.id}"><td><button class="soft del" data-del="${r.id}"><i class="fas fa-trash"></i></button></td>${LC.map(c=>`<td><input data-col="${c}" value="${esc(r[c]??'')}"${GRP[c]||c==='ul_qty'?' readonly tabindex="-1"':''}></td>`).join('')}${CUSTOM_COLS.map(c=>`<td><input data-col="x:${c.key}" value="${esc(ex(r)[c.key]??'')}"></td>`).join('')}</tr>`).join('')+'</tbody>'+(f.length?`<tfoot><tr><td>Total (${f.length})</td>${LC.map(c=>`<td>${NUMC.has(c)&&c!=='sr_no'?fT(sum(f,c)):''}</td>`).join('')}${CUSTOM_COLS.map(c=>`<td>${c.type==='number'?fT(f.reduce((s,r)=>s+num(ex(r)[c.key]),0)):''}</td>`).join('')}</tr></tfoot>`:'');
+ $('lt2').innerHTML=`<thead><tr><th>Actions</th>${LC.map(c=>`<th>${LBL[c]}</th>`).join('')}${CUSTOM_COLS.map(c=>`<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>`+sh.map(r=>`<tr data-id="${r.id}" class="${RED_ROWS.has(String(r.id))?'red-row':''}"><td><button class="soft sm" data-red="${r.id}" title="Mark this row red, or clear it"><i class="fas fa-flag"></i></button> <button class="soft del" data-del="${r.id}"><i class="fas fa-trash"></i></button></td>${LC.map(c=>`<td><input data-col="${c}" value="${esc(r[c]??'')}"${GRP[c]||c==='ul_qty'?' readonly tabindex="-1"':''}></td>`).join('')}${CUSTOM_COLS.map(c=>`<td><input data-col="x:${c.key}" value="${esc(ex(r)[c.key]??'')}"></td>`).join('')}</tr>`).join('')+'</tbody>'+(f.length?`<tfoot><tr><td>Total (${f.length})</td>${LC.map(c=>`<td>${NUMC.has(c)&&c!=='sr_no'?fT(sum(f,c)):''}</td>`).join('')}${CUSTOM_COLS.map(c=>`<td>${c.type==='number'?fT(f.reduce((s,r)=>s+num(ex(r)[c.key]),0)):''}</td>`).join('')}</tr></tfoot>`:'');
  $('lt2').querySelectorAll('tr[data-id]').forEach(tr=>{if(recalcRow(tr))tr.classList.add('dirty')})}
 $('ls').oninput=renderLog;$('lm').onchange=renderLog;$('lmon').onchange=renderLog;$('lr').onclick=loadLog;
 $('lt2').oninput=e=>{const tr=e.target.closest('tr[data-id]');if(tr){tr.classList.add('dirty');recalcRow(tr)}};
@@ -550,7 +605,14 @@ function rowPatch(tr){recalcRow(tr);const p={},extra={...((LOG.find(x=>String(x.
 $('lsave').onclick=async()=>{const trs=[...$('lt2').querySelectorAll('tr.dirty')];if(!trs.length)return toast('No edited rows to save');let ok=0,bad=[];
  for(const tr of trs){const{error}=await db.from(RECS).update(rowPatch(tr)).eq('id',tr.dataset.id);if(error)bad.push(error.message);else{ok++;tr.classList.remove('dirty')}}
  setSt('lstat',`Saved ${ok} of ${trs.length} rows.`+(bad.length?' Failed: '+bad.slice(0,3).join('; '):''),bad.length?'err':'ok');if(!bad.length)loadLog()};
-$('lt2').onclick=async e=>{const d=e.target.closest('[data-del]');if(!d||!confirm('Delete this record permanently?'))return;const{error}=await db.from(RECS).delete().eq('id',d.dataset.del);if(error)return setSt('lstat','Delete failed: '+error.message,'err');toast('Record deleted');loadLog()};
+$('lt2').onclick=async e=>{const d=e.target.closest('[data-del]');if(!d||!(await uiConfirm('Delete this record permanently?',{ok:'Delete'})))return;const{error}=await db.from(RECS).delete().eq('id',d.dataset.del);if(error)return setSt('lstat','Delete failed: '+error.message,'err');toast('Record deleted');loadLog()};
+
+/* ---------- records log: red rows ---------- */
+// The marks are one global setting, so every device sees the same rows in red.
+// The row's class is changed in place so unsaved edits in the table are kept.
+async function toggleRed(id,tr){const k=String(id),next=new Set(RED_ROWS);next.has(k)?next.delete(k):next.add(k);
+ if(!(await saveGlobal('red_rows',[...next])))return;RED_ROWS=next;if(tr)tr.classList.toggle('red-row',next.has(k))}
+$('lt2').addEventListener('click',e=>{const b=e.target.closest('[data-red]');if(b)toggleRed(b.dataset.red,b.closest('tr'))});
 
 /* ---------- data entry: rake record form ---------- */
 const SEC=[['Basic Details',['sr_no','date','area','siding','box_type','box_type2','allotment_date','sr_seq_no','reprogram_month','loading_gcv']],['Mines Loading',['time_pt','time_ct','time_dot']],['Wagons',['supply_box','load_box','sick_box']],['Weights & GCV',['ch_wt','rr_wt','recv_wt','unloading_gcv']],['Railway Receipt',['rr_no','rr_date','fnot_no','invoice_no']],['Underload & Overload',['ul_ch','ul_qty','ol_ch']],['Freight & Charges',['chbl_pun_rate','pol1','pol2','pola','krba','ladc','pcla','dcla','pol_group','sd','sdcc','st','tc','fauc','ehbc_group','gst','enhc_charge','ehbc2','rr_freight_base','total_fright']]];
@@ -619,7 +681,7 @@ function renderTg(){const o=C(EP,EREC,ETG);$('tg').innerHTML=AREAS.map(a=>`<tr><
 async function saveTargets(){const{error}=await db.from(TGT).upsert(AREAS.map(x=>({period:EP,area:x,target:num((ETG.find(y=>up(y.area)===x)||{}).target)})),{onConflict:'period,area'});setSt('es',error?'Target save failed: '+error.message:'Targets saved',error?'err':'ok')}
 async function saveSet(k,v){const{error}=await db.from(VAL).upsert([{period_key:EP,field_key:k,field_value:String(v??'')}],{onConflict:'period_key,field_key'});if(error)return toast('Save failed: '+error.message,true);(SET[EP]=SET[EP]||{})[k]=String(v??'');setSt('es','Saved','ok');renderTg();recalc()}
 // Carry forward: this month's target = previous month's target − rakes it loaded (never below 0)
-async function carryFwd(){if(!confirm("Replace this contract's targets with the previous contract's balance?"))return;
+async function carryFwd(){if(!(await uiConfirm("Replace this contract's targets with the previous contract's balance?",{ok:'Replace'})))return;
  const ci=CONTRACTS.findIndex(c=>c.key===EP);if(ci<1)return toast('No previous contract to carry forward from',true);const prev=CONTRACTS[ci-1].key,pi=monthInfo(prev);
  try{const[recs,tg]=await Promise.all([fetchAll(q=>q.gte('date',pi.start).lte('date',pi.end)),db.from(TGT).select('*').eq('period',prev).then(unwrap)]);
   if(!tg.length)return toast('No saved targets for previous contract',true);
@@ -645,7 +707,7 @@ async function saveTT(){
  if(Object.keys(TRACKER_WINDOWS).some(k=>!(out[k]&&out[k].qty>0)))return setSt('ttStatus','Type an MT target for every row','err');
  if(!(await saveGlobal('tracker_targets',out)))return setSt('ttStatus','Save failed','err');
  applyTT(out);renderTT();setSt('ttStatus','Targets saved. The dashboard and Tracker now use them.','ok');toast('Targets saved');loadDash();renderTg()}
-async function resetTT(){if(!confirm('Reset all contract and tracker targets to the built-in defaults?'))return;
+async function resetTT(){if(!(await uiConfirm('Reset all contract and tracker targets to the built-in defaults?',{ok:'Reset'})))return;
  const{error}=await db.from(VAL).delete().eq('period_key','global').eq('field_key','tracker_targets');
  if(error)return setSt('ttStatus','Reset failed: '+error.message,'err');
  applyTT(null);renderTT();setSt('ttStatus','Reset to the built-in defaults','ok');loadDash();renderTg()}
@@ -706,7 +768,7 @@ async function addCustomColumn(){const label=$('ccLabel').value.trim(),type=$('c
  const options=type==='select'?$('ccOpts').value.split(',').map(s=>s.trim()).filter(Boolean):[];if(type==='select'&&!options.length)return toast('Type the dropdown options separated by commas',true);
  const next=[...CUSTOM_COLS,{key:'cf_'+Date.now().toString(36),label,type,options}];if(!(await saveGlobal('custom_cols',next)))return;
  CUSTOM_COLS=next;$('ccLabel').value='';$('ccOpts').value='';toast('Column added');renderCustomEntry();renderCustomAdmin();loadAlerts()}
-async function removeCustomColumn(key){if(!confirm('Remove this column from the forms? Values already saved stay in the database.'))return;
+async function removeCustomColumn(key){if(!(await uiConfirm('Remove this column from the forms? Values already saved stay in the database.',{ok:'Remove'})))return;
  const next=CUSTOM_COLS.filter(c=>c.key!==key),na=ALERT_KEYS.filter(k=>k!==key);if(!(await saveGlobal('custom_cols',next)))return;await saveGlobal('alert_cols',na);
  CUSTOM_COLS=next;ALERT_KEYS=na;renderCustomEntry();renderCustomAdmin();loadAlerts();toast('Column removed')}
 async function setAlertKeys(next){if(!(await saveGlobal('alert_cols',next)))return;ALERT_KEYS=next;renderCustomAdmin();loadAlerts()}
@@ -894,7 +956,7 @@ async function runDailySync(){
           if(id==null){stopped=true;break}
           const row=pending.find(r=>String(r.id)===id);
           if(!row){stopped=true;break}
-          if(!confirm('Permanently delete pending NALCO rake Sr No '+row.sr_no+'?')){stopped=true;break}
+          if(!(await uiConfirm('Permanently delete pending NALCO rake Sr No '+row.sr_no+'?',{ok:'Delete'}))){stopped=true;break}
           // re-check it is still pending before deleting
           const {data:now}=await db.from(RECS).select('id,rr_no').eq('id',id).maybeSingle();
           if(!now||!isPending(now)){toast('That record now has an RR number and was not deleted.',true);stopped=true;break}
@@ -1004,7 +1066,7 @@ function render(){
  g('rpTbl').innerHTML=`<thead><tr>${ds.map(d=>`<th>${E(d.label)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${ds.map(d=>`<td>${fmt(d,C.val(r,d.key))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${ds.length}">No records match.</td></tr>`}</tbody>`+
   (rows.length?`<tfoot><tr>${ds.map((d,i)=>`<td>${d.num&&!NOSUM.has(d.key)?tot(d):(i===0?'Total ('+rows.length+')':'')}</td>`).join('')}</tr></tfoot>`:'');
 }
-window.loadReport=async function(){try{ROWS=await pull();picker();fillFilters();render()}catch(e){alert('Could not load report: '+(e.message||e))}};
+window.loadReport=async function(){try{ROWS=await pull();picker();fillFilters();render()}catch(e){await uiAlert('Could not load report: '+(e.message||e))}};
 g('rpCols').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;SEL=e.target.checked?[...new Set([...sel(),k])]:sel().filter(x=>x!==k);store();render()});
 g('rpAll').onclick=()=>{SEL=C.defs().map(d=>d.key);store();picker();render()};
 g('rpNone').onclick=()=>{SEL=[];store();picker();render()};
@@ -1019,7 +1081,7 @@ g('rpPng').onclick=async()=>{const b=g('rpPng'),el=g('rpCapture');b.disabled=tru
     doc.querySelectorAll('#rpTbl th,#rpTbl tfoot td').forEach(x=>x.style.position='static')}});
   const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=`${C.key}-rake-report-${new Date().toLocaleDateString('en-CA')}.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
- catch(e){alert('PNG export failed: '+(e.message||e))}finally{b.disabled=false}};
+ catch(e){await uiAlert('PNG export failed: '+(e.message||e))}finally{b.disabled=false}};
 })();
 </script>
 
