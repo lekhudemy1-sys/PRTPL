@@ -302,6 +302,9 @@ body:not(.unlocked) .pro-tab{display:none}
 #view-report td{padding:.4rem .6rem;border-bottom:1px solid var(--line);text-align:center;font-weight:600;white-space:nowrap;color:var(--ink)}
 #view-report tbody tr:nth-child(even) td{background:#f4f7fb}
 #view-report tfoot td{position:sticky;bottom:0;background:#e3ecf5;font-weight:800;border-top:2px solid var(--navy2)}
+#view-report #rpSort{display:none}
+#view-report #rpTbl thead th{cursor:pointer;user-select:none}
+#view-report #rpTbl thead th:hover{filter:brightness(1.15)}
 
 </style>
 <meta name="pr-access" content="amm:HZL" />
@@ -2778,7 +2781,7 @@ const C=REP_CFG,g=id=>document.getElementById(id);
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const blank=v=>v===null||v===undefined||String(v).trim()==='',isN=v=>!blank(v)&&!isNaN(Number(v));
 const LS='rp_cols_'+C.key,NOSUM=new Set(C.noSum||[]);
-let ROWS=[],SEL=null;
+let ROWS=[],SEL=null,SORT_KEY=null,SORT_DIR=1;
 g('rpH1').textContent='Report';g('rpTitle').textContent=C.title;
 async function pull(){const out=[];for(let f=0;;f+=1000){const{data,error}=await db.from(C.table).select('*').order('id',{ascending:true}).range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
 const sel=()=>{if(!SEL){try{SEL=JSON.parse(localStorage.getItem(LS))}catch(e){}if(!Array.isArray(SEL))SEL=[...C.defaults]}return SEL};
@@ -2793,15 +2796,29 @@ function fillFilters(){
  const per=g('rpPer'),cur=per.value,gs=[...new Set(ROWS.filter(r=>r.date).map(r=>C.groupOf(r)).filter(Boolean))].sort().reverse();
  per.innerHTML=`<option value="">${E(C.allLabel)}</option>`+gs.map(k=>`<option value="${E(k)}">${E(C.groupLabel(k))}</option>`).join('');per.value=gs.includes(cur)?cur:'';
 }
+function resultSort(rows,key,def,dir){
+ const value=r=>C.val(r,key);
+ const cmp=(a,b)=>{
+  const x=value(a),y=value(b),xb=blank(x),yb=blank(y);
+  if(xb||yb)return xb===yb?0:(xb?1:-1);
+  if(def.kind==='date'||/^\\d{4}-\\d{2}-\\d{2}/.test(String(x))&&/^\\d{4}-\\d{2}-\\d{2}/.test(String(y)))return String(x).localeCompare(String(y));
+  if(isN(x)&&isN(y))return Number(x)-Number(y);
+  return String(x).localeCompare(String(y),undefined,{numeric:true,sensitivity:'base'});
+ };
+ return rows.sort((a,b)=>dir*cmp(a,b)||(Number(a.sr_no)||0)-(Number(b.sr_no)||0));
+}
 function filtered(){
- const q=g('rpSearch').value.toLowerCase(),per=g('rpPer').value,rr=g('rpRR').value,F=g('rpFrom').value,T=g('rpTo').value,dir=g('rpSort').value==='desc'?-1:1;
- return ROWS.filter(r=>{
+ const q=g('rpSearch').value.toLowerCase(),per=g('rpPer').value,rr=g('rpRR').value,F=g('rpFrom').value,T=g('rpTo').value;
+ const rows = ROWS.filter(r=>{
   if(q&&!JSON.stringify(r).toLowerCase().includes(q))return false;
   if(per&&!(r.date&&C.groupOf(r)===per))return false;
   if(rr&&(rr==='pending')!==!!C.pending(r))return false;
   const d=String(r.date||'').slice(0,10);if(F&&!(d&&d>=F))return false;if(T&&!(d&&d<=T))return false;
   return C.filters.every(([k])=>{const v=g('rpf_'+k).value;return !v||String(r[k]??'').trim().toUpperCase()===v.toUpperCase()});
- }).sort((a,b)=>dir*(String(a.date||'').localeCompare(String(b.date||''))||(Number(a.sr_no)||0)-(Number(b.sr_no)||0)));
+ });
+ const key=SORT_KEY||'date',dir=SORT_KEY?SORT_DIR:1;
+ const def=C.defs().find(d=>d.key===key)||{key:'date',kind:'date'};
+ return resultSort(rows,key,def,dir);
 }
 function render(){
  const ds=C.defs().filter(d=>sel().includes(d.key)),rows=filtered(),parts=[];
@@ -2810,11 +2827,11 @@ function render(){
  if(g('rpRR').value)parts.push(g('rpRR').selectedOptions[0].text);
  if(g('rpFrom').value||g('rpTo').value)parts.push((g('rpFrom').value?dmy(g('rpFrom').value):'…')+' to '+(g('rpTo').value?dmy(g('rpTo').value):'…'));
  if(g('rpSearch').value)parts.push('Search: '+g('rpSearch').value);
- parts.push(g('rpSort').value==='desc'?'Newest first':'Oldest first');
+ parts.push(SORT_KEY?('Sorted by '+(C.defs().find(d=>d.key===SORT_KEY)?.label||SORT_KEY)+(SORT_DIR>0?' ▲':' ▼')):'Oldest first');
  g('rpSub').textContent=parts.join(' • ') + ` • ${rows.length} rakes • Generated ${new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}`;
  if(!ds.length){g('rpTbl').innerHTML='<tbody><tr><td>Select at least one column.</td></tr></tbody>';return}
  const tot=d=>d.num&&!NOSUM.has(d.key)?rows.reduce((s,r)=>s+(isN(C.val(r,d.key))?Number(C.val(r,d.key)):0),0).toLocaleString('en-IN',{maximumFractionDigits:2}):'';
- g('rpTbl').innerHTML=`<thead><tr>${ds.map(d=>`<th>${E(d.label)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${ds.map(d=>`<td>${fmt(d,C.val(r,d.key))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${ds.length}">No records match.</td></tr>`}</tbody>`+
+ g('rpTbl').innerHTML=`<thead><tr>${ds.map(d=>`<th data-sort-key="${E(d.key)}" title="Sort by ${E(d.label)}">${E(d.label)} ${((SORT_KEY||'date')===d.key)?(SORT_KEY?(SORT_DIR>0?'▲':'▼'):'▲'):'↕'}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${ds.map(d=>`<td>${fmt(d,C.val(r,d.key))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${ds.length}">No records match.</td></tr>`}</tbody>`+
   (rows.length?`<tfoot><tr>${ds.map((d,i)=>`<td>${d.num&&!NOSUM.has(d.key)?tot(d):(i===0?'Total ('+rows.length+')':'')}</td>`).join('')}</tr></tfoot>`:'');
 }
 window.loadReport=async function(){try{ROWS=await pull();picker();fillFilters();render()}catch(e){alert('Could not load report: '+(e.message||e))}};
@@ -2822,9 +2839,15 @@ g('rpCols').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)retur
 g('rpAll').onclick=()=>{SEL=C.defs().map(d=>d.key);store();picker();render()};
 g('rpNone').onclick=()=>{SEL=[];store();picker();render()};
 g('rpDef').onclick=()=>{SEL=[...C.defaults];store();picker();render()};
-['rpPer','rpRR','rpFrom','rpTo','rpSort'].forEach(id=>g(id).addEventListener('change',render));
+['rpPer','rpRR','rpFrom','rpTo'].forEach(id=>g(id).addEventListener('change',render));
+g('rpTbl').addEventListener('click',e=>{
+ const th=e.target.closest('thead th[data-sort-key]');if(!th)return;
+ const key=th.dataset.sortKey;
+ if(SORT_KEY===key)SORT_DIR=-SORT_DIR;else{SORT_KEY=key;SORT_DIR=1;}
+ render();
+});
 g('rpSearch').addEventListener('input',render);
-g('rpClear').onclick=()=>{['rpSearch','rpPer','rpRR','rpFrom','rpTo'].forEach(id=>g(id).value='');C.filters.forEach(([k])=>g('rpf_'+k).value='');g('rpSort').value='asc';render()};
+g('rpClear').onclick=()=>{['rpSearch','rpPer','rpRR','rpFrom','rpTo'].forEach(id=>g(id).value='');C.filters.forEach(([k])=>g('rpf_'+k).value='');SORT_KEY=null;SORT_DIR=1;g('rpSort').value='asc';render()};
 g('rpReload').onclick=window.loadReport;
 g('rpPng').onclick=async()=>{const b=g('rpPng'),el=g('rpCapture');b.disabled=true;
  try{const canvas=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:Math.max(1200,el.scrollWidth+60),
