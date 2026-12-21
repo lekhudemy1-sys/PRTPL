@@ -60,6 +60,7 @@ td:first-child{text-align:left;font-weight:700;background:#f7f3fd}
 .rpc{display:inline-flex;align-items:center;gap:.3rem;font-size:.76rem;font-weight:700;padding:.25rem .6rem;border-radius:999px;background:#efe9fb;color:var(--p1);cursor:pointer}.rpc input{width:auto;padding:0}
 .rpc:has(input:checked){background:var(--p2);color:#fff}
 #rpTbl tfoot td{background:var(--p1);color:#fff;font-weight:700}
+#rpTbl th.rp-sort-th{cursor:pointer;user-select:none}#rpTbl th.rp-sort-th:hover{filter:brightness(.92)}
 </style></head><body>
 <div class="nav"><b><i></i> PJPB</b>
 <div class="links"><button class="tab on" data-v="dash"><i class="fas fa-gauge"></i> Dashboard</button><button class="tab" data-v="rep"><i class="fas fa-file-lines"></i> Report</button><a class="tab" href="jhabua_sub_group.html"><i class="fas fa-layer-group"></i> Sub Group</a><button class="tab pro" data-v="up"><i class="fas fa-file-excel"></i> Excel Upload</button><button class="tab pro" data-v="log"><i class="fas fa-list"></i> Records Log</button><button class="tab pro" data-v="set"><i class="fas fa-gear"></i> Settings</button></div>
@@ -135,7 +136,6 @@ td:first-child{text-align:left;font-weight:700;background:#f7f3fd}
 <select id="rpPer"></select><select id="rpArea"></select><select id="rpSrc"></select>
 <select id="rpRR"><option value="">All rakes</option><option value="rr">RR received</option><option value="pending">Pending (no RR)</option></select>
 <input type="date" id="rpFrom" title="From loading date"><input type="date" id="rpTo" title="To loading date">
-<select id="rpSort"><option value="asc">Date: Oldest first</option><option value="desc">Date: Newest first</option></select>
 <button class="btn s" id="rpClear">Clear</button></div>
 <h2 style="font:700 .95rem var(--head);margin:.6rem 0 .4rem">Columns to show</h2>
 <div class="tb"><button class="btn s" id="rpAll">Select all</button><button class="btn s" id="rpNone">Clear</button><button class="btn s" id="rpDef">Default</button><span class="mu">Your choice is remembered on this device.</span></div>
@@ -559,14 +559,14 @@ $('importBtn').onclick=importSelected;
 
 /* ---- report (view only; same behaviour as the NALCO report) ---- */
 const RPK='rp_cols_pjpb',RP_DEFAULTS=['sr_no','loading_date','area','source','rr_number','chargeable_wt','rr_weight','recv_qty','loading_end_gcv','plant_end_gcv','final_charges'];
-let RPROWS=[],RPSEL=null,RPX=[];
+let RPROWS=[],RPSEL=null,RPX=[],RPSORT_KEY='loading_date',RPSORT_DIR='asc';
 const rpBlank=v=>v==null||String(v).trim()==='',rpIsN=v=>!rpBlank(v)&&!isNaN(Number(v));
 const rpVal=(r,k)=>k.startsWith('x:')?((r.extra||{})[k.slice(2)]??null):r[k];
 const rpDefs=()=>[...FIELDS.map(([k,l,t])=>({key:k,label:l,num:t==='num'||t==='int',kind:t==='date'?'date':''})),...RPX.map(c=>({key:'x:'+c.slug,label:c.label+' (extra)',num:false,kind:''}))];
 function rpSel(){if(!RPSEL){try{RPSEL=JSON.parse(localStorage.getItem(RPK))}catch(e){}if(!Array.isArray(RPSEL))RPSEL=[...RP_DEFAULTS]}return RPSEL}
 const rpStore=()=>{try{localStorage.setItem(RPK,JSON.stringify(RPSEL))}catch(e){}};
 async function rpPull(){const out=[];for(let f=0;;f+=1000){const{data,error}=await db.from(T).select('*').not('loading_date','is',null).order('id',{ascending:true}).range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
-function rpFiltered(){const q=$('rpQ').value.trim().toLowerCase(),per=$('rpPer').value,ar=$('rpArea').value,sr=$('rpSrc').value,rr=$('rpRR').value,F=$('rpFrom').value,Tt=$('rpTo').value,dir=$('rpSort').value==='desc'?-1:1;
+function rpFiltered(){const q=$('rpQ').value.trim().toLowerCase(),per=$('rpPer').value,ar=$('rpArea').value,sr=$('rpSrc').value,rr=$('rpRR').value,F=$('rpFrom').value,Tt=$('rpTo').value;
  return RPROWS.filter(r=>{
   if(q&&!JSON.stringify(r).toLowerCase().includes(q))return false;
   if(per&&qStartOf(String(r.loading_date).slice(0,7))!==per)return false;
@@ -575,7 +575,7 @@ function rpFiltered(){const q=$('rpQ').value.trim().toLowerCase(),per=$('rpPer')
   if(rr&&(rr==='pending')!==rpBlank(r.rr_number))return false;
   const d=String(r.loading_date||'').slice(0,10);if(F&&!(d>=F))return false;if(Tt&&!(d<=Tt))return false;
   return true
- }).sort((a,b)=>dir*(String(a.loading_date).localeCompare(String(b.loading_date))||(Number(a.sr_no)||0)-(Number(b.sr_no)||0)))}
+ }).sort((a,b)=>{const av=rpVal(a,RPSORT_KEY),bv=rpVal(b,RPSORT_KEY);let c=rpIsN(av)&&rpIsN(bv)?Number(av)-Number(bv):String(av??'').localeCompare(String(bv??''),undefined,{numeric:true,sensitivity:'base'});if(!c&&RPSORT_KEY!=='sr_no')c=(Number(a.sr_no)||0)-(Number(b.sr_no)||0);return RPSORT_DIR==='desc'?-c:c})}
 function rpFill(){const keep=[$('rpPer').value,$('rpArea').value,$('rpSrc').value];
  const qs=[...new Set(RPROWS.map(r=>qStartOf(String(r.loading_date).slice(0,7))))].sort().reverse();
  $('rpPer').innerHTML='<option value="">All quarters</option>'+qs.map(k=>`<option value="${k}">${qlab(k)}</option>`).join('');
@@ -594,22 +594,22 @@ function rpRender(){const ds=rpDefs().filter(d=>rpSel().includes(d.key)),rows=rp
  if($('rpRR').value)parts.push($('rpRR').selectedOptions[0].text);
  if($('rpFrom').value||$('rpTo').value)parts.push(($('rpFrom').value||'…')+' to '+($('rpTo').value||'…'));
  if($('rpQ').value.trim())parts.push('Search: '+$('rpQ').value.trim());
- parts.push($('rpSort').value==='desc'?'Newest first':'Oldest first');
  $('rpSub').textContent=parts.join(' • ')+` • ${rows.length} rakes • Generated ${new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}`;
  $('rpTitle').textContent='PJPB – Rake Report';
  if(!ds.length){$('rpTbl').innerHTML='<tbody><tr><td>Select at least one column.</td></tr></tbody>';return}
  const tot=d=>rows.reduce((s,r)=>{const v=rpVal(r,d.key);return s+(rpIsN(v)?Number(v):0)},0).toLocaleString('en-IN',{maximumFractionDigits:2});
- $('rpTbl').innerHTML=`<thead><tr>${ds.map(d=>`<th>${esc(d.label)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${ds.map(d=>`<td>${rpFmt(d,rpVal(r,d.key))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${ds.length}">No records match.</td></tr>`}</tbody>`+
+ $('rpTbl').innerHTML=`<thead><tr>${ds.map(d=>`<th class="rp-sort-th" data-rsort="${esc(d.key)}" title="Click to sort ascending/descending">${esc(d.label)} ${RPSORT_KEY===d.key?(RPSORT_DIR==='asc'?'▲':'▼'):'↕'}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${ds.map(d=>`<td>${rpFmt(d,rpVal(r,d.key))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${ds.length}">No records match.</td></tr>`}</tbody>`+
   (rows.length?`<tfoot><tr>${ds.map((d,i)=>`<td>${d.num&&d.key!=='sr_no'?tot(d):(i===0?'Total ('+rows.length+')':'')}</td>`).join('')}</tr></tfoot>`:'')}
 async function loadReport(){try{RPROWS=await rpPull();RPX=unwrap0(await db.from(CT).select('*').order('created_at',{ascending:true}));rpFill();rpPicker();rpRender()}catch(e){toast('Could not load report: '+(e.message||'error'))}}
 const unwrap0=({data,error})=>{if(error)throw error;return data||[]};
-['rpPer','rpArea','rpSrc','rpRR','rpFrom','rpTo','rpSort'].forEach(id=>$(id).addEventListener('change',rpRender));
+['rpPer','rpArea','rpSrc','rpRR','rpFrom','rpTo'].forEach(id=>$(id).addEventListener('change',rpRender));
+$('rpTbl').addEventListener('click',e=>{const th=e.target.closest('th[data-rsort]');if(!th)return;const k=th.dataset.rsort;if(RPSORT_KEY===k)RPSORT_DIR=RPSORT_DIR==='asc'?'desc':'asc';else{RPSORT_KEY=k;RPSORT_DIR='asc'}rpRender()});
 $('rpQ').addEventListener('input',rpRender);
 $('rpCols').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;rpSel();RPSEL=e.target.checked?[...new Set([...RPSEL,k])]:RPSEL.filter(x=>x!==k);rpStore();rpRender()});
 $('rpAll').onclick=()=>{RPSEL=rpDefs().map(d=>d.key);rpStore();rpPicker();rpRender()};
 $('rpNone').onclick=()=>{RPSEL=[];rpStore();rpPicker();rpRender()};
 $('rpDef').onclick=()=>{RPSEL=[...RP_DEFAULTS];rpStore();rpPicker();rpRender()};
-$('rpClear').onclick=()=>{['rpQ','rpFrom','rpTo','rpPer','rpArea','rpSrc','rpRR'].forEach(id=>$(id).value='');$('rpSort').value='asc';rpRender()};
+$('rpClear').onclick=()=>{['rpQ','rpFrom','rpTo','rpPer','rpArea','rpSrc','rpRR'].forEach(id=>$(id).value='');RPSORT_KEY='loading_date';RPSORT_DIR='asc';rpRender()};
 $('rpRl').onclick=loadReport;
 $('rpPng').onclick=async()=>{const b=$('rpPng');b.disabled=true;try{const el=$('rpCapture'),c=await html2canvas(el,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:Math.max(1200,el.scrollWidth+60),onclone:d=>{d.querySelectorAll('#rpCapture .tw').forEach(x=>{x.style.maxHeight='none';x.style.overflow='visible'})}});const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=`pjpb-rake-report-${today()}.png`;a.click()}catch(e){toast('PNG failed: '+e.message)}b.disabled=false};
 
