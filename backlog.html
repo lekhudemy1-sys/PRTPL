@@ -262,6 +262,14 @@ td.rem{text-align:left;min-width:180px;font-size:13px;font-weight:600}
 td.rem input{text-align:left}
 .del button,td.del button{border:none;background:rgba(220,38,38,.12);color:var(--err);border-radius:8px;padding:6px 10px;cursor:pointer;transition:transform .2s}
 .del button:hover,td.del button:hover{transform:scale(1.12);background:rgba(220,38,38,.25)}
+/* balance: automatic unless typed by hand; gold bar marks a manual row */
+td.bal.manual{box-shadow:inset 4px 0 0 var(--gold)}
+.balbox{display:flex;align-items:center;gap:4px}
+.balbox input{flex:1;min-width:0}
+.rst{flex:0 0 auto;border:1.5px solid var(--gold);background:transparent;color:var(--gold);border-radius:8px;padding:4px 7px;font-weight:800;line-height:1;cursor:pointer;transition:background .2s}
+.rst:hover:not(:disabled){background:rgba(217,119,6,.15)}
+.rst:disabled{opacity:.3;cursor:default}
+.hint{font-size:12px;color:var(--muted);align-self:center}
 
 input[type=text],input[type=number]{
   width:100%;background:var(--input-bg);border:1.5px solid var(--input-border);color:var(--text);
@@ -341,6 +349,8 @@ tfoot td{
       </div>
       <div class="toolbar edit-only no-capture">
         <button class="btn" data-act="add-row">+ Add Mine / Siding</button>
+        <button class="btn ghost" data-act="reset-bal">↺ Reset Balances to Auto</button>
+        <span class="hint">Balance counts itself (Carry Fwd + Alloted − Received) until typed by hand.</span>
       </div>
       <div class="table-wrap">
         <table>
@@ -799,7 +809,7 @@ function balcoBoxHTML(sec, m, ed, plant){
       <td class="mine">${ed?`<input type="text" data-bid="${r.id}" data-bk="mine_name" value="${esc(r.mine_name)}">`:esc(r.mine_name)}</td>
       ${cols.map(c=>{ const v=getv(r,c.k);
         return `<td class="${c.rcv?"rcv":""}">${ed?`<input type="number" min="0" data-bid="${r.id}" data-bk="${c.k}" value="${v}">`:fmt(v)}</td>`; }).join("")}
-      ${sec.balance?`<td class="bal ${b===0?"zero":""}">${ed ? `<input type="number" min="0" data-bid="${r.id}" data-bk="${sec.balance==="calc"?"x.bal":sec.balance}" value="${b}">` : fmt(b)}</td>`:""}
+      ${sec.balance?`<td class="bal ${b===0?"zero":""} ${sec.balance==="calc"&&hasBalOverride(r)?"manual":""}">${ed ? (sec.balance==="calc" ? balBox(r, b, `data-bid="${r.id}" data-bk="x.bal"`) : `<input type="number" min="0" data-bid="${r.id}" data-bk="${sec.balance}" value="${b}">`) : fmt(b)}</td>`:""}
       <td class="rem">${ed?`<input type="text" data-bid="${r.id}" data-bk="x.remark" value="${esc(getRemark(r))}">`:esc(getRemark(r))}</td>
       ${ed?`<td class="del"><button data-bdel="${r.id}" title="Remove">✕</button></td>`:""}
     </tr>`; }).join("")
@@ -807,7 +817,7 @@ function balcoBoxHTML(sec, m, ed, plant){
   const tot = {}; cols.forEach(c=>tot[c.k]=list.reduce((s,r)=>s+getv(r,c.k),0));
   const totBal = sec.balance ? list.reduce((s,r)=>s+rowBal(r,sec),0) : 0;
   const foot = `<tr>${sec.sr?"<td></td>":""}<td class="mine">TOTAL</td>${cols.map(c=>`<td>${fmt(tot[c.k])}</td>`).join("")}${sec.balance?`<td>${fmt(totBal)}</td>`:""}<td></td>${ed?"<td></td>":""}</tr>`;
-  const toolbar = ed ? `<div class="toolbar"><button class="btn" data-badd="${sec.code}">+ Add Mine / Siding</button></div>` : "";
+  const toolbar = ed ? `<div class="toolbar"><button class="btn" data-badd="${sec.code}">+ Add Mine / Siding</button>${sec.balance==="calc"?`<button class="btn ghost" data-reset-sec="${sec.code}">↺ Reset Balances to Auto</button>`:""}</div>` : "";
   return `<div class="card-h"><h2>${sec.title} ${esc(m)}</h2></div>${toolbar}
     <div class="table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`;
 }
@@ -909,7 +919,7 @@ function render(){
         <td class="sr">${i+1}</td>
         <td class="mine">${ed?`<input type="text" data-i="${i}" data-k="name" value="${esc(r.mine_name)}">`:esc(r.mine_name)}</td>
         ${cols.map(c=>`<td class="${c.cls||""}">${ed?`<input type="number" min="0" data-i="${i}" data-k="${c.k}" value="${esc(r[DBCOL[c.k]])}">`:fmt(r[DBCOL[c.k]])}</td>`).join("")}
-        <td class="bal ${b===0?"zero":""}">${ed?`<input type="number" min="0" data-i="${i}" data-k="x.bal" value="${b}">`:fmt(b)}</td>
+        <td class="bal ${b===0?"zero":""} ${hasBalOverride(r)?"manual":""}">${ed?balBox(r,b,`data-i="${i}" data-k="x.bal"`):fmt(b)}</td>
         <td class="rem">${ed?`<input type="text" data-i="${i}" data-k="x.remark" value="${esc(getRemark(r))}">`:esc(getRemark(r))}</td>
         ${ed?`<td class="del edit-only"><button data-del="${i}" title="Remove from this month">✕</button></td>`:""}
       </tr>`;
@@ -1011,6 +1021,23 @@ async function downloadImage(){
   return downloadSections();
 }
 
+/* ---------- Balance: automatic unless typed by hand ---------- */
+/* Edit-mode balance box. Auto value = Carry Fwd + Alloted − Received; a typed value is kept until reset. */
+function balBox(r, b, attrs){
+  const man = hasBalOverride(r);
+  return `<div class="balbox"><input type="number" min="0" ${attrs} data-auto="1" data-manual="${man?1:0}" value="${b}" title="${esc(man?"Typed by hand: stays fixed until reset (↺)":"Auto: Carry Fwd + Alloted − Received")}"><button class="rst" data-reset-row="${r.id}" title="Reset this row to auto" ${man?"":"disabled"}>↺</button></div>`;
+}
+/* What a balance box commits: a cleared auto box means "back to auto" (""), otherwise the typed value. */
+function balRaw(inp){ return inp.hasAttribute("data-auto") && inp.dataset.manual !== "1" ? "" : inp.value; }
+/* Clears typed balances so those rows count automatically again. Saved only on Save Changes. */
+async function resetBalances(list, askFirst){
+  const hit = list.filter(hasBalOverride);
+  if(!hit.length){ setStatus("Every balance here is already automatic."); return; }
+  if(askFirst && await dialog({title:"Reset balances", msg:`Return ${hit.length} row(s) to the automatic balance (Carry Fwd + Alloted − Received)?\n\nTyped balances will be replaced. Click Save Changes to keep it.`})!==true) return;
+  hit.forEach(r=>queueBalEdit(r.id, ""));
+  render();
+}
+
 /* ---------- Live balance (edit mode) ---------- */
 // Recomputes one row's Balance cell and the table's TOTAL row while typing.
 // Values are only written to the database on Save Changes, as before.
@@ -1020,22 +1047,15 @@ function liveRecalc(input){
   tr.querySelectorAll("input[type=number]").forEach(i=>{
     vals[i.dataset.k || i.dataset.bk] = Math.max(0, parseInt(i.value,10) || 0);
   });
-  const cf = vals.cf ?? vals.carry_fwd ?? 0;
-  const al = vals.alloted ?? 0;
-  const rc = vals.received ?? 0;
-  const balTd = tr.querySelector("td.bal");
-  const balInput = balTd && balTd.querySelector("input");
-  // A typed balance (x.bal input) is the user's own value: show the formula only when none is typed
-  if(balTd && balInput){
-    const typed = balInput.value.trim() !== "";
-    if(!typed && vals.alloted !== undefined){
-      // balance box cleared: fall back to the formula in the displayed input
-      balInput.value = cf + al - rc;
-    }
-  } else if(balTd && vals.alloted !== undefined){
-    const b = cf + al - rc;
-    balTd.textContent = fmt(b);
-    balTd.classList.toggle("zero", b === 0);
+  // Balance counts itself (Carry Fwd + Alloted − Received) until that row's balance is typed by hand.
+  // Typing in the balance box makes the row manual; clearing the box returns it to auto.
+  const balInput = tr.querySelector("td.bal input[data-auto]");
+  if(balInput){
+    if(input === balInput) balInput.dataset.manual = balInput.value.trim() === "" ? "0" : "1";
+    const manual = balInput.dataset.manual === "1";
+    if(!manual) balInput.value = (vals.cf ?? vals.carry_fwd ?? 0) + (vals.alloted ?? 0) - (vals.received ?? 0);
+    balInput.closest("td").classList.toggle("manual", manual);
+    const rb = tr.querySelector(".rst"); if(rb) rb.disabled = !manual;
   }
   refreshFooter(input.closest("table"));
 }
@@ -1081,12 +1101,19 @@ document.addEventListener("click", async e=>{
     return;
   }
 
+  const rst=e.target.closest("[data-reset-row]");
+  if(rst){ resetBalances(rows.filter(r=>String(r.id)===rst.dataset.resetRow)); return; }
+
+  const rsec=e.target.closest("[data-reset-sec]");
+  if(rsec){ resetBalances(secRows(rsec.dataset.resetSec, view.month||"", view.tab), true); return; }
+
   const act=e.target.closest("[data-act]");
   if(act){
     if(act.dataset.act==="add-row") addMine();
     if(act.dataset.act==="add-source") addSource();
     if(act.dataset.act==="add-month") addMonth();
     if(act.dataset.act==="download") downloadImage();
+    if(act.dataset.act==="reset-bal") resetBalances(rowsOf(), true);
     return;
   }
 
@@ -1106,7 +1133,7 @@ document.getElementById("card").addEventListener("change", e=>{
   const row=rowsOf()[+inp.dataset.i]; if(!row) return;
   const k=inp.dataset.k;
   const val = (k==="name" || k==="x.remark") ? inp.value.trim() : Math.max(0, parseInt(inp.value,10)||0);
-  if(k==="x.bal") return queueBalEdit(row.id, inp.value);
+  if(k==="x.bal") return queueBalEdit(row.id, balRaw(inp));
   queueEdit(row.id, k, val);
 });
 
@@ -1130,7 +1157,7 @@ document.getElementById("sectPanel").addEventListener("change", e=>{
   const inp=e.target.closest("input[data-bid]"); if(!inp) return;
   const k=inp.dataset.bk;
   const val = (k==="mine_name" || k==="x.remark") ? inp.value.trim() : Math.max(0, parseInt(inp.value,10)||0);
-  if(k==="x.bal") return queueBalEdit(inp.dataset.bid, inp.value);
+  if(k==="x.bal") return queueBalEdit(inp.dataset.bid, balRaw(inp));
   queueEdit(inp.dataset.bid, k, val);
 });
 
