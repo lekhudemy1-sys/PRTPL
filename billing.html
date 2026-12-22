@@ -180,7 +180,7 @@ header h1{margin:0;font:900 25px/1 var(--display-xl);letter-spacing:.06em;text-t
    ========================================================= */
 main{width:100%;max-width:none;margin:0;padding:12px 12px 28px;min-width:0}
 .card,.scroll{width:100%;max-width:100%;min-width:0}
-#tbl{width:100%;max-width:none;min-width:2504px}
+#tbl{width:100%;max-width:none;min-width:2724px}
 .table-wrap{max-width:100%;overflow-x:hidden}
 .status{
   margin:0 0 16px;padding:11px 16px;border-radius:6px;font-size:14px;font-weight:600;display:none;
@@ -297,16 +297,18 @@ table th:nth-child(4),table td:nth-child(4){width:300px}
 table th:nth-child(5),table td:nth-child(5){width:110px}
 table th:nth-child(6),table td:nth-child(6){width:130px}
 table th:nth-child(7),table td:nth-child(7){width:110px}
-table th:nth-child(8),table td:nth-child(8){width:160px}
+table th:nth-child(8),table td:nth-child(8){width:110px}
 table th:nth-child(9),table td:nth-child(9){width:110px}
-table th:nth-child(10),table td:nth-child(10){width:140px}
-table th:nth-child(11),table td:nth-child(11){width:130px}
-table th:nth-child(12),table td:nth-child(12){width:150px}
-table th:nth-child(13),table td:nth-child(13){width:180px}
-table th:nth-child(14),table td:nth-child(14){width:110px}
-table th:nth-child(15),table td:nth-child(15){width:120px}
-table th:nth-child(16),table td:nth-child(16){width:150px}
-table th:nth-child(17),table td:nth-child(17){width:240px}
+table th:nth-child(10),table td:nth-child(10){width:160px}
+table th:nth-child(11),table td:nth-child(11){width:110px}
+table th:nth-child(12),table td:nth-child(12){width:140px}
+table th:nth-child(13),table td:nth-child(13){width:130px}
+table th:nth-child(14),table td:nth-child(14){width:150px}
+table th:nth-child(15),table td:nth-child(15){width:180px}
+table th:nth-child(16),table td:nth-child(16){width:110px}
+table th:nth-child(17),table td:nth-child(17){width:120px}
+table th:nth-child(18),table td:nth-child(18){width:150px}
+table th:nth-child(19),table td:nth-child(19){width:240px}
 thead th{
   position:sticky;top:0;z-index:2;text-align:center;white-space:nowrap;
   padding:12px 8px;font:700 13px var(--display);text-transform:uppercase;letter-spacing:.1em;
@@ -339,10 +341,10 @@ td.sr span{
 tr.paid td.sr span{border-color:var(--ok);color:#7fe3b4}
 
 /* Clear vertical partitions between table groups and around billing/remark. */
-th:nth-child(6),td:nth-child(6),th:nth-child(10),td:nth-child(10),th:nth-child(13),td:nth-child(13),
-th:nth-child(14),td:nth-child(14),th:nth-child(17),td:nth-child(17){border-left:2px solid var(--line2)}
+th:nth-child(6),td:nth-child(6),th:nth-child(12),td:nth-child(12),th:nth-child(15),td:nth-child(15),
+th:nth-child(16),td:nth-child(16),th:nth-child(19),td:nth-child(19){border-left:2px solid var(--line2)}
 .grp th.billing{border-left:2px solid var(--line2)}
-td:nth-child(n+6):nth-child(-n+9),td:nth-child(n+14){background-image:linear-gradient(rgba(255,184,28,.045),rgba(255,184,28,.045))}
+td:nth-child(n+6):nth-child(-n+11),td:nth-child(n+16){background-image:linear-gradient(rgba(255,184,28,.045),rgba(255,184,28,.045))}
 thead tr.grp th{
   position:static;left:auto;width:auto;min-width:0;max-width:none;z-index:2;
   padding:7px 12px;font:800 12px var(--display);letter-spacing:.22em;text-transform:uppercase;
@@ -761,7 +763,7 @@ tbody tr.skel{animation:none}
       <table id="tbl">
         <thead>
   <tr class="grp">
-    <th colspan="5">Invoice</th><th colspan="4">Amounts</th><th colspan="3">Receipt</th><th colspan="1">Other</th><th colspan="4" class="billing">Billing entry</th>
+    <th colspan="5">Invoice</th><th colspan="6">Amounts</th><th colspan="3">Receipt</th><th colspan="1">Other</th><th colspan="4" class="billing">Billing entry</th>
   </tr>
   <tr>
     <th>Sr No.</th>
@@ -771,6 +773,8 @@ tbody tr.skel{animation:none}
     <th>D.O</th>
     <th class="num">Basic</th>
     <th class="num">Tax</th>
+    <th class="num">SGST</th>
+    <th class="num">GST</th>
     <th class="num">Total Avg Recv</th>
     <th class="num">TDS 2%</th>
     <th class="num">Payment Recv</th>
@@ -856,16 +860,18 @@ const COLUMNS = [
   { key: "d_o",             type: "text" },     // 4  D.O
   { key: "basic",           type: "number" },   // 5
   { key: "tax",             type: "number" },   // 6
-  { key: "total_avg_recv",  type: "number" },   // 7
-  { key: "tds_2",           type: "number" },   // 8  TDS 2%
-  { key: "payment_recv",    type: "number" },   // 9
-  { key: "deduction",       type: "number" },   // 10
-  { key: "recv_date",       type: "date" },     // 11
-  { key: "party",           type: "party" },    // 12 filled from the party dropdown
-  { key: "bill_qty",        type: "number" },   // 13 Bill Qty
-  { key: "pmt_rate",        type: "number" },   // 14 Pmt Rate
-  { key: "bill_amount",     type: "number" },   // 15 Bill Amount
-  { key: "remark",          type: "text" }      // 16 Remark
+  { key: "sgst",            type: "number" },   // 7  SGST
+  { key: "gst",             type: "number" },   // 8  GST
+  { key: "total_avg_recv",  type: "number" },   // 9
+  { key: "tds_2",           type: "number" },   // 10 TDS 2%
+  { key: "payment_recv",    type: "number" },   // 11
+  { key: "deduction",       type: "number" },   // 12
+  { key: "recv_date",       type: "date" },     // 13
+  { key: "party",           type: "party" },    // 14 filled from the party dropdown
+  { key: "bill_qty",        type: "number" },   // 15 Bill Qty
+  { key: "pmt_rate",        type: "number" },   // 16 Pmt Rate
+  { key: "bill_amount",     type: "number" },   // 17 Bill Amount
+  { key: "remark",          type: "text" }      // 18 Remark
 ];
 
 /* ---------- PARTIES (dropdown) ----------
@@ -1309,7 +1315,7 @@ async function generateImage() {
 
     const IMG_COLS = [
       { h: "Sr No.", w: 70, a: "c" }, { h: "Invoice No.", w: 170, a: "l" }, { h: "Invoice Date", w: 140, a: "l", d: 1 }, { h: "Period", w: 250, a: "l", p: 1 },
-      { h: "D.O", w: 130, a: "l" }, { h: "Basic", w: 150, a: "r", n: 1 }, { h: "Tax", w: 130, a: "r", n: 1 },
+      { h: "D.O", w: 130, a: "l" }, { h: "Basic", w: 150, a: "r", n: 1 }, { h: "Tax", w: 130, a: "r", n: 1 }, { h: "SGST", w: 120, a: "r", n: 1 }, { h: "GST", w: 120, a: "r", n: 1 },
       { h: "Total Avg Recv", w: 170, a: "r", n: 1 }, { h: "TDS 2%", w: 120, a: "r", n: 1 },
       { h: "Payment Recv", w: 160, a: "r", n: 1 }, { h: "Deduction", w: 130, a: "r", n: 1 },
       { h: "Recv Date", w: 140, a: "l", d: 1 }, { h: "Party", w: 170, a: "c" },
