@@ -13,9 +13,6 @@ document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark");}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* =========================================================
-   THEMES  —  Night shift (dark)  /  Day shift (light)
-   ========================================================= */
 :root,[data-theme="dark"]{
   color-scheme:dark;
   --bg:#0b0c0f;--glow1:rgba(255,184,28,.11);--glow2:rgba(228,87,46,.08);
@@ -31,7 +28,6 @@ document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark");}
   --card-top:#20252c;--card-bot:#16191e;
   --loader-bg:#08090b;--scrim:rgba(8,9,11,.78);
   --grain:var(--grain-w);
-  /* scene */
   --sky-a:#06070a;--sky-b:#141822;--sky-c:#4a2a12;--orb:#ffd27a;--stars:.85;
   --hill:#12151b;--pit:#0d0f13;--bench:#2c323c;--ground:#090a0c;--steel:#434b57;--steel2:#2d333c;
   --rail:#59606b;--sleeper:#262b32;--smoke:#9aa0aa;--beam:.28;--hero-ink:#f4eedd;--hero-sub:#c9c2ae;
@@ -80,9 +76,7 @@ body{
 ::-webkit-scrollbar-thumb{background:var(--line2);border-radius:6px;border:2px solid var(--bg)}
 ::-webkit-scrollbar-thumb:hover{background:var(--muted)}
 
-/* =========================================================
-   TOP BAR (always coal-black, both themes)
-   ========================================================= */
+/* TOP BAR */
 header{
   --btn1:#262b33;--btn2:#1c2026;--btn-ink:#ece6d8;--btn-line:#3a414b;
   position:sticky;top:0;z-index:30;color:#ece6d8;
@@ -119,6 +113,7 @@ header h1{margin:0;font:900 25px/1 var(--display-xl);letter-spacing:.06em;text-t
 .btn.ok{background:var(--ok);color:#04140c;border-color:var(--ok)}
 .btn.ghost{background:transparent}
 .btn.hidden{display:none}
+.btn.mini{padding:4px 9px;font-size:12px}
 
 /* Night / Day switch */
 .theme{
@@ -137,9 +132,7 @@ header h1{margin:0;font:900 25px/1 var(--display-xl);letter-spacing:.06em;text-t
 [data-theme="light"] .theme .sun{color:#17140a;transform:rotate(90deg)}[data-theme="light"] .theme .moon{color:#8e949e}
 .theme:hover{border-color:#ffb81c}
 
-/* =========================================================
-   HERO — open-cast coal mine, loading silo & rake
-   ========================================================= */
+/* HERO */
 .hero{position:relative;height:clamp(235px,21vw,310px);overflow:hidden;border-bottom:1px solid var(--line);background:linear-gradient(var(--sky-a),var(--sky-b) 62%,var(--sky-c))}
 .scene{position:absolute;inset:0;width:100%;height:100%;display:block}
 .layer{transform:translateX(calc(var(--mx,0) * var(--d,0) * 1px));transition:transform .5s ease-out}
@@ -155,7 +148,6 @@ header h1{margin:0;font:900 25px/1 var(--display-xl);letter-spacing:.06em;text-t
 .hero h2 em{font-style:normal;color:var(--accent)}
 [data-theme="light"] .hero h2{text-shadow:0 0 18px rgba(255,253,248,.9)}
 [data-theme="light"] .hero h2 em{color:#c27700}
-[data-theme="light"] .hero-note{color:#2e2a21;text-shadow:0 0 10px rgba(255,253,248,.9)}
 .hero-sub{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .chip{
   display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:4px;
@@ -164,9 +156,6 @@ header h1{margin:0;font:900 25px/1 var(--display-xl);letter-spacing:.06em;text-t
 }
 [data-theme="light"] .chip{background:rgba(255,253,248,.7);border-color:rgba(217,132,0,.55)}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pulse 1.6s ease-in-out infinite}
-.hero-note{font:500 13px var(--body);color:var(--hero-sub);letter-spacing:.02em}
-
-/* scene animation */
 .wheel{transform-box:fill-box;transform-origin:center;animation:spin 7s linear infinite}
 .smoke{transform-box:fill-box;transform-origin:center;opacity:0;animation:smoke 5s ease-out infinite}
 .smoke:nth-child(2){animation-delay:1.7s}.smoke:nth-child(3){animation-delay:3.4s}
@@ -175,13 +164,10 @@ header h1{margin:0;font:900 25px/1 var(--display-xl);letter-spacing:.06em;text-t
 .stars circle:nth-child(2n){animation-delay:.9s}.stars circle:nth-child(3n){animation-delay:1.8s}
 .lamp{animation:flicker 3.5s ease-in-out infinite}
 
-/* =========================================================
-   LAYOUT
-   ========================================================= */
+/* LAYOUT */
 main{width:100%;max-width:none;margin:0;padding:12px 12px 28px;min-width:0}
 .card,.scroll{width:100%;max-width:100%;min-width:0}
-#tbl{width:100%;max-width:none;min-width:2724px}
-.table-wrap{max-width:100%;overflow-x:hidden}
+#tbl{width:100%;max-width:none;min-width:0}
 .status{
   margin:0 0 16px;padding:11px 16px;border-radius:6px;font-size:14px;font-weight:600;display:none;
   border:1px solid;border-left-width:6px;animation:fadeUp .35s ease both;
@@ -191,7 +177,7 @@ main{width:100%;max-width:none;margin:0;padding:12px 12px 28px;min-width:0}
 .status.err{background:color-mix(in srgb,var(--bad) 14%,var(--surface));border-color:var(--bad);color:var(--bad-text)}
 .status.ok{background:color-mix(in srgb,var(--ok) 14%,var(--surface));border-color:var(--ok);color:var(--ok-text)}
 
-/* ---------- stat cards ---------- */
+/* stat cards */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin-bottom:22px}
 .stat{
   --tint:#7c8da6;--vc:var(--ink);
@@ -220,10 +206,11 @@ main{width:100%;max-width:none;margin:0;padding:12px 12px 28px;min-width:0}
   background:repeating-linear-gradient(-45deg,var(--accent) 0 8px,var(--accent-d) 8px 16px);background-size:22.6px 100%;animation:hazard2 1s linear infinite;
 }
 
-/* ---------- ledger card ---------- */
+/* ledger card */
 .card{
   background:var(--surface);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);
   border:1px solid var(--line);animation:fadeUp .6s ease both;animation-delay:.15s;
+  display:flex;flex-direction:column;min-height:0;
 }
 .card::before{content:"";display:block;height:0;transition:height .3s ease}
 body.editing .card::before{height:6px;background:var(--hazard);background-size:33.94px 100%;animation:hazard 1s linear infinite}
@@ -238,14 +225,13 @@ body.editing .card::before{height:6px;background:var(--hazard);background-size:3
 .legend i{width:9px;height:9px;border-radius:3px;border:2px solid var(--accent)}
 .legend i.rc{border-color:var(--ok)}
 .search{position:relative;flex:1;min-width:200px;max-width:380px}
-.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none;z-index:2}
 .search input{
   width:100%;min-width:0;padding:10px 12px 10px 36px;border-radius:8px;
   background:var(--input-bg);border:1px solid var(--input-line);color:var(--ink);font:500 14px var(--body);
 }
 .search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
 .search input::placeholder{color:var(--muted)}
-.search > svg{z-index:2;pointer-events:none}
 .pdrop{position:relative}
 .pdrop-btn{
   width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
@@ -270,12 +256,9 @@ body.editing .card::before{height:6px;background:var(--hazard);background-size:3
   font:700 14px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);
   transition:background .15s ease,color .15s ease;
 }
-.pdrop-menu li::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:transparent}
 .pdrop-menu li:hover{background:var(--row-hover)}
 .pdrop-menu li.sel{color:var(--accent-text)}
-.pdrop-menu li.sel::before{background:var(--accent)}
 .pdrop-menu li.sel::after{content:"✓";position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--accent-text)}
-.party-cell{font:700 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);text-align:center}
 .mode{
   font:800 12px var(--display);letter-spacing:.2em;text-transform:uppercase;padding:6px 12px;border-radius:4px;
   background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok-text);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);
@@ -285,36 +268,26 @@ body.editing .card::before{height:6px;background:var(--hazard);background-size:3
 .mode.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-text);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
 .mode.on::before{animation:pulse 1.2s ease-in-out infinite}
 .tb-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#btnAdd{padding:8px 16px}
+.filters{display:flex;gap:8px;align-items:center;flex:1;min-width:280px;max-width:720px;flex-wrap:wrap}
+.filters .search{flex:1;min-width:200px;max-width:380px}
+.tsel{padding:10px 12px;border-radius:8px;cursor:pointer;min-width:110px;background:linear-gradient(var(--input-bg),var(--surface2));border:1px solid var(--input-line);color:var(--ink);font:800 14px var(--display);letter-spacing:.12em;text-transform:uppercase}
+.tsel:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
 
-.scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:auto}
+/* table */
+.scroll{flex:1 1 auto;min-height:0;width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;table-layout:fixed;font-size:13.5px}
-/* Fixed column widths: the ledger scrolls sideways when the screen is narrower than the table. */
-table th:nth-child(1),table td:nth-child(1){width:64px}
-table th:nth-child(2),table td:nth-child(2){width:150px}
-table th:nth-child(3),table td:nth-child(3){width:150px}
-table th:nth-child(4),table td:nth-child(4){width:300px}
-table th:nth-child(5),table td:nth-child(5){width:110px}
-table th:nth-child(6),table td:nth-child(6){width:130px}
-table th:nth-child(7),table td:nth-child(7){width:110px}
-table th:nth-child(8),table td:nth-child(8){width:110px}
-table th:nth-child(9),table td:nth-child(9){width:110px}
-table th:nth-child(10),table td:nth-child(10){width:160px}
-table th:nth-child(11),table td:nth-child(11){width:110px}
-table th:nth-child(12),table td:nth-child(12){width:140px}
-table th:nth-child(13),table td:nth-child(13){width:130px}
-table th:nth-child(14),table td:nth-child(14){width:150px}
-table th:nth-child(15),table td:nth-child(15){width:180px}
-table th:nth-child(16),table td:nth-child(16){width:110px}
-table th:nth-child(17),table td:nth-child(17){width:120px}
-table th:nth-child(18),table td:nth-child(18){width:150px}
-table th:nth-child(19),table td:nth-child(19){width:240px}
 thead th{
   position:sticky;top:0;z-index:2;text-align:center;white-space:nowrap;
   padding:12px 8px;font:700 13px var(--display);text-transform:uppercase;letter-spacing:.1em;
   color:#ffb81c;background:linear-gradient(#2a2f37,#1a1d23);border-bottom:2px solid var(--accent-d);
 }
 thead th.num{text-align:center}
+thead tr.grp th{
+  position:sticky;top:0;z-index:2;
+  padding:7px 12px;font:800 12px var(--display);letter-spacing:.22em;text-transform:uppercase;
+  color:var(--accent-text);background:var(--surface2);border-bottom:1px solid var(--line2);text-align:center;
+}
+.grp th.billing{border-left:2px solid var(--line2)}
 tbody tr{
   --rowbg:var(--row-a);background:var(--rowbg);
   animation:rowIn .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 26ms);
@@ -325,13 +298,10 @@ tbody tr:hover{--rowbg:var(--row-hover)}
 tbody tr.new{--rowbg:var(--row-new) !important}
 tbody tr.dirty{--rowbg:var(--row-dirty) !important}
 tbody tr.dirty td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
-tbody tr.filtered{display:none}
-td{padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-
-/* Fluid full-width layout: no frozen columns or forced minimum widths. */
-th:nth-child(1),td:nth-child(1),th:nth-child(2),td:nth-child(2){position:relative;left:auto;min-width:0;max-width:none}
-td:nth-child(1),td:nth-child(2){background:var(--rowbg);z-index:auto}
-th:nth-child(1),th:nth-child(2){z-index:2}
+td{padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;background:var(--rowbg)}
+td.hc,th.hc{display:none !important}
+td.sec-start,th.sec-start{border-left:2px solid var(--line2)}
+td.tint{background-image:linear-gradient(rgba(255,184,28,.045),rgba(255,184,28,.045))}
 td.sr{color:var(--muted);text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 td.sr span{
   display:inline-grid;place-items:center;min-width:30px;height:26px;padding:0 6px;border-radius:4px;
@@ -339,17 +309,7 @@ td.sr span{
   font:700 14px var(--display);letter-spacing:.06em;
 }
 tr.paid td.sr span{border-color:var(--ok);color:#7fe3b4}
-
-/* Clear vertical partitions between table groups and around billing/remark. */
-th:nth-child(6),td:nth-child(6),th:nth-child(12),td:nth-child(12),th:nth-child(15),td:nth-child(15),
-th:nth-child(16),td:nth-child(16),th:nth-child(19),td:nth-child(19){border-left:2px solid var(--line2)}
-.grp th.billing{border-left:2px solid var(--line2)}
-td:nth-child(n+6):nth-child(-n+11),td:nth-child(n+16){background-image:linear-gradient(rgba(255,184,28,.045),rgba(255,184,28,.045))}
-thead tr.grp th{
-  position:static;left:auto;width:auto;min-width:0;max-width:none;z-index:2;
-  padding:7px 12px;font:800 12px var(--display);letter-spacing:.22em;text-transform:uppercase;
-  color:var(--accent-text);background:var(--surface2);border-bottom:1px solid var(--line2);text-align:center;
-}
+.party-cell{font:700 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);text-align:center}
 
 input{
   width:100%;min-width:0;max-width:100%;font:inherit;color:var(--ink);padding:7px 4px;border-radius:6px;
@@ -368,24 +328,24 @@ table.editing input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(2
 table.editing tr.dirty input{border-color:var(--accent-d)}
 input[readonly]{cursor:default}
 
-/* Period: From and To dates in one column */
+/* period: From and To dates side by side, sized so both are fully visible */
 .period{display:flex;align-items:center;justify-content:center;gap:6px}
-.period input{flex:1 1 0;width:auto;min-width:0;padding:7px 4px}
+.period input{flex:1 1 0;width:auto;min-width:0;padding:7px 4px;font-size:13px}
 .period .sep{flex:none;color:var(--muted);font-weight:700}
 table:not(.editing) .period input::-webkit-calendar-picker-indicator{display:none}
-thead th.period-h::after{content:" · FROM → TO";opacity:.6;font-size:.85em;letter-spacing:.06em}
 
-.empty{padding:70px 20px;text-align:center;color:var(--muted);position:static !important;background:transparent !important;box-shadow:none !important;max-width:none}
+.empty{padding:70px 20px;text-align:center;color:var(--muted)}
 .empty .big{font-size:40px;margin-bottom:8px}
 .empty small{display:block;margin-top:4px;font-size:12px;opacity:.8}
 
-/* ---------- modal ---------- */
+/* modals */
 .modal{position:fixed;inset:0;background:rgba(5,6,8,.65);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px;z-index:60}
 .modal.show{display:flex;animation:fadeIn .2s ease both}
 .modal .box{
   background:var(--surface);border:1px solid var(--line2);border-radius:12px;overflow:hidden;padding:0 22px 22px;
-  width:min(660px,100%);box-shadow:0 30px 60px -20px rgba(0,0,0,.7);animation:fadeUp .3s cubic-bezier(.2,.8,.2,1) both;
+  width:min(660px,100%);max-height:90vh;overflow-y:auto;box-shadow:0 30px 60px -20px rgba(0,0,0,.7);animation:fadeUp .3s cubic-bezier(.2,.8,.2,1) both;
 }
+.modal .box.wide{width:min(1100px,100%)}
 .modal .box::before{content:"";display:block;height:6px;margin:0 -22px 18px;background:var(--hazard);background-size:33.94px 100%}
 .modal h3{margin:0 0 12px;font:800 20px var(--display);letter-spacing:.14em;text-transform:uppercase}
 .modal textarea{
@@ -393,56 +353,69 @@ thead th.period-h::after{content:" · FROM → TO";opacity:.6;font-size:.85em;le
   font:12px var(--mono);resize:vertical;background:var(--input-bg);color:var(--ink);
 }
 .modal .row{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-
-/* ---------- image export modal ---------- */
-.modal .box.wide{width:min(1100px,100%)}
 .imgwrap{max-height:62vh;overflow:auto;border:1px solid var(--line2);border-radius:8px;background:var(--surface2)}
 .imgwrap img{display:block;width:100%;height:auto}
 .imgnote{margin-top:10px;font:500 12px var(--body);color:var(--muted)}
 #btnImage.busy{opacity:.7;pointer-events:none}
+.modal-input{width:100%;padding:11px 12px;border-radius:8px;margin-bottom:6px;background:var(--input-bg);border:1px solid var(--input-line);color:var(--ink);font:500 15px var(--body)}
+.modal-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
 
-/* ---------- the loading story plays inside the hero scene (8 s loop) ---------- */
-.scene .arm{transform-origin:140px 240px}
-.scene .bucket{transform-origin:140px 140px}
-.scene .bed{transform-origin:8px 168px}
-.scene .heap{transform-origin:66px 138px;transform:scaleY(0)}
-.scene .wh{transform-box:fill-box;transform-origin:center}
-.scene .lp,.scene .bl,.scene .cfx{opacity:0}
-.scene .lvl,.scene .wh2{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0)}
-.scene .puff{opacity:0;transform-box:fill-box;transform-origin:center}
-.scene .arm{animation:Larm 45s ease-in-out infinite}
-.scene .bucket{animation:Lbucket 45s ease-in-out infinite}
-.scene .bl{animation:Lbl 45s linear infinite}
-.scene .heap{animation:Lheap 45s ease-in-out infinite}
-.scene .bed{animation:Lbed 45s ease-in-out infinite}
-.scene .truck{animation:Ltruck 45s ease-in-out infinite}
-.scene .wh{animation:Lwheel 45s ease-in-out infinite}
-.scene .puff{animation:Lpuff 45s ease-out infinite}
-.scene .lp{animation:Llump 45s linear infinite both}
-.scene .lvl{animation:Llvl 45s ease-in-out infinite}
-.scene .cfx{animation:Lcfx 45s linear infinite}
-.scene .cl{animation:Lcl .4s linear infinite}
-.scene .wh2{animation:Lwh2 45s ease-in-out infinite}
-.scene .rk{animation:Lrk 45s cubic-bezier(.4,0,.2,1) infinite}
-.scene .lp:nth-child(2){animation-delay:.14s}.scene .lp:nth-child(3){animation-delay:.28s}
-.scene .lp:nth-child(4){animation-delay:.42s}.scene .lp:nth-child(5){animation-delay:.56s}
-.scene .lp:nth-child(6){animation-delay:.7s}.scene .lp:nth-child(7){animation-delay:.84s}
-.scene .lp:nth-child(8){animation-delay:.98s}
-.scene .cl:nth-child(2){animation-delay:.13s}.scene .cl:nth-child(3){animation-delay:.27s}
-.scene .puff.p2{animation-delay:.25s}
+/* settings dialog */
+.set-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+.set-block{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--surface2);min-width:0}
+.set-block.full{grid-column:1 / -1}
+.set-title{font:800 15px var(--display);letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px;color:var(--accent-text)}
+.set-list{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;margin-bottom:10px}
+.set-item{display:flex;gap:10px;align-items:center}
+.set-item .modal-input{margin:0}
+.type-key{font:700 12px var(--mono);color:var(--muted);min-width:80px;letter-spacing:.04em}
+.set-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.set-add .modal-input{flex:1 1 160px;margin:0}
+.col-head,.col-row{display:grid;grid-template-columns:1fr 150px 90px 40px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.col-head{font:700 11px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.col-row .name{font:700 14px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.col-row .name small{color:var(--muted);font-size:11px;margin-left:6px}
+.col-row label{display:flex;align-items:center;gap:6px;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.col-list{max-height:330px;overflow:auto;margin-bottom:12px}
+.col-add{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:8px;align-items:center}
+.col-add .modal-input{margin:0}
+@media (max-width:760px){
+  header{padding:10px 14px 0;position:static}header::after{margin:0 -14px}
+  header h1{font-size:21px}main{padding:14px 8px 24px}
+  .hero{height:270px}.hero-copy{left:16px;top:14px;transform:none;max-width:94%}.hero h2{font-size:32px;margin:6px 0 8px}
+  .stat .value{font-size:30px}.btn{padding:8px 12px;font-size:13px}
+  .search{max-width:none}
+  .toolbar{padding:12px 10px;gap:9px}
+  .set-grid{grid-template-columns:1fr}
+  .col-add{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 
-/* while data is loading / saving */
-.chip.load{display:none;border-color:var(--accent);color:var(--accent-text)}
-.chip.load i{background:var(--accent);box-shadow:0 0 10px var(--accent)}
-.chip.load span::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4,end) infinite}
-body.loading .chip.load{display:inline-flex}
-body.loading header::after{animation:hazard .35s linear infinite}
-td.skelc{position:static !important;background:transparent !important;box-shadow:none !important;max-width:none;width:auto;padding:13px 20px}
-.skel .bar{height:16px;border-radius:5px;background:linear-gradient(90deg,var(--surface3) 25%,var(--line2) 50%,var(--surface3) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
-tbody tr.skel{animation:none}
+/* upload dialog */
+[hidden]{display:none !important}
+.up-steps{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.up-steps span{font:700 12px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border:1px solid var(--line);border-radius:6px}
+.up-steps span.on{color:var(--accent-text);border-color:var(--accent)}
+.map-row{display:grid;grid-template-columns:1fr 1.2fr;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.map-row .name{font:700 14px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.map-list{max-height:360px;overflow:auto;margin-bottom:12px}
+.up-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.up-stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface2)}
+.up-stat b{display:block;font:800 26px var(--display);color:var(--ink)}
+.up-stat span{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.up-stat.ok b{color:var(--ok-text)}
+.up-stat.warn b{color:var(--accent-text)}
+.up-stat.bad b{color:var(--bad-text)}
+.up-note{font:500 13px var(--body);color:var(--muted);margin-bottom:10px}
+.up-list{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:500 12px var(--mono);margin-bottom:12px;background:var(--input-bg);word-break:break-word}
+.up-prev{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.up-prev table{font-size:12px;table-layout:auto;width:100%}
+.up-prev th,.up-prev td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left;background:transparent}
+.up-prev th{font:700 11px var(--display);text-transform:uppercase;letter-spacing:.1em;color:#ffb81c;background:var(--surface2)}
+.up-title{font:800 14px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent-text);margin:12px 0 6px}
 
-/* ---------- keyframes ---------- */
+/* keyframes */
 @keyframes rowIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -456,56 +429,19 @@ tbody tr.skel{animation:none}
 @keyframes flicker{0%,100%{opacity:1}45%{opacity:.75}50%{opacity:1}70%{opacity:.85}}
 @keyframes shimmer{to{background-position:-200% 0}}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
-/* loader story: percentages of an 8 s loop */
-@keyframes Larm{0%,1.4%{transform:rotate(-112deg)}3%,4.8%{transform:rotate(62deg)}6.3%,7.7%{transform:rotate(-112deg)}9.3%,11.1%{transform:rotate(62deg)}12.6%,14%{transform:rotate(-112deg)}15.6%,17.4%{transform:rotate(62deg)}18.9%,100%{transform:rotate(-112deg)}}
-@keyframes Lbucket{0%{transform:rotate(-60deg)}1.4%,3%{transform:rotate(-110deg)}3.8%,4.8%{transform:rotate(20deg)}6.3%{transform:rotate(-60deg)}7.7%,9.3%{transform:rotate(-110deg)}10.1%,11.1%{transform:rotate(20deg)}12.6%{transform:rotate(-60deg)}14%,15.6%{transform:rotate(-110deg)}16.4%,17.4%{transform:rotate(20deg)}18.9%,100%{transform:rotate(-60deg)}}
-@keyframes Lbl{0%,1.3%{opacity:0}1.4%,3.8%{opacity:1}3.9%,7.6%{opacity:0}7.7%,10.1%{opacity:1}10.2%,13.9%{opacity:0}14%,16.4%{opacity:1}16.5%,100%{opacity:0}}
-@keyframes Lheap{0%,3.9%{transform:scaleY(0)}4.8%,10.2%{transform:scaleY(.34)}11.1%,16.5%{transform:scaleY(.67)}17.4%,48%{transform:scaleY(1)}56%,100%{transform:scaleY(0)}}
-@keyframes Lbed{0%,44%{transform:rotate(0)}48%,58%{transform:rotate(-32deg)}62%,100%{transform:rotate(0)}}
-@keyframes Ltruck{0%,25%{transform:translateX(0)}38%,40%{transform:translateX(330px)}44%,62%{transform:translateX(277px)}72%{transform:translateX(1000px)}72.01%,86%{transform:translateX(-340px)}99%,100%{transform:translateX(0)}}
-@keyframes Lwheel{0%,25%{transform:rotate(0)}38%,40%{transform:rotate(1477deg)}44%,62%{transform:rotate(1240deg)}72%,72.01%,86%{transform:rotate(4477deg)}99%,100%{transform:rotate(6120deg)}}
-@keyframes Lpuff{0%,21%{opacity:0;transform:translate(0,0) scale(.5)}23%{opacity:.6}28%,100%{opacity:0;transform:translate(-16px,-28px) scale(1.9)}}
-@keyframes Llump{0%,47.9%{opacity:0;transform:translate(478px,262px)}48%{opacity:1;transform:translate(478px,262px)}49.5%{opacity:1;transform:translate(480px,308px)}56%{opacity:1;transform:translate(412px,146px)}68%{opacity:1;transform:translate(745px,112px)}68.6%,100%{opacity:0;transform:translate(745px,112px)}}
-@keyframes Llvl{0%,68%{transform:scaleY(0)}80%{transform:scaleY(.8)}95%,100%{transform:scaleY(0)}}
-@keyframes Lcfx{0%,73.9%{opacity:0}74%,93.9%{opacity:1}94%,100%{opacity:0}}
-@keyframes Lcl{0%{transform:translateY(0);opacity:1}100%{transform:translateY(20px);opacity:.2}}
-@keyframes Lwh2{0%,74%{transform:scaleY(0)}94%,100%{transform:scaleY(1)}}
-@keyframes Lrk{0%,94%{transform:translateX(0)}100%{transform:translateX(120px)}}
-@keyframes Lp1{0%,22%{opacity:1}24%,98%{opacity:0}100%{opacity:1}}
-@keyframes Lp2{0%,22%{opacity:0}24%,42%{opacity:1}44%,100%{opacity:0}}
-@keyframes Lp3{0%,42%{opacity:0}44%,54%{opacity:1}56%,100%{opacity:0}}
-@keyframes Lp4{0%,54%{opacity:0}56%,71%{opacity:1}73%,100%{opacity:0}}
-@keyframes Lp5{0%,71%{opacity:0}73%,96%{opacity:1}98%,100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media (max-width:760px){
-  header{padding:10px 14px 0;position:static}header::after{margin:0 -14px}
-  header h1{font-size:21px}main{padding:18px 14px 30px}
-  .hero{height:270px}.hero-copy{left:16px;top:14px;transform:none;max-width:94%}.hero h2{font-size:32px;margin:6px 0 8px}
-  .stat .value{font-size:30px}.btn{padding:8px 12px;font-size:13px}
-  .search{max-width:none}
-  main{padding:14px 8px 24px}
-  .toolbar{padding:12px 10px;gap:9px}
-}
-
-/* Full-height ledger: the table body takes the remaining viewport space */
-.card{display:flex;flex-direction:column;min-height:0}
-.scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
-.filters{display:flex;gap:8px;align-items:center;flex:1;min-width:280px;max-width:640px;flex-wrap:wrap}
-.filters .search{flex:1;min-width:200px;max-width:380px}
-.tsel{padding:10px 12px;border-radius:8px;cursor:pointer;min-width:110px;background:linear-gradient(var(--input-bg),var(--surface2));border:1px solid var(--input-line);color:var(--ink);font:800 14px var(--display);letter-spacing:.12em;text-transform:uppercase}
-.tsel:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
-.modal-input{width:100%;padding:11px 12px;border-radius:8px;margin-bottom:6px;background:var(--input-bg);border:1px solid var(--input-line);color:var(--ink);font:500 15px var(--body)}
-.modal-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
-.type-list{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px}
-.type-row{display:flex;gap:10px;align-items:center}
-.type-row .modal-input{margin:0}
-.type-key{font:700 12px var(--mono);color:var(--muted);min-width:90px;letter-spacing:.04em}
-
+.chip.load{display:none;border-color:var(--accent);color:var(--accent-text)}
+.chip.load i{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.chip.load span::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4,end) infinite}
+body.loading .chip.load{display:inline-flex}
+body.loading header::after{animation:hazard .35s linear infinite}
+td.skelc{position:static !important;background:transparent !important;box-shadow:none !important;max-width:none;width:auto;padding:13px 20px}
+.skel .bar{height:16px;border-radius:5px;background:linear-gradient(90deg,var(--surface3) 25%,var(--line2) 50%,var(--surface3) 75%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+tbody tr.skel{animation:none}
 </style>
 </head>
 <body>
 
-<!-- reusable coal wagon (loading screen + hero rake) -->
+<!-- coal wagon symbols (loading screen + hero rake) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="wagon" viewBox="0 0 150 70">
     <path d="M10 28H134L128 52H16Z" fill="#2a3039" stroke="#4a525e" stroke-width="2" stroke-linejoin="round"/>
@@ -558,7 +494,7 @@ tbody tr.skel{animation:none}
   </div>
 </header>
 
-<!-- ===================== HERO SCENE ===================== -->
+<!-- HERO SCENE -->
 <section class="hero" id="hero">
   <svg class="scene" id="scene" viewBox="0 0 1600 300" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
     <defs>
@@ -570,7 +506,6 @@ tbody tr.skel{animation:none}
       <pattern id="lslp" width="26" height="8" patternUnits="userSpaceOnUse"><rect width="13" height="8" style="fill:var(--sleeper)"/></pattern>
       <clipPath id="lclip"><rect x="600" y="240" width="380" height="110"/></clipPath>
     </defs>
-
     <rect width="1600" height="300" fill="url(#sky)"/>
     <g class="stars" fill="#fff">
       <circle cx="120" cy="30" r="1.4"/><circle cx="260" cy="56" r="1"/><circle cx="410" cy="22" r="1.6"/><circle cx="560" cy="48" r="1"/>
@@ -579,17 +514,14 @@ tbody tr.skel{animation:none}
     </g>
     <circle cx="860" cy="70" r="150" fill="url(#orbGlow)"/>
     <circle cx="860" cy="70" r="26" style="fill:var(--orb)"/>
-
     <g class="layer" style="--d:2">
       <path style="fill:var(--hill)" d="M-60 196C100 146 220 176 340 160S560 126 720 166 980 136 1120 160 1400 126 1660 166V300H-60Z"/>
     </g>
-    <!-- terraced bank stepping down to the plant -->
     <g class="layer" style="--d:4">
       <path style="fill:var(--pit)" d="M-60 300V150H60V164H130V178H200V192H270V206H340V220H410V232H700V300Z"/>
       <path fill="none" stroke-width="2" style="stroke:var(--bench)" d="M-60 150H60V164H130V178H200V192H270V206H340V220H410V232H700"/>
       <path fill="none" stroke="#050506" stroke-width="5" opacity=".85" d="M60 164L130 178M130 178L200 192M200 192L270 206M270 206L340 220M340 220L410 232"/>
     </g>
-    <!-- winding tower + hoist house -->
     <g class="layer" style="--d:7">
       <g style="stroke:var(--steel)" stroke-width="4" fill="none" stroke-linejoin="round">
         <path d="M468 232L500 100L532 232"/><path d="M485 160H515M476 200H524"/><path d="M485 160L524 200M515 160L476 200"/>
@@ -598,10 +530,7 @@ tbody tr.skel{animation:none}
       <circle cx="500" cy="96" r="3.5" fill="#ffb81c"/>
       <path d="M540 206L567 194L594 206V232H540Z" style="fill:var(--steel2)"/><rect x="551" y="212" width="16" height="11" fill="#ffb81c" class="lamp"/>
     </g>
-
-    <!-- THE LOADING STORY: excavator -> truck -> pit -> conveyor -> silo -> wagon -->
     <g transform="translate(600 -60)">
-      <!-- far plane: transfer tower, conveyor, silo -->
       <g style="stroke:var(--steel2)" stroke-width="4" fill="none" stroke-linecap="round">
         <path d="M396 292L408 150M428 292L416 150"/>
         <path d="M399 268L425 240M425 268L399 240M403 222L421 196M421 222L403 196" stroke-width="3"/>
@@ -620,13 +549,9 @@ tbody tr.skel{animation:none}
       <path d="M735 170H855L818 206H772Z" style="fill:var(--steel2)"/>
       <rect x="788" y="206" width="14" height="70" style="fill:var(--steel)"/>
       <path d="M782 272H808L804 282H786Z" style="fill:var(--steel2)"/>
-
-      <!-- ground, dump pit -->
       <rect x="-700" y="292" width="1700" height="58" style="fill:var(--ground)"/>
       <path d="M436 292H524L500 322H460Z" fill="#04050a"/>
       <rect x="430" y="288" width="100" height="5" fill="url(#lhz)"/>
-
-      <!-- coal pile + excavator -->
       <path d="M8 292C22 282 32 262 52 258S88 274 102 292Z" fill="#050506" style="stroke:var(--line2)" stroke-width="1.5"/>
       <g fill="#2a2d33"><circle cx="40" cy="272" r="3"/><circle cx="64" cy="268" r="2.5"/><circle cx="78" cy="280" r="3"/></g>
       <rect x="100" y="276" width="90" height="16" rx="8" fill="#1a1d22" style="stroke:var(--steel)" stroke-width="2"/>
@@ -643,8 +568,6 @@ tbody tr.skel{animation:none}
         </g>
       </g>
       <circle cx="140" cy="240" r="7" fill="#14161a" stroke="#ffb81c" stroke-width="2"/>
-
-      <!-- tipper truck -->
       <g class="truck"><g transform="translate(197 131) scale(.8)">
         <rect x="2" y="168" width="132" height="12" rx="2" style="fill:var(--steel2)"/>
         <g class="bed">
@@ -659,14 +582,10 @@ tbody tr.skel{animation:none}
         <g class="wh"><circle cx="38" cy="185" r="16" fill="#0b0c0e" style="stroke:var(--steel)" stroke-width="3"/><circle cx="38" cy="185" r="6" fill="#6b7380"/><rect x="36" y="171" width="4" height="8" fill="#cfd5dc"/></g>
         <g class="wh"><circle cx="108" cy="185" r="16" fill="#0b0c0e" style="stroke:var(--steel)" stroke-width="3"/><circle cx="108" cy="185" r="6" fill="#6b7380"/><rect x="106" y="171" width="4" height="8" fill="#cfd5dc"/></g>
       </g></g>
-
-      <!-- coal lumps riding pit -> tower -> gantry -> silo -->
       <g fill="#050506" style="stroke:var(--line2)" stroke-width="1">
         <circle class="lp" r="4.4"/><circle class="lp" r="4"/><circle class="lp" r="4.6"/><circle class="lp" r="4"/>
         <circle class="lp" r="4.4"/><circle class="lp" r="3.8"/><circle class="lp" r="4.6"/><circle class="lp" r="4.1"/>
       </g>
-
-      <!-- wagon rake (emerges from the shed) -->
       <g clip-path="url(#lclip)"><g class="rk">
         <use href="#wagon-e" x="495" y="277" width="120" height="56"/>
         <use href="#wagon-e" x="615" y="277" width="120" height="56"/>
@@ -678,13 +597,10 @@ tbody tr.skel{animation:none}
       </g></g>
       <rect x="588" y="258" width="14" height="82" style="fill:var(--steel2)"/><rect x="588" y="258" width="14" height="10" fill="url(#lhz)"/>
       <g class="cfx" fill="#050506"><circle class="cl" cx="795" cy="278" r="3.4"/><circle class="cl" cx="795" cy="278" r="3"/><circle class="cl" cx="795" cy="278" r="3.6"/></g>
-
       <rect x="-700" y="330" width="1700" height="4" style="fill:var(--rail)"/><rect x="-700" y="334" width="1700" height="8" fill="url(#lslp)"/><rect x="-700" y="342" width="1700" height="8" style="fill:var(--ground)"/>
     </g>
   </svg>
-
   <canvas id="fx"></canvas>
-
   <div class="hero-copy">
     <div class="eyebrow"><span id="eyebrowType">RCR</span> · Coal dispatch</div>
     <h2>Billing <em>Ledger</em></h2>
@@ -751,8 +667,8 @@ tbody tr.skel{animation:none}
           </div>
         </div>
         <select id="typeSel" class="tsel" aria-label="Select type"></select>
-        <button class="btn white" id="btnAddParty" type="button">＋ Party</button>
-        <button class="btn white" id="btnAddType" type="button">⚙ Types</button>
+        <button class="btn white" id="btnUpload" type="button">⤒ Upload Excel</button>
+        <button class="btn white" id="btnSettings" type="button">⚙ Settings</button>
       </div>
       <div class="tb-right">
         <button class="btn primary hidden" id="btnAdd">＋ Add row</button>
@@ -761,32 +677,7 @@ tbody tr.skel{animation:none}
     </div>
     <div class="scroll">
       <table id="tbl">
-        <thead>
-  <tr class="grp">
-    <th colspan="5">Invoice</th><th colspan="6">Amounts</th><th colspan="3">Receipt</th><th colspan="1">Other</th><th colspan="4" class="billing">Billing entry</th>
-  </tr>
-  <tr>
-    <th>Sr No.</th>
-    <th>Invoice No.</th>
-    <th>Invoice Date</th>
-    <th class="period-h">Period</th>
-    <th>D.O</th>
-    <th class="num">Basic</th>
-    <th class="num">Tax</th>
-    <th class="num">SGST</th>
-    <th class="num">GST</th>
-    <th class="num">Total Avg Recv</th>
-    <th class="num">TDS 2%</th>
-    <th class="num">Payment Recv</th>
-    <th class="num">Deduction</th>
-    <th>Recv Date</th>
-    <th>Party</th>
-    <th class="num">Bill Qty</th>
-    <th class="num">Pmt Rate</th>
-    <th class="num">Bill Amount</th>
-    <th>Remark</th>
-  </tr>
-</thead>
+        <thead></thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -817,27 +708,96 @@ tbody tr.skel{animation:none}
   </div>
 </div>
 
-<div class="modal" id="partyModal">
-  <div class="box">
-    <h3>Add party</h3>
-    <input id="newParty" class="modal-input" placeholder="Party name, e.g. NALCO" maxlength="60">
+<div class="modal" id="uploadModal">
+  <div class="box wide">
+    <h3>Upload Excel</h3>
+    <div class="up-steps">
+      <span id="upS1" class="on">1 · Choose file</span>
+      <span id="upS2">2 · Match columns</span>
+      <span id="upS3">3 · Check report</span>
+    </div>
+
+    <div id="upPanel1">
+      <div class="set-grid">
+        <section class="set-block">
+          <div class="set-title">Excel file</div>
+          <input type="file" id="upFile" accept=".xlsx,.xls,.csv" class="modal-input">
+          <div class="imgnote" id="upFileInfo"></div>
+        </section>
+        <section class="set-block">
+          <div class="set-title">Put records on</div>
+          <select id="upParty" class="tsel" style="width:100%"></select>
+          <select id="upType" class="tsel" style="width:100%;margin-top:8px"></select>
+          <div class="imgnote">Only this party and type are checked and filled.</div>
+        </section>
+        <section class="set-block">
+          <div class="set-title">Sheet</div>
+          <select id="upSheet" class="tsel" style="width:100%"></select>
+        </section>
+        <section class="set-block">
+          <div class="set-title">Header row</div>
+          <input type="number" id="upHeaderRow" class="modal-input" min="1" value="1">
+          <div class="imgnote">The row number that holds the column names.</div>
+        </section>
+      </div>
+    </div>
+
+    <div id="upPanel2" hidden>
+      <div class="up-note">Choose which Excel column fills each table column. Items marked * are required. "Skip" leaves a column empty.</div>
+      <div class="map-list" id="upMap"></div>
+    </div>
+
+    <div id="upPanel3" hidden>
+      <div id="upReport"></div>
+    </div>
+
     <div class="row">
-      <button class="btn ghost" id="partyCancel" type="button">Cancel</button>
-      <button class="btn primary" id="partySave" type="button">Add party</button>
+      <button class="btn ghost" id="upCancel" type="button">Close</button>
+      <button class="btn" id="upBack" type="button" hidden>Back</button>
+      <button class="btn primary" id="upNext" type="button">Next</button>
     </div>
   </div>
 </div>
 
-<div class="modal" id="typesModal">
-  <div class="box">
-    <h3>Types</h3>
-    <div class="imgnote">Rename a label below. The stored key stays the same, so existing records are not affected.</div>
-    <div class="type-list" id="typesList"></div>
-    <div class="imgnote">Add a new type</div>
-    <input id="newType" class="modal-input" placeholder="New type name, e.g. SPOT" maxlength="40">
+<div class="modal" id="settingsModal">
+  <div class="box wide">
+    <h3>Settings</h3>
+    <div class="set-grid">
+      <section class="set-block">
+        <div class="set-title">Parties</div>
+        <div class="set-list" id="partyList"></div>
+        <div class="set-add">
+          <input id="newParty" class="modal-input" placeholder="New party, e.g. NALCO" maxlength="60">
+          <button class="btn primary" id="partySave" type="button">Add party</button>
+        </div>
+      </section>
+      <section class="set-block">
+        <div class="set-title">Types</div>
+        <div class="set-list" id="typesList"></div>
+        <div class="set-add">
+          <input id="newType" class="modal-input" placeholder="New type, e.g. SPOT" maxlength="40">
+          <button class="btn primary" id="typeAdd" type="button">Add type</button>
+        </div>
+      </section>
+      <section class="set-block full">
+        <div class="set-title">Columns: show or hide, and add custom columns</div>
+        <div class="col-head"><span>Column</span><span>Section</span><span>Dashboard</span><span></span></div>
+        <div class="col-list" id="colList"></div>
+        <div class="col-add">
+          <input id="newColLabel" class="modal-input" placeholder="Custom column name, e.g. Freight" maxlength="40">
+          <select id="newColSection" class="tsel" style="min-width:0"></select>
+          <select id="newColType" class="tsel" style="min-width:0">
+            <option value="number">Number</option>
+            <option value="text">Text</option>
+            <option value="date">Date</option>
+          </select>
+          <button class="btn primary" id="colAdd" type="button">Add column</button>
+        </div>
+      </section>
+    </div>
     <div class="row">
-      <button class="btn ghost" id="typesCancel" type="button">Cancel</button>
-      <button class="btn primary" id="typesSave" type="button">Save types</button>
+      <button class="btn ghost" id="settingsClose" type="button">Close</button>
+      <button class="btn primary" id="settingsSave" type="button">Save changes</button>
     </div>
   </div>
 </div>
@@ -848,45 +808,81 @@ const CONFIG = {
   url: "https://jzkrywwrsewchtiqsczk.supabase.co",
   key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp6a3J5d3dyc2V3Y2h0aXFzY3prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE1NDU0MzQsImV4cCI6MjEwNzEyMTQzNH0.IDwfVhqDI9uXfAALCVKBD0pNjsNVu38fW4eEueaKDSs",
   table: "billing",
-  pk: "id"          // primary key column of the table
+  pk: "id"
 };
 
-/* Column keys = database column names. Change a key here if your column is named differently. */
-const COLUMNS = [
-  { key: null },                               // 0  Sr No. (auto)
-  { key: "inv_no",          type: "text" },     // 1  Invoice No.
-  { key: "invoice_date",    type: "date" },    // 2
-  { key: "period",          type: "period", from: "period_from", to: "period_to" },  // 3  Period (needs date columns period_from + period_to)
-  { key: "d_o",             type: "text" },     // 4  D.O
-  { key: "basic",           type: "number" },   // 5
-  { key: "tax",             type: "number" },   // 6
-  { key: "sgst",            type: "number" },   // 7  SGST
-  { key: "gst",             type: "number" },   // 8  GST
-  { key: "total_avg_recv",  type: "number" },   // 9
-  { key: "tds_2",           type: "number" },   // 10 TDS 2%
-  { key: "payment_recv",    type: "number" },   // 11
-  { key: "deduction",       type: "number" },   // 12
-  { key: "recv_date",       type: "date" },     // 13
-  { key: "party",           type: "party" },    // 14 filled from the party dropdown
-  { key: "bill_qty",        type: "number" },   // 15 Bill Qty
-  { key: "pmt_rate",        type: "number" },   // 16 Pmt Rate
-  { key: "bill_amount",     type: "number" },   // 17 Bill Amount
-  { key: "remark",          type: "text" }      // 18 Remark
+const $ = id => document.getElementById(id);
+const tbody = $("tbody"), tbl = $("tbl"), thead = tbl.querySelector("thead");
+const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- COLUMNS ----------
+   Every column is defined here. Sections group the header. Hidden columns and custom
+   columns are saved in the `settings` table (key "ledger_columns"). Custom column values
+   are saved in billing.extra (jsonb), keyed by the column's key. */
+const SECTIONS = [
+  { key: "invoice", label: "Invoice" },
+  { key: "amounts", label: "Amounts", tint: true },
+  { key: "receipt", label: "Receipt" },
+  { key: "other",   label: "Other" },
+  { key: "billing", label: "Billing entry", tint: true, billing: true }
+];
+const BASE_COLUMNS = [
+  { key: null,            label: "Sr No.",             section: "invoice", w: 64,  sr: true, fixed: true },
+  { key: "inv_no",        label: "Invoice No.",        type: "text",   section: "invoice", w: 150 },
+  { key: "invoice_date",  label: "Invoice Date",       type: "date",   section: "invoice", w: 150 },
+  { key: "period",        label: "Period (From → To)", type: "period", from: "period_from", to: "period_to", section: "invoice", w: 380 },
+  { key: "d_o",           label: "D.O",                type: "text",   section: "invoice", w: 110 },
+  { key: "basic",         label: "Basic",              type: "number", section: "amounts", w: 130 },
+  { key: "tax",           label: "Tax",                type: "number", section: "amounts", w: 110 },
+  { key: "sgst",          label: "SGST",               type: "number", section: "amounts", w: 110 },
+  { key: "gst",           label: "GST",                type: "number", section: "amounts", w: 110 },
+  { key: "total_avg_recv",label: "Total Avg Recv",     type: "number", section: "amounts", w: 160 },
+  { key: "tds_2",         label: "TDS 2%",             type: "number", section: "amounts", w: 110 },
+  { key: "payment_recv",  label: "Payment Recv",       type: "number", section: "receipt", w: 140 },
+  { key: "deduction",     label: "Deduction",          type: "number", section: "receipt", w: 130 },
+  { key: "recv_date",     label: "Recv Date",          type: "date",   section: "receipt", w: 150 },
+  { key: "party",         label: "Party",              type: "party",  section: "other",   w: 180 },
+  { key: "bill_qty",      label: "Bill Qty",           type: "number", section: "billing", w: 110 },
+  { key: "pmt_rate",      label: "Pmt Rate",           type: "number", section: "billing", w: 120 },
+  { key: "bill_amount",   label: "Bill Amount",        type: "number", section: "billing", w: 150 },
+  { key: "remark",        label: "Remark",             type: "text",   section: "billing", w: 240 }
 ];
 
-/* ---------- PARTIES (dropdown) ----------
-   Every party's records sit in the same `billing` table, tagged by a `party` column. */
-const PARTIES = [
-  { key: "hindustan_zinc", label: "Hindustan Zinc" },
-  { key: "jhabua_pjpb",    label: "Jhabua (PJPB)" },
-  { key: "ksk_mahanadi",   label: "KSK Mahanadi" }
-];
+let CFG = { hidden: [], custom: [] };   // saved column settings
+let COLUMNS = [];                        // all columns in display order
+let META = [];                           // per-column layout flags
+
+const isHidden = c => !c.fixed && CFG.hidden.includes(c.key);
+const colIdx = key => COLUMNS.findIndex(c => c.key === key);
+const visibleIdx = () => COLUMNS.map((c, i) => i).filter(i => !isHidden(COLUMNS[i]));
+
+function buildColumns() {
+  const custom = CFG.custom.map(c => ({ ...c, w: c.type === "text" ? 200 : 150, custom: true }));
+  const all = [...BASE_COLUMNS, ...custom];
+  COLUMNS = SECTIONS.flatMap(s => all.filter(c => c.section === s.key));
+}
+function buildMeta() {
+  let prev = null;
+  META = COLUMNS.map(c => {
+    const hidden = isHidden(c);
+    const sec = SECTIONS.find(s => s.key === c.section);
+    const secStart = !hidden && prev !== null && c.section !== prev;
+    if (!hidden) prev = c.section;
+    return { hidden, secStart, tint: !!sec.tint };
+  });
+}
+buildColumns();
+
+/* ---------- PARTIES AND TYPES ---------- */
+let PARTIES = [{ key: "hindustan_zinc", label: "Hindustan Zinc" }, { key: "jhabua_pjpb", label: "Jhabua (PJPB)" }, { key: "ksk_mahanadi", label: "KSK Mahanadi" }];
 let party = PARTIES[0].key;
-/* Types: RCR and AMM are built in; extra types and label changes load from the `types` table. */
 let TYPES = [{ key: "RCR", label: "RCR" }, { key: "AMM", label: "AMM" }];
 let type = "RCR";
-const typeLabel = () => (TYPES.find(t => t.key === type) || { label: type }).label;
 const currentLabel = () => PARTIES.find(p => p.key === party).label;
+const typeLabel = () => (TYPES.find(t => t.key === type) || { label: type }).label;
+const slugKey = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+
 function applyParty() {
   const l = currentLabel();
   $("partyName").textContent = l;
@@ -895,15 +891,15 @@ function applyParty() {
   $("pdropLabel").textContent = l;
   document.querySelectorAll("#pdropMenu li").forEach(li => li.classList.toggle("sel", li.dataset.key === party));
 }
+function applyTypeLabel() {
+  const l = typeLabel();
+  $("crumbType").textContent = l;
+  $("eyebrowType").textContent = l;
+}
 
 /* ---------- STATE ---------- */
 let rows = [];          // last saved data from server
 let editMode = false;
-
-const $ = id => document.getElementById(id);
-const tbody = $("tbody"), tbl = $("tbl");
-const fmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function setStatus(msg, cls = "info") {
   const s = $("status");
@@ -912,18 +908,20 @@ function setStatus(msg, cls = "info") {
   if (cls === "ok") setTimeout(() => s.classList.remove("show"), 3000);
 }
 
-/* Loading feedback lives in the hero scene: the truck/silo story plays there, plus a chip,
-   a fast-moving hazard stripe on the top bar and a skeleton in the table. */
-const SKELETON = Array.from({ length: 7 }, (_, i) =>
-  `<tr class="skel"><td colspan="${COLUMNS.length}" class="skelc"><div class="bar" style="width:${72 + (i * 13) % 24}%"></div></td></tr>`).join("");
+/* Loading feedback: hero story, chip, hazard stripe and skeleton rows */
+function skeletonHTML() {
+  const n = visibleIdx().length;
+  return Array.from({ length: 7 }, (_, i) =>
+    `<tr class="skel"><td colspan="${n}" class="skelc"><div class="bar" style="width:${72 + (i * 13) % 24}%"></div></td></tr>`).join("");
+}
 function showLoader(msg) {
   $("loadText").textContent = msg;
   document.body.classList.add("loading");
-  if (!rows.length && !tbody.children.length) tbody.innerHTML = SKELETON;
+  if (!rows.length && !tbody.children.length) tbody.innerHTML = skeletonHTML();
 }
 function hideLoader() { document.body.classList.remove("loading"); }
 
-/* ---------- THEME (night / day shift) ---------- */
+/* ---------- THEME ---------- */
 $("themeBtn").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", next);
@@ -944,6 +942,14 @@ async function api(path, opts = {}) {
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   const text = await res.text();
   return text ? JSON.parse(text) : null;
+}
+/* insert-or-update by key (needs insert and update rights on the table) */
+function upsert(table, key, body) {
+  return api(`${table}?on_conflict=${key}`, {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(body)
+  });
 }
 
 async function load() {
@@ -968,9 +974,9 @@ function toInputValue(col, v) {
   return v;
 }
 
-/* Period cell: a From and a To date inside one column */
 const dmy = d => d.split("-").reverse().join("-");
 const periodText = (a, b, f = x => x) => (a || b) ? `${a ? f(a) : "—"} to ${b ? f(b) : "—"}` : "";
+
 function periodCell(tr, row, readOnly, col) {
   const wrap = document.createElement("div");
   wrap.className = "period";
@@ -992,50 +998,120 @@ function markPaid(tr) {
   tr.classList.toggle("paid", (parseFloat(inp && inp.value) || 0) > 0);
 }
 
+/* one record (or a blank new row) as a table row; every column is rendered so totals stay complete,
+   hidden columns are only hidden with CSS */
+function buildRow(row, srNo) {
+  const tr = document.createElement("tr");
+  tr.dataset.id = row ? row[CONFIG.pk] : "";
+  if (!row) tr.className = "dirty new";
+  tr._extra = row && row.extra ? { ...row.extra } : {};
+  COLUMNS.forEach(col => {
+    const td = document.createElement("td");
+    if (col.sr) {
+      td.className = "sr";
+      const badge = document.createElement("span");
+      badge.textContent = srNo;
+      td.appendChild(badge);
+    } else if (col.type === "party") {
+      td.className = "party-cell";
+      td.textContent = currentLabel();
+    } else if (col.type === "period") {
+      td.appendChild(periodCell(tr, row, !editMode, col));
+    } else {
+      const inp = document.createElement("input");
+      inp.type = col.type === "number" ? "number" : col.type === "date" ? "date" : "text";
+      if (col.type === "number") inp.step = "any";
+      inp.dataset.key = col.key;
+      const v = row ? (col.custom ? (row.extra || {})[col.key] : row[col.key]) : null;
+      inp.value = toInputValue(col, v);
+      inp.readOnly = !editMode;
+      inp.addEventListener("input", () => { tr.classList.add("dirty"); markPaid(tr); updateStats(); });
+      td.appendChild(inp);
+    }
+    tr.appendChild(td);
+  });
+  markPaid(tr);
+  return tr;
+}
+
+/* show/hide and section borders, applied to one row */
+function styleRow(tr) {
+  [...tr.children].forEach((td, i) => {
+    const m = META[i];
+    if (!m) return;
+    td.classList.toggle("hc", m.hidden);
+    td.classList.toggle("sec-start", m.secStart);
+    td.classList.toggle("tint", m.tint);
+  });
+}
+
+/* header: section groups and visible columns only; widths via colgroup */
+function buildHead() {
+  const vis = visibleIdx();
+  const grp = document.createElement("tr");
+  grp.className = "grp";
+  const head = document.createElement("tr");
+  SECTIONS.forEach(s => {
+    const n = vis.filter(i => COLUMNS[i].section === s.key).length;
+    if (!n) return;
+    const th = document.createElement("th");
+    th.colSpan = n;
+    th.textContent = s.label;
+    if (s.billing) th.classList.add("billing");
+    if (grp.children.length) th.classList.add("sec-start");
+    grp.appendChild(th);
+  });
+  let prevSec = null;
+  vis.forEach(i => {
+    const c = COLUMNS[i];
+    const th = document.createElement("th");
+    th.textContent = c.label;
+    if (c.type === "number") th.classList.add("num");
+    if (prevSec !== null && c.section !== prevSec) th.classList.add("sec-start");
+    prevSec = c.section;
+    head.appendChild(th);
+  });
+  thead.replaceChildren(grp, head);
+}
+
+function layout() {
+  const vis = visibleIdx();
+  tbl.querySelector("colgroup")?.remove();
+  const cg = document.createElement("colgroup");
+  let total = 0;
+  vis.forEach(i => {
+    const col = document.createElement("col");
+    col.style.width = COLUMNS[i].w + "px";
+    total += COLUMNS[i].w;
+    cg.appendChild(col);
+  });
+  tbl.prepend(cg);
+  tbl.style.minWidth = total + "px";
+  buildMeta();
+  buildHead();
+  tbody.querySelectorAll("tr").forEach(styleRow);
+}
+
 function render() {
   tbody.innerHTML = "";
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="${COLUMNS.length}" class="empty"><div class="big">🚃</div>No records found<small>Switch to Edit mode and add a row to load the first wagon.</small></td></tr>`;
+    const tr = document.createElement("tr");
+    tr.className = "emptyrow";
+    tr.innerHTML = `<td colspan="${visibleIdx().length}" class="empty"><div class="big">🚃</div>No records found<small>Switch to Edit mode and add a row to load the first wagon.</small></td>`;
+    tbody.appendChild(tr);
   }
   rows.forEach((row, i) => {
-    const tr = document.createElement("tr");
+    const tr = buildRow(row, i + 1);
     tr.style.setProperty("--i", Math.min(i, 30));
-    tr.dataset.id = row[CONFIG.pk];
-
-    COLUMNS.forEach(col => {
-      const td = document.createElement("td");
-      if (!col.key) {
-        td.className = "sr";
-        const badge = document.createElement("span");
-        badge.textContent = i + 1;
-        td.appendChild(badge);
-      } else if (col.type === "party") {
-        td.className = "party-cell";
-        td.textContent = currentLabel();
-      } else if (col.type === "period") {
-        td.appendChild(periodCell(tr, row, !editMode, col));
-      } else {
-        const inp = document.createElement("input");
-        inp.type = col.type === "number" ? "number" : col.type === "date" ? "date" : "text";
-        if (col.type === "number") inp.step = "any";
-        inp.dataset.key = col.key;
-        inp.value = toInputValue(col, row[col.key]);
-        inp.readOnly = !editMode;
-        inp.addEventListener("input", () => { tr.classList.add("dirty"); markPaid(tr); updateStats(); });
-        td.appendChild(inp);
-      }
-      tr.appendChild(td);
-    });
-    markPaid(tr);
     tbody.appendChild(tr);
   });
+  layout();
   applyMode();
   updateCount();
   updateStats(true);
   fitTable();
 }
 
-/* row count under the toolbar title */
 function updateCount() {
   $("count").textContent = `${rows.length} record${rows.length === 1 ? "" : "s"}`;
 }
@@ -1069,7 +1145,7 @@ function setStat(id, val, kind, animate) {
   el._raf = requestAnimationFrame(step);
 }
 
-/* Totals read from the table, so they include unsaved edits */
+/* Totals read from the table, so they include unsaved edits and hidden columns */
 function updateStats(animate) {
   const sum = key => [...tbody.querySelectorAll(`input[data-key="${key}"]`)]
     .reduce((a, i) => a + (parseFloat(i.value) || 0), 0);
@@ -1119,58 +1195,40 @@ $("btnCancel").addEventListener("click", () => {
 /* Adds a blank, editable row at the bottom. It is saved with an insert on Save. */
 function addRow() {
   if (!editMode) return;
-  tbody.querySelector("td.empty")?.closest("tr")?.remove();
-  const count = tbody.querySelectorAll("tr").length + 1;
-  const tr = document.createElement("tr");
-  tr.className = "dirty new";
-  COLUMNS.forEach(col => {
-    const td = document.createElement("td");
-    if (!col.key) {
-      td.className = "sr";
-      const badge = document.createElement("span");
-      badge.textContent = count;
-      td.appendChild(badge);
-    } else if (col.type === "party") {
-      td.className = "party-cell";
-      td.textContent = currentLabel();
-    } else if (col.type === "period") {
-      td.appendChild(periodCell(tr, null, false, col));
-    } else {
-      const inp = document.createElement("input");
-      inp.type = col.type === "number" ? "number" : col.type === "date" ? "date" : "text";
-      if (col.type === "number") inp.step = "any";
-      inp.dataset.key = col.key;
-      inp.readOnly = false;
-      inp.addEventListener("input", () => { tr.classList.add("dirty"); markPaid(tr); updateStats(); });
-      td.appendChild(inp);
-    }
-    tr.appendChild(td);
-  });
+  tbody.querySelector("tr.emptyrow")?.remove();
+  const count = tbody.querySelectorAll("tr:not(.emptyrow)").length + 1;
+  const tr = buildRow(null, count);
+  styleRow(tr);
   tbody.appendChild(tr);
   tr.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  tr.querySelector("input").focus();
+  tr.querySelector("td:not(.hc) input")?.focus();
   updateStats();
 }
 $("btnAdd").addEventListener("click", addRow);
 
+/* Reads a row back into a payload. Custom column values are merged into `extra`
+   with any values the record already had for columns that are no longer defined. */
 function readRow(tr) {
   const payload = {};
+  const extra = { ...(tr._extra || {}) };
   COLUMNS.forEach((col, idx) => {
     if (!col.key) return;
+    const td = tr.children[idx];
     if (col.type === "party") { payload.party = party; return; }
     if (col.type === "period") {
       [col.from, col.to].forEach(k => {
-        const v = tr.children[idx].querySelector(`input[data-key="${k}"]`).value.trim();
+        const v = td.querySelector(`input[data-key="${k}"]`).value.trim();
         payload[k] = v === "" ? null : v;
       });
       return;
     }
-    const inp = tr.children[idx].querySelector("input");
-    let v = inp.value.trim();
+    let v = td.querySelector("input").value.trim();
     if (col.type === "number") v = v === "" ? null : Number(v);
     else v = v === "" ? null : v;
-    payload[col.key] = v;
+    if (col.custom) extra[col.key] = v;
+    else payload[col.key] = v;
   });
+  payload.extra = extra;
   payload.type = type;   // saved in database, not displayed as a table column
   return payload;
 }
@@ -1194,8 +1252,10 @@ $("btnSave").addEventListener("click", async () => {
     const jobs = dirtyRows.map(tr => {
       const payload = readRow(tr);
       if (!tr.dataset.id) {
-        // New row: skip it if every field is empty, otherwise insert it
-        if (Object.entries(payload).every(([k, v]) => k === "party" || k === "type" || v === null)) return null;
+        // New row: skip it if every field is empty
+        const empty = Object.entries(payload).every(([k, v]) => ["party", "type", "extra"].includes(k) || v === null)
+          && Object.values(payload.extra).every(v => v === null);
+        if (empty) return null;
         return api(CONFIG.table, {
           method: "POST",
           headers: { Prefer: "return=minimal" },
@@ -1225,23 +1285,27 @@ $("btnSave").addEventListener("click", async () => {
   }
 });
 
-/* ---------- CSV EXPORT ---------- */
-function buildCSV() {
-  const headers = [...document.querySelectorAll("thead tr:not(.grp) th")].map(th => th.textContent.trim());
-  const lines = [headers.map(csvEscape).join(",")];
-  [...tbody.querySelectorAll("tr")].forEach((tr, i) => {
-    const cells = [...tr.children].map((td, idx) => {
-      const inps = td.querySelectorAll("input");
-      if (inps.length > 1) return csvEscape(periodText(inps[0].value, inps[1].value));
-      return csvEscape(inps[0] ? inps[0].value : idx === 0 ? String(i + 1) : td.textContent);
-    });
-    lines.push(cells.join(","));
-  });
-  return lines.join("\n");
-}
+/* ---------- CSV EXPORT (visible columns only) ---------- */
 function csvEscape(v) {
   const s = String(v ?? "");
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function buildCSV() {
+  const vis = visibleIdx();
+  const lines = [vis.map(i => csvEscape(COLUMNS[i].label)).join(",")];
+  [...tbody.querySelectorAll("tr:not(.emptyrow):not(.skel)")].forEach((tr, r) => {
+    lines.push(vis.map(i => {
+      const col = COLUMNS[i], td = tr.children[i];
+      if (col.type === "period") {
+        const ins = td.querySelectorAll("input");
+        return csvEscape(periodText(ins[0].value, ins[1].value));
+      }
+      if (col.sr) return csvEscape(r + 1);
+      const inp = td.querySelector("input");
+      return csvEscape(inp ? inp.value : td.textContent);
+    }).join(","));
+  });
+  return lines.join("\n");
 }
 
 $("btnDownload").addEventListener("click", () => {
@@ -1262,9 +1326,7 @@ $("btnCopy").addEventListener("click", async () => {
   setTimeout(() => $("btnCopy").textContent = "Copy to clipboard", 1800);
 });
 
-/* =========================================================
-   IMAGE EXPORT: paints the ledger onto a canvas and turns it into a PNG
-   ========================================================= */
+/* ---------- IMAGE EXPORT (visible columns only, all records) ---------- */
 let imgUrl = null, imgBlob = null;
 function rr(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y);
@@ -1287,18 +1349,34 @@ function drawWagon(ctx, x, y, s) {
   ctx.fillStyle = "#060607";
   ctx.beginPath(); ctx.moveTo(10, 28); ctx.bezierCurveTo(22, 6, 50, 12, 70, 8); ctx.bezierCurveTo(90, 4, 114, 8, 134, 28); ctx.closePath(); ctx.fill();
   ctx.fillStyle = "#ffb81c"; ctx.fillRect(20, 38, 30, 6);
-  ctx.strokeStyle = "#59606b"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(134, 44); ctx.lineTo(150, 44); ctx.stroke();
   [38, 108].forEach(cx => {
     ctx.fillStyle = "#0b0c0e"; ctx.strokeStyle = "#6b7380"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cx, 58, 8, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#6b7380"; ctx.beginPath(); ctx.arc(cx, 58, 2.5, 0, 6.283); ctx.fill();
   });
   ctx.restore();
 }
 
+/* ---------- LOAD PARTIES AND TYPES (built-ins stay available if the tables are not set up) ---------- */
+async function loadParties() {
+  try {
+    const extra = await api("parties?select=key,label&order=label.asc");
+    extra.forEach(p => { if (!PARTIES.some(x => x.key === p.key)) PARTIES.push(p); });
+  } catch (e) { /* Built-in parties remain available until the parties table is configured. */ }
+}
+async function loadTypes() {
+  try {
+    const extra = await api("types?select=key,label&order=key.asc");
+    extra.forEach(t => {
+      const i = TYPES.findIndex(x => x.key === t.key);
+      if (i >= 0) TYPES[i] = { key: t.key, label: t.label };
+      else TYPES.push({ key: t.key, label: t.label });
+    });
+  } catch (e) { /* Built-in types remain available until the types table is configured. */ }
+}
+
 async function generateImage() {
   const trs = [...tbody.querySelectorAll("tr")].filter(tr =>
-    !tr.classList.contains("skel") && !tr.querySelector("td.empty"));
+    !tr.classList.contains("skel") && !tr.classList.contains("emptyrow"));
   if (!trs.length) { setStatus("Nothing to draw yet: there are no records.", "info"); return; }
   const btn = $("btnImage"); btn.classList.add("busy"); const label = btn.textContent; btn.textContent = "Drawing…";
   try {
@@ -1313,33 +1391,42 @@ async function generateImage() {
     const D = '"Big Shoulders Display","Barlow Condensed","Arial Narrow",Impact,sans-serif';
     const H = '"Barlow Condensed","Arial Narrow",sans-serif', B = '"Barlow",system-ui,sans-serif';
 
-    const IMG_COLS = [
-      { h: "Sr No.", w: 70, a: "c" }, { h: "Invoice No.", w: 170, a: "l" }, { h: "Invoice Date", w: 140, a: "l", d: 1 }, { h: "Period", w: 250, a: "l", p: 1 },
-      { h: "D.O", w: 130, a: "l" }, { h: "Basic", w: 150, a: "r", n: 1 }, { h: "Tax", w: 130, a: "r", n: 1 }, { h: "SGST", w: 120, a: "r", n: 1 }, { h: "GST", w: 120, a: "r", n: 1 },
-      { h: "Total Avg Recv", w: 170, a: "r", n: 1 }, { h: "TDS 2%", w: 120, a: "r", n: 1 },
-      { h: "Payment Recv", w: 160, a: "r", n: 1 }, { h: "Deduction", w: 130, a: "r", n: 1 },
-      { h: "Recv Date", w: 140, a: "l", d: 1 }, { h: "Party", w: 170, a: "c" },
-      { h: "Bill Qty", w: 120, a: "r", n: 1 }, { h: "Pmt Rate", w: 130, a: "r", n: 1 },
-      { h: "Bill Amount", w: 160, a: "r", n: 1 }, { h: "Remark", w: 240, a: "l" }
-    ];
-    const cols = IMG_COLS;
+    /* columns for the picture: visible ones, with alignment from their type */
     const cellPad = 14;
+    const cols = visibleIdx().map(i => {
+      const c = COLUMNS[i];
+      return {
+        idx: i, key: c.key, h: c.label, w: c.w, sr: !!c.sr, p: c.type === "period",
+        n: c.type === "number", d: c.type === "date",
+        a: c.sr ? "c" : c.type === "number" ? "r" : c.type === "party" ? "c" : "l"
+      };
+    });
     { /* make every column at least as wide as its (letter-spaced) header text */
       const m = document.createElement("canvas").getContext("2d");
       m.font = `700 16px ${H}`; if ("letterSpacing" in m) m.letterSpacing = "2.2px";
       cols.forEach(c => { c.w = Math.max(c.w, Math.ceil(m.measureText(c.h.toUpperCase()).width + cellPad * 2 + 6)); });
     }
-    const data = trs.map(tr => COLUMNS.map((col, i) => {
-      const inps = tr.children[i].querySelectorAll("input");
-      if (col.type === "period") return periodText(inps[0].value.trim(), inps[1].value.trim(), dmy);
-      return inps[0] ? inps[0].value.trim() : tr.children[i].textContent.trim();
+    const data = trs.map(tr => cols.map(c => {
+      const td = tr.children[c.idx];
+      if (c.p) {
+        const ins = td.querySelectorAll("input");
+        return periodText(ins[0].value.trim(), ins[1].value.trim(), dmy);
+      }
+      if (c.sr) return td.textContent.trim();
+      const inp = td.querySelector("input");
+      return inp ? inp.value.trim() : td.textContent.trim();
     }));
     const num = x => parseFloat(x) || 0;
-    const tot = i => data.reduce((a, r) => a + num(r[i]), 0);
-    const ix = k => COLUMNS.findIndex(c => c.key === k);
-    const iPay = ix("payment_recv"), iDed = ix("deduction");
-    const basic = tot(ix("basic")), payment = tot(iPay), deduction = tot(iDed), receivable = tot(ix("total_avg_recv"));
+    const tot = k => data.reduce((a, r) => a + num(r[k]), 0);
+    const ci = key => cols.findIndex(c => c.key === key);
+    const iPay = ci("payment_recv"), iDed = ci("deduction");
+    const labelIdx = Math.max(0, ci("inv_no"));
+
+    /* tiles use every column, so they match the dashboard even when some are hidden */
+    const sumAll = key => trs.reduce((a, tr) => a + num(tr.querySelector(`input[data-key="${key}"]`)?.value), 0);
+    const basic = sumAll("basic"), payment = sumAll("payment_recv"), deduction = sumAll("deduction"), receivable = sumAll("total_avg_recv");
     const pct = receivable > 0 ? payment / receivable * 100 : 0;
+    const paidRows = trs.map(tr => num(tr.querySelector('input[data-key="payment_recv"]')?.value) > 0);
 
     const pad = 40, tableW = cols.reduce((a, c) => a + c.w, 0), W = tableW + pad * 2;
     const bandH = 170, tileY = bandH + 28, tileH = 104, tblY = tileY + tileH + 30, thH = 54, rowH = 44, footH = 54;
@@ -1356,7 +1443,7 @@ async function generateImage() {
     /* page */
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, Ht);
 
-    /* top band: title + moving-rake strip */
+    /* top band */
     let g = ctx.createLinearGradient(0, 0, 0, bandH); g.addColorStop(0, "#16191d"); g.addColorStop(1, "#0a0b0d");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, bandH);
     for (let x = -20; x < W; x += 150) drawWagon(ctx, x, bandH - 66, .78);
@@ -1368,10 +1455,11 @@ async function generateImage() {
     ctx.beginPath(); ctx.moveTo(pad + 12, 80); ctx.lineTo(pad + 29, 40); ctx.lineTo(pad + 46, 80);
     ctx.moveTo(pad + 20, 66); ctx.lineTo(pad + 38, 66); ctx.moveTo(pad + 29, 40); ctx.lineTo(pad + 54, 80); ctx.stroke();
     ctx.fillStyle = "#14161a"; ctx.beginPath(); ctx.arc(pad + 29, 38, 6, 0, 6.283); ctx.fill();
+    const when = new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
     font(900, 46, D); spaced(3); ctx.fillStyle = "#ece6d8"; ctx.fillText(currentLabel().toUpperCase(), pad + 86, 66);
-    font(700, 18, H); spaced(5); ctx.fillStyle = "#ffb81c"; ctx.fillText("COAL DISPATCH · BILLING RECORDS · " + typeLabel().toUpperCase(), pad + 88, 94);
-    const when = new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    font(700, 18, H); spaced(5); ctx.fillStyle = "#ffb81c";
+    ctx.fillText("COAL DISPATCH · BILLING RECORDS · " + typeLabel().toUpperCase(), pad + 88, 94);
     ctx.textAlign = "right"; font(700, 24, H); spaced(4); ctx.fillStyle = "#ece6d8"; ctx.fillText("BILLING LEDGER", W - pad, 56);
     font(500, 17, B); spaced(0); ctx.fillStyle = "#8e949e"; ctx.fillText(when, W - pad, 82);
     ctx.textAlign = "left";
@@ -1403,12 +1491,12 @@ async function generateImage() {
     ctx.fillStyle = g; rr(ctx, pad, tblY, tableW, thH + 12, 10); ctx.fill();
     ctx.fillStyle = C.surface; ctx.fillRect(pad, tblY + thH, tableW, 20);
     ctx.fillStyle = C.accentD; ctx.fillRect(pad, tblY + thH - 3, tableW, 3);
-    let x = pad;
     const place = (txt, c, cx, y) => {
       ctx.textAlign = c.a === "r" ? "right" : c.a === "c" ? "center" : "left";
       const px = c.a === "r" ? cx + c.w - cellPad : c.a === "c" ? cx + c.w / 2 : cx + cellPad;
       ctx.fillText(txt, px, y);
     };
+    let x = pad;
     font(700, 16, H); spaced(2.2); ctx.fillStyle = "#ffb81c";
     cols.forEach(c => { place(c.h.toUpperCase(), c, x, tblY + 33); x += c.w; });
 
@@ -1419,10 +1507,10 @@ async function generateImage() {
       const y = tblY + thH + ri * rowH;
       ctx.fillStyle = ri % 2 ? C.rowB : C.rowA; ctx.fillRect(pad, y, tableW, rowH);
       ctx.fillStyle = C.line; ctx.fillRect(pad, y + rowH - 1, tableW, 1);
-      const paid = num(r[iPay]) > 0; let cx = pad;
-      cols.forEach((c, ci) => {
-        let t = r[ci];
-        if (ci === 0) {
+      const paid = paidRows[ri]; let cx = pad;
+      cols.forEach((c, k) => {
+        let t = r[k];
+        if (c.sr) {
           ctx.fillStyle = "#15181d"; rr(ctx, cx + c.w / 2 - 17, y + 9, 34, 26, 5); ctx.fill();
           ctx.strokeStyle = paid ? C.okLine : "#6b4f0c"; ctx.lineWidth = 2; rr(ctx, cx + c.w / 2 - 16, y + 10, 32, 24, 5); ctx.stroke();
           font(700, 16, H); spaced(.5); ctx.fillStyle = paid ? "#7fe3b4" : "#ffb81c"; ctx.textAlign = "center";
@@ -1430,8 +1518,8 @@ async function generateImage() {
         } else {
           if (c.d && t) t = t.split("-").reverse().join("-");
           if (c.n && t !== "") t = fmt.format(num(t));
-          font(ci === 1 ? 700 : 500, 17, B); spaced(0);
-          ctx.fillStyle = ci === iPay ? C.ok : ci === iDed ? C.bad : (c.d || c.p ? C.muted : C.ink);
+          font(k === labelIdx ? 700 : 500, 17, B); spaced(0);
+          ctx.fillStyle = k === iPay ? C.ok : k === iDed ? C.bad : (c.d || c.p ? C.muted : C.ink);
           place(fit(t, c.w - cellPad * 2), c, cx, y + 29);
         }
         cx += c.w;
@@ -1444,10 +1532,10 @@ async function generateImage() {
     ctx.fillStyle = g; rr(ctx, pad, fy - 6, tableW, footH + 6, 10); ctx.fill();
     ctx.fillStyle = g; ctx.fillRect(pad, fy - 6, tableW, 14);
     let fx = pad;
-    cols.forEach((c, ci) => {
-      if (ci === 1) { font(800, 18, H); spaced(3); ctx.fillStyle = "#ffb81c"; place("TOTAL", c, fx, fy + 33); }
-      else if (c.n) { font(800, 19, B); spaced(0); ctx.fillStyle = ci === iPay ? "#7fe3b4" : ci === iDed ? "#ff9a8c" : "#ece6d8";
-        place(fmt.format(tot(ci)), c, fx, fy + 33); }
+    cols.forEach((c, k) => {
+      if (k === labelIdx) { font(800, 18, H); spaced(3); ctx.fillStyle = "#ffb81c"; place("TOTAL", c, fx, fy + 33); }
+      else if (c.n) { font(800, 19, B); spaced(0); ctx.fillStyle = k === iPay ? "#7fe3b4" : k === iDed ? "#ff9a8c" : "#ece6d8";
+        place(fmt.format(tot(k)), c, fx, fy + 33); }
       fx += c.w;
     });
 
@@ -1489,11 +1577,11 @@ $("imgCopy").addEventListener("click", async () => {
 });
 
 /* =========================================================
-   HERO EXTRAS: shift clock, parallax, drifting embers / dust
+   HERO EXTRAS: shift clock, parallax, drifting embers
    ========================================================= */
 (function hero() {
   const heroEl = $("hero"), scene = $("scene");
-  function fit() {   /* wide: whole plant, right-aligned.  phone: story only, sitting under the title */
+  function fit() {
     const m = heroEl.clientWidth < 760;
     scene.setAttribute("viewBox", m ? "575 40 1010 260" : "0 0 1600 300");
     scene.setAttribute("preserveAspectRatio", m ? "xMidYMax meet" : "xMaxYMax slice");
@@ -1543,7 +1631,7 @@ $("imgCopy").addEventListener("click", async () => {
   size(); addEventListener("resize", size); frame();
 })();
 
-/* ---------- PARTY DROPDOWN + DYNAMIC PARTY LIST ---------- */
+/* ---------- PARTY DROPDOWN ---------- */
 const partySel = $("party");
 const pdrop = $("pdrop"), pdropBtn = $("pdropBtn"), pdropMenu = $("pdropMenu");
 function setPartyMenu(open) {
@@ -1570,12 +1658,6 @@ function renderPartyMenu() {
   partySel.value = party;
   applyParty();
 }
-async function loadParties() {
-  try {
-    const extra = await api("parties?select=key,label&order=label.asc");
-    extra.forEach(p => { if (!PARTIES.some(x => x.key === p.key)) PARTIES.push(p); });
-  } catch (e) { /* Built-in parties remain available until parties table is configured. */ }
-}
 pdropBtn.addEventListener("click", e => { e.stopPropagation(); setPartyMenu(!pdrop.classList.contains("open")); });
 document.addEventListener("click", e => { if (!pdrop.contains(e.target)) setPartyMenu(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") setPartyMenu(false); });
@@ -1591,57 +1673,14 @@ partySel.addEventListener("change", () => {
   load();
 });
 
-/* Add a new party to the separate parties table, then select it. */
-$("btnAddParty").addEventListener("click", () => {
-  $("newParty").value = "";
-  $("partyModal").classList.add("show");
-  setTimeout(() => $("newParty").focus(), 50);
-});
-$("partyCancel").addEventListener("click", () => $("partyModal").classList.remove("show"));
-$("partyModal").addEventListener("click", e => { if (e.target.id === "partyModal") $("partyModal").classList.remove("show"); });
-$("newParty").addEventListener("keydown", e => { if (e.key === "Enter") $("partySave").click(); });
-$("partySave").addEventListener("click", async () => {
-  const label = $("newParty").value.trim();
-  const key = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  if (!key) { setStatus("Enter a valid party name.", "err"); return; }
-  if (PARTIES.some(p => p.key === key)) { setStatus("That party already exists.", "err"); return; }
-  try {
-    await api("parties", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ key, label }) });
-    PARTIES.push({ key, label });
-    $("partyModal").classList.remove("show");
-    renderPartyMenu();
-    partySel.value = key;
-    partySel.dispatchEvent(new Event("change"));
-    setStatus(`Party "${label}" added.`, "ok");
-  } catch (e) { setStatus("Could not add party: " + e.message, "err"); }
-});
-
-/* ---------- TYPES (RCR, AMM and any type you add) ----------
-   Each row stores its type key, so renaming a label never touches existing records.
-   Extra types and label changes are kept in a `types` table (key text primary key, label text). */
+/* ---------- TYPE DROPDOWN ---------- */
 const typeSel = $("typeSel");
-const slugKey = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-function applyTypeLabel() {
-  const l = typeLabel();
-  $("crumbType").textContent = l;
-  $("eyebrowType").textContent = l;
-}
 function renderTypeOptions() {
   typeSel.innerHTML = "";
   TYPES.forEach(t => typeSel.add(new Option(t.label, t.key)));
   if (!TYPES.some(t => t.key === type)) type = TYPES[0].key;
   typeSel.value = type;
   applyTypeLabel();
-}
-async function loadTypes() {
-  try {
-    const extra = await api("types?select=key,label&order=key.asc");
-    extra.forEach(t => {
-      const i = TYPES.findIndex(x => x.key === t.key);
-      if (i >= 0) TYPES[i] = { key: t.key, label: t.label };
-      else TYPES.push({ key: t.key, label: t.label });
-    });
-  } catch (e) { /* Built-in types remain available until the types table is configured. */ }
 }
 typeSel.addEventListener("change", () => {
   if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) {
@@ -1655,61 +1694,569 @@ typeSel.addEventListener("change", () => {
   load();
 });
 
-/* Types dialog: rename any label, or add a new type and switch to it. */
-const typesModal = $("typesModal"), typesList = $("typesList");
-$("btnAddType").addEventListener("click", () => {
-  typesList.innerHTML = "";
+/* ---------- SETTINGS DIALOG ---------- */
+const setModal = $("settingsModal");
+let draft = null;   // working copy of the column settings while the dialog is open
+
+function fillSectionSelect() {
+  const sel = $("newColSection");
+  sel.innerHTML = "";
+  SECTIONS.forEach(s => sel.add(new Option(s.label, s.key)));
+}
+function renderSettingsParties() {
+  const list = $("partyList");
+  list.innerHTML = "";
+  PARTIES.forEach(p => {
+    const d = document.createElement("div");
+    d.className = "set-item";
+    d.textContent = p.label;
+    list.appendChild(d);
+  });
+}
+function renderSettingsTypes() {
+  const list = $("typesList");
+  list.innerHTML = "";
   TYPES.forEach(t => {
     const row = document.createElement("div");
-    row.className = "type-row";
+    row.className = "set-item";
     const k = document.createElement("span");
     k.className = "type-key"; k.textContent = t.key;
     const inp = document.createElement("input");
     inp.className = "modal-input"; inp.maxLength = 40; inp.value = t.label; inp.dataset.key = t.key;
     row.append(k, inp);
-    typesList.appendChild(row);
+    list.appendChild(row);
   });
+}
+function renderSettingsColumns() {
+  const list = $("colList");
+  list.innerHTML = "";
+  const defs = [
+    ...BASE_COLUMNS.filter(c => !c.fixed).map(c => ({ ...c, custom: false })),
+    ...draft.custom.map(c => ({ ...c, custom: true }))
+  ];
+  defs.forEach(c => {
+    const row = document.createElement("div");
+    row.className = "col-row";
+
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = c.label;
+    const kind = document.createElement("small");
+    kind.textContent = c.custom ? `(${c.type})` : "";
+    name.appendChild(kind);
+
+    const sec = document.createElement("select");
+    sec.className = "tsel";
+    sec.style.minWidth = "0";
+    SECTIONS.forEach(s => sec.add(new Option(s.label, s.key)));
+    sec.value = c.section;
+    sec.disabled = !c.custom;   // built-in columns keep their section
+    sec.addEventListener("change", () => {
+      const d = draft.custom.find(x => x.key === c.key);
+      if (d) d.section = sec.value;
+    });
+
+    const lab = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !draft.hidden.includes(c.key);
+    cb.addEventListener("change", () => {
+      draft.hidden = cb.checked
+        ? draft.hidden.filter(k => k !== c.key)
+        : [...draft.hidden, c.key];
+    });
+    lab.append(cb, document.createTextNode(" Show"));
+
+    let action;
+    if (c.custom) {
+      action = document.createElement("button");
+      action.className = "btn ghost mini";
+      action.type = "button";
+      action.textContent = "✕";
+      action.title = "Remove this custom column (saved values stay in the records)";
+      action.addEventListener("click", () => {
+        draft.custom = draft.custom.filter(x => x.key !== c.key);
+        draft.hidden = draft.hidden.filter(k => k !== c.key);
+        renderSettingsColumns();
+      });
+    } else {
+      action = document.createElement("span");
+    }
+
+    row.append(name, sec, lab, action);
+    list.appendChild(row);
+  });
+}
+
+$("btnSettings").addEventListener("click", () => {
+  draft = { hidden: [...CFG.hidden], custom: CFG.custom.map(c => ({ ...c })) };
+  renderSettingsParties();
+  renderSettingsTypes();
+  renderSettingsColumns();
+  $("newParty").value = "";
   $("newType").value = "";
-  typesModal.classList.add("show");
-  setTimeout(() => $("newType").focus(), 50);
+  $("newColLabel").value = "";
+  setModal.classList.add("show");
 });
-$("typesCancel").addEventListener("click", () => typesModal.classList.remove("show"));
-typesModal.addEventListener("click", e => { if (e.target.id === "typesModal") typesModal.classList.remove("show"); });
-$("newType").addEventListener("keydown", e => { if (e.key === "Enter") $("typesSave").click(); });
-$("typesSave").addEventListener("click", async () => {
-  const changes = [...typesList.querySelectorAll("input")]
-    .map(inp => ({ key: inp.dataset.key, label: inp.value.trim(), old: TYPES.find(t => t.key === inp.dataset.key).label }))
+$("settingsClose").addEventListener("click", () => setModal.classList.remove("show"));
+setModal.addEventListener("click", e => { if (e.target.id === "settingsModal") setModal.classList.remove("show"); });
+
+/* adds a party right away and switches to it */
+async function addParty() {
+  const label = $("newParty").value.trim();
+  const key = slugKey(label);
+  if (!key) { setStatus("Enter a valid party name.", "err"); return; }
+  if (PARTIES.some(p => p.key === key)) { setStatus("That party already exists.", "err"); return; }
+  try {
+    await api("parties", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ key, label }) });
+    PARTIES.push({ key, label });
+    $("newParty").value = "";
+    renderSettingsParties();
+    renderPartyMenu();
+    partySel.value = key;
+    partySel.dispatchEvent(new Event("change"));
+    setStatus(`Party "${label}" added.`, "ok");
+  } catch (e) { setStatus("Could not add party: " + e.message, "err"); }
+}
+$("partySave").addEventListener("click", addParty);
+$("newParty").addEventListener("keydown", e => { if (e.key === "Enter") addParty(); });
+
+/* adds a type right away and switches to it */
+async function addType() {
+  const label = $("newType").value.trim();
+  const key = slugKey(label);
+  if (!key) { setStatus("Enter a valid type name.", "err"); return; }
+  if (TYPES.some(t => t.key === key)) { setStatus("That type already exists.", "err"); return; }
+  try {
+    await upsert("types", "key", [{ key, label }]);
+    TYPES.push({ key, label });
+    $("newType").value = "";
+    renderSettingsTypes();
+    renderTypeOptions();
+    typeSel.value = key;
+    typeSel.dispatchEvent(new Event("change"));
+    setStatus(`Type "${label}" added.`, "ok");
+  } catch (e) { setStatus("Could not add type: " + e.message, "err"); }
+}
+$("typeAdd").addEventListener("click", addType);
+$("newType").addEventListener("keydown", e => { if (e.key === "Enter") addType(); });
+
+/* adds a custom column to the working copy; saved with "Save changes" */
+function addColumn() {
+  const label = $("newColLabel").value.trim();
+  if (!label) { setStatus("Enter a column name.", "err"); return; }
+  const ctype = $("newColType").value;
+  draft.custom.push({
+    key: "c_" + (slugKey(label) || "col") + "_" + Date.now().toString(36),
+    label, type: ctype, section: $("newColSection").value
+  });
+  $("newColLabel").value = "";
+  renderSettingsColumns();
+}
+$("colAdd").addEventListener("click", addColumn);
+$("newColLabel").addEventListener("keydown", e => { if (e.key === "Enter") addColumn(); });
+
+/* saves type label renames and the column settings, then redraws the ledger */
+async function saveSettings() {
+  if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) return;
+  const typeChanges = [...$("typesList").querySelectorAll("input")]
+    .map(inp => ({
+      key: inp.dataset.key,
+      label: inp.value.trim(),
+      old: (TYPES.find(t => t.key === inp.dataset.key) || { label: "" }).label
+    }))
     .filter(x => x.label && x.label !== x.old)
     .map(x => ({ key: x.key, label: x.label }));
-  const newLabel = $("newType").value.trim();
-  if (newLabel) {
-    const key = slugKey(newLabel);
-    if (!key) { setStatus("Enter a valid type name.", "err"); return; }
-    if (TYPES.some(t => t.key === key)) { setStatus("That type already exists.", "err"); return; }
-    changes.push({ key, label: newLabel });
-  }
-  if (!changes.length) { typesModal.classList.remove("show"); return; }
   try {
-    await api("types?on_conflict=key", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(changes)
-    });
-    changes.forEach(c => {
-      const i = TYPES.findIndex(t => t.key === c.key);
-      if (i >= 0) TYPES[i] = c; else TYPES.push(c);
-    });
-    typesModal.classList.remove("show");
+    if (typeChanges.length) await upsert("types", "key", typeChanges);
+    await upsert("settings", "key", [{ key: "ledger_columns", value: draft }]);
+    typeChanges.forEach(c => { const t = TYPES.find(x => x.key === c.key); if (t) t.label = c.label; });
+    CFG = draft;
+    draft = null;
+    editMode = false;
+    buildColumns();
     renderTypeOptions();
-    if (newLabel) {
-      typeSel.value = slugKey(newLabel);
-      typeSel.dispatchEvent(new Event("change"));
-    }
-    setStatus("Types saved.", "ok");
-  } catch (e) { setStatus("Could not save types: " + e.message, "err"); }
-});
+    render();
+    setModal.classList.remove("show");
+    setStatus("Settings saved.", "ok");
+  } catch (e) { setStatus("Could not save settings: " + e.message, "err"); }
+}
+$("settingsSave").addEventListener("click", saveSettings);
 
-Promise.all([loadParties(), loadTypes()]).then(() => {
+/* ---------- EXCEL UPLOAD ---------- */
+let xlsxPromise = null;
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!xlsxPromise) xlsxPromise = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s.onload = () => res(window.XLSX);
+    s.onerror = () => { xlsxPromise = null; rej(new Error("Could not load the Excel reader. Check the internet connection.")); };
+    document.head.appendChild(s);
+  });
+  return xlsxPromise;
+}
+
+let upWorkbook = null, upRows = [], upHeaders = [], upMapping = {}, upFields = [];
+let upStep = 1, upTarget = null, upFresh = [], upResult = null;
+
+/* every table field that can be filled from Excel (party comes from the dropdown; period is two dates) */
+function uploadFields() {
+  const out = [];
+  COLUMNS.forEach(c => {
+    if (c.sr || c.type === "party") return;
+    if (c.type === "period") {
+      out.push({ key: c.from, label: "Period From", type: "date" });
+      out.push({ key: c.to, label: "Period To", type: "date" });
+      return;
+    }
+    out.push({ key: c.key, label: c.label, type: c.type, custom: !!c.custom });
+  });
+  return out;
+}
+
+const normH = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+const HEADER_SYNONYMS = {
+  inv_no: ["invoiceno", "invno", "invoice", "billno"],
+  invoice_date: ["invoicedate", "date"],
+  d_o: ["do", "dorefno"],
+  total_avg_recv: ["totalavgrecv", "avgrecv", "totalrecv"],
+  tds_2: ["tds", "tds2"],
+  payment_recv: ["paymentrecv", "paymentreceived", "received"],
+  recv_date: ["recvdate", "receiveddate", "paymentdate"],
+  bill_qty: ["billqty", "qty", "quantity"],
+  pmt_rate: ["pmtrate", "rate"],
+  bill_amount: ["billamount", "amount"],
+  period_from: ["periodfrom", "from"],
+  period_to: ["periodto", "to"]
+};
+function guessMapping() {
+  upMapping = {};
+  upFields.forEach(f => {
+    const names = [normH(f.label), normH(f.key), ...(HEADER_SYNONYMS[f.key] || [])];
+    const hit = upHeaders.find(h => names.includes(normH(h)));
+    if (hit) upMapping[f.key] = hit;
+  });
+}
+
+function readSheet() {
+  if (!upWorkbook) return;
+  const ws = upWorkbook.Sheets[$("upSheet").value];
+  const hr = Math.max(1, parseInt($("upHeaderRow").value, 10) || 1);
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, range: hr - 1, defval: "", blankrows: false });
+  upHeaders = (aoa[0] || []).map(h => String(h)).filter(h => h.trim() !== "");
+  upRows = XLSX.utils.sheet_to_json(ws, { range: hr - 1, defval: "", raw: true });
+  $("upFileInfo").textContent = `${upRows.length} data row(s) · ${upHeaders.length} column(s) found`;
+  guessMapping();
+  $("upNext").disabled = !upRows.length;
+}
+
+$("upFile").addEventListener("change", async () => {
+  const file = $("upFile").files[0];
+  if (!file) return;
+  try {
+    setStatus("Reading Excel file…", "info");
+    const lib = await loadXLSX();
+    const buf = await file.arrayBuffer();
+    upWorkbook = lib.read(buf, { type: "array", cellDates: true });
+    const sel = $("upSheet");
+    sel.innerHTML = "";
+    upWorkbook.SheetNames.forEach(n => sel.add(new Option(n, n)));
+    readSheet();
+    $("status").classList.remove("show");
+  } catch (e) {
+    upWorkbook = null; upRows = [];
+    $("upNext").disabled = true;
+    setStatus("Could not read the file: " + e.message, "err");
+  }
+});
+$("upSheet").addEventListener("change", readSheet);
+$("upHeaderRow").addEventListener("change", readSheet);
+
+function setUpStep(n) {
+  upStep = n;
+  [1, 2, 3].forEach(k => {
+    $("upPanel" + k).hidden = k !== n;
+    $("upS" + k).classList.toggle("on", k === n);
+  });
+  $("upBack").hidden = n === 1;
+  if (n === 1) { $("upNext").textContent = "Next: match columns"; $("upNext").disabled = !upRows.length; }
+  if (n === 2) { $("upNext").textContent = "Check against database"; $("upNext").disabled = false; }
+  if (n === 3) {
+    $("upNext").textContent = `Upload ${upFresh.length} new invoice(s)`;
+    $("upNext").disabled = upFresh.length === 0;
+  }
+}
+
+function renderMapping() {
+  const list = $("upMap");
+  list.innerHTML = "";
+  upFields.forEach(f => {
+    const row = document.createElement("div");
+    row.className = "map-row";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = f.label + (f.key === "inv_no" ? " *" : "");
+    const sel = document.createElement("select");
+    sel.className = "tsel";
+    sel.style.minWidth = "0";
+    sel.add(new Option("— skip —", ""));
+    upHeaders.forEach(h => sel.add(new Option(h, h)));
+    sel.value = upMapping[f.key] || "";
+    sel.addEventListener("change", () => { upMapping[f.key] = sel.value; });
+    row.append(name, sel);
+    list.appendChild(row);
+  });
+}
+
+/* Excel value -> database value for one field type. Returns null when empty or unreadable. */
+const isoDate = (y, m, d) => {
+  const yy = +y, mm = +m, dd = +d;
+  const check = new Date(Date.UTC(yy, mm - 1, dd));
+  if (check.getUTCFullYear() !== yy || check.getUTCMonth() !== mm - 1 || check.getUTCDate() !== dd) return null;
+  return `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+};
+function toISODate(v) {
+  if (v instanceof Date && !isNaN(v)) return isoDate(v.getUTCFullYear(), v.getUTCMonth() + 1, v.getUTCDate());
+  if (typeof v === "number") {
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return isoDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return isoDate(m[1], m[2], m[3]);
+  m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);   // day first, as used in India
+  if (m) return isoDate(m[3].length === 2 ? "20" + m[3] : m[3], m[2], m[1]);
+  return null;
+}
+function convertValue(t, v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string") v = v.trim();
+  if (v === "") return null;
+  if (t === "number") {
+    const n = typeof v === "number" ? v : Number(String(v).replace(/[,₹\s]/g, ""));
+    return Number.isFinite(n) ? n : null;
+  }
+  if (t === "date") return toISODate(v);
+  return String(v).trim();
+}
+const normInv = s => String(s).trim().toUpperCase();
+
+/* Invoice numbers already saved for this party and type (read in pages) */
+async function fetchExisting(target) {
+  const set = new Set();
+  const page = 1000;
+  for (let off = 0; ; off += page) {
+    const r = await api(`${CONFIG.table}?select=inv_no&party=eq.${encodeURIComponent(target.party)}&type=eq.${encodeURIComponent(target.type)}&order=${CONFIG.pk}.asc&limit=${page}&offset=${off}`);
+    r.forEach(x => { if (x.inv_no) set.add(normInv(x.inv_no)); });
+    if (r.length < page) break;
+  }
+  return set;
+}
+
+/* Builds the records to add and counts everything the report needs */
+function buildRecords(existing) {
+  const res = { total: 0, blank: 0, noInv: 0, dupInFile: 0, invalid: 0, fresh: [], skipped: [] };
+  const seen = new Set();
+  upRows.forEach((raw, i) => {
+    const rec = { extra: {} };
+    let anyValue = false;
+    upFields.forEach(f => {
+      const h = upMapping[f.key];
+      const raw0 = h ? raw[h] : "";
+      const val = convertValue(f.type, raw0);
+      if (val !== null) anyValue = true;
+      else if (raw0 !== "" && raw0 !== undefined && raw0 !== null) res.invalid++;
+      if (f.custom) rec.extra[f.key] = val;
+      else rec[f.key] = val;
+    });
+    if (!anyValue) { res.blank++; return; }
+    res.total++;
+    const inv = rec.inv_no;
+    if (!inv) { res.noInv++; return; }
+    const n = normInv(inv);
+    if (seen.has(n)) { res.dupInFile++; return; }
+    seen.add(n);
+    const item = { rowNo: i + upHeaderRowNo() + 1, inv, rec };
+    if (existing.has(n)) res.skipped.push(item);
+    else res.fresh.push(item);
+  });
+  return res;
+}
+function upHeaderRowNo() { return Math.max(1, parseInt($("upHeaderRow").value, 10) || 1); }
+
+function statCard(label, value, cls = "") {
+  const d = document.createElement("div");
+  d.className = "up-stat " + cls;
+  const b = document.createElement("b"); b.textContent = value;
+  const s = document.createElement("span"); s.textContent = label;
+  d.append(b, s);
+  return d;
+}
+
+function renderReport(res) {
+  const box = $("upReport");
+  box.innerHTML = "";
+  const tgt = `${PARTIES.find(p => p.key === upTarget.party)?.label || upTarget.party} · ${TYPES.find(t => t.key === upTarget.type)?.label || upTarget.type}`;
+
+  const grid = document.createElement("div");
+  grid.className = "up-stats";
+  grid.append(
+    statCard("Rows in Excel", res.total),
+    statCard("New invoices to add", res.fresh.length, "ok"),
+    statCard("Already in database: not filled", res.skipped.length, "warn"),
+    statCard("Repeated in Excel: first one used", res.dupInFile, "warn"),
+    statCard("No invoice no.: skipped", res.noInv, res.noInv ? "bad" : ""),
+    statCard("Unreadable values left empty", res.invalid, res.invalid ? "warn" : ""),
+    statCard("Blank rows ignored", res.blank)
+  );
+  box.appendChild(grid);
+
+  const note = document.createElement("div");
+  note.className = "up-note";
+  note.textContent = `Target: ${tgt}. Invoices that already exist for this party and type are not changed. Only the new ones are added.`;
+  box.appendChild(note);
+
+  if (res.skipped.length) {
+    const t = document.createElement("div"); t.className = "up-title"; t.textContent = `Already in database (${res.skipped.length}): will not be filled`;
+    const list = document.createElement("div"); list.className = "up-list";
+    const shown = res.skipped.slice(0, 500).map(x => `${x.inv} (row ${x.rowNo})`).join(", ");
+    list.textContent = shown + (res.skipped.length > 500 ? ` … and ${res.skipped.length - 500} more` : "");
+    box.append(t, list);
+  }
+
+  if (res.fresh.length) {
+    const t = document.createElement("div"); t.className = "up-title"; t.textContent = `Preview of new invoices (first ${Math.min(10, res.fresh.length)})`;
+    box.appendChild(t);
+    const shownFields = upFields.filter(f => upMapping[f.key]).slice(0, 8);
+    const wrap = document.createElement("div"); wrap.className = "up-prev";
+    const tb = document.createElement("table");
+    const head = document.createElement("tr");
+    shownFields.forEach(f => { const th = document.createElement("th"); th.textContent = f.label; head.appendChild(th); });
+    const thead2 = document.createElement("thead"); thead2.appendChild(head); tb.appendChild(thead2);
+    const tbody2 = document.createElement("tbody");
+    res.fresh.slice(0, 10).forEach(item => {
+      const tr = document.createElement("tr");
+      shownFields.forEach(f => {
+        const td = document.createElement("td");
+        const v = f.custom ? item.rec.extra[f.key] : item.rec[f.key];
+        td.textContent = v === null || v === undefined || v === "" ? "—" : v;
+        tr.appendChild(td);
+      });
+      tbody2.appendChild(tr);
+    });
+    tb.appendChild(tbody2);
+    wrap.appendChild(tb);
+    box.appendChild(wrap);
+  } else {
+    const none = document.createElement("div");
+    none.className = "up-note";
+    none.textContent = "No new invoices. Nothing will be added.";
+    box.appendChild(none);
+  }
+}
+
+async function runCheck() {
+  upTarget = { party: $("upParty").value, type: $("upType").value };
+  const btn = $("upNext");
+  btn.disabled = true;
+  btn.textContent = "Checking database…";
+  try {
+    const existing = await fetchExisting(upTarget);
+    upResult = buildRecords(existing);
+    upFresh = upResult.fresh;
+    renderReport(upResult);
+    setUpStep(3);
+  } catch (e) {
+    setStatus("Check failed: " + e.message, "err");
+    setUpStep(2);
+  }
+}
+
+async function doUpload() {
+  if (!upFresh.length) return;
+  const recs = upFresh.map(item => ({ ...item.rec, party: upTarget.party, type: upTarget.type }));
+  const btn = $("upNext"), back = $("upBack");
+  btn.disabled = true; back.disabled = true;
+  let saved = 0;
+  try {
+    for (let i = 0; i < recs.length; i += 200) {
+      btn.textContent = `Saving ${saved} / ${recs.length}…`;
+      const part = recs.slice(i, i + 200);
+      await api(CONFIG.table, {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(part)
+      });
+      saved += part.length;
+    }
+    $("uploadModal").classList.remove("show");
+    party = upTarget.party;
+    type = upTarget.type;
+    partySel.value = party;
+    typeSel.value = type;
+    editMode = false;
+    applyParty();
+    applyTypeLabel();
+    await load();
+    setStatus(`${saved} new invoice(s) added.`, "ok");
+  } catch (e) {
+    setStatus(`Upload stopped after ${saved} of ${recs.length} row(s): ${e.message}`, "err");
+    if (saved) await load();
+  } finally {
+    btn.disabled = false; back.disabled = false;
+  }
+}
+
+$("upNext").addEventListener("click", async () => {
+  if (upStep === 1) {
+    if (!upRows.length) return;
+    renderMapping();
+    setUpStep(2);
+  } else if (upStep === 2) {
+    if (!upMapping.inv_no) { setStatus("Match the Invoice No. column first.", "err"); return; }
+    await runCheck();
+  } else {
+    await doUpload();
+  }
+});
+$("upBack").addEventListener("click", () => setUpStep(upStep - 1));
+
+$("btnUpload").addEventListener("click", () => {
+  if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) return;
+  const pSel = $("upParty");
+  pSel.innerHTML = "";
+  PARTIES.forEach(p => pSel.add(new Option(p.label, p.key)));
+  pSel.value = party;
+  const tSel = $("upType");
+  tSel.innerHTML = "";
+  TYPES.forEach(t => tSel.add(new Option(t.label, t.key)));
+  tSel.value = type;
+  upFields = uploadFields();
+  upWorkbook = null; upRows = []; upHeaders = []; upMapping = {}; upFresh = []; upResult = null; upTarget = null;
+  $("upFile").value = "";
+  $("upFileInfo").textContent = "";
+  $("upSheet").innerHTML = "";
+  $("upHeaderRow").value = 1;
+  setUpStep(1);
+  $("uploadModal").classList.add("show");
+});
+$("upCancel").addEventListener("click", () => $("uploadModal").classList.remove("show"));
+$("uploadModal").addEventListener("click", e => { if (e.target.id === "uploadModal") $("uploadModal").classList.remove("show"); });
+
+
+/* ---------- STARTUP ---------- */
+async function loadSettings() {
+  try {
+    const r = await api("settings?select=value&key=eq.ledger_columns");
+    const v = r && r[0] && r[0].value;
+    if (v) CFG = { hidden: v.hidden || [], custom: v.custom || [] };
+  } catch (e) { /* defaults stay until the settings table is configured */ }
+}
+
+fillSectionSelect();
+Promise.all([loadParties(), loadTypes(), loadSettings()]).then(() => {
+  buildColumns();
   renderPartyMenu();
   renderTypeOptions();
   fitTable();
