@@ -494,6 +494,10 @@ tbody tr.skel{animation:none}
 .tsel:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
 .modal-input{width:100%;padding:11px 12px;border-radius:8px;margin-bottom:6px;background:var(--input-bg);border:1px solid var(--input-line);color:var(--ink);font:500 15px var(--body)}
 .modal-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
+.type-list{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px}
+.type-row{display:flex;gap:10px;align-items:center}
+.type-row .modal-input{margin:0}
+.type-key{font:700 12px var(--mono);color:var(--muted);min-width:90px;letter-spacing:.04em}
 
 </style>
 </head>
@@ -533,7 +537,7 @@ tbody tr.skel{animation:none}
       </div>
       <div>
         <h1 id="partyName">Hindustan Zinc</h1>
-        <div class="crumb">Coal dispatch<b>·</b>Billing records<b>·</b>RCR</div>
+        <div class="crumb">Coal dispatch<b>·</b>Billing records<b>·</b><span id="crumbType">RCR</span></div>
       </div>
     </div>
     <div class="actions">
@@ -680,7 +684,7 @@ tbody tr.skel{animation:none}
   <canvas id="fx"></canvas>
 
   <div class="hero-copy">
-    <div class="eyebrow">RCR · Coal dispatch</div>
+    <div class="eyebrow"><span id="eyebrowType">RCR</span> · Coal dispatch</div>
     <h2>Billing <em>Ledger</em></h2>
     <div class="hero-sub">
       <span class="chip load" id="loadChip"><i></i><span id="loadText">Loading ledger</span></span>
@@ -744,11 +748,9 @@ tbody tr.skel{animation:none}
             <select id="party" hidden aria-label="Select party"></select>
           </div>
         </div>
-        <select id="typeSel" class="tsel" aria-label="Select type">
-          <option value="RCR">RCR</option>
-          <option value="AMM">AMM</option>
-        </select>
+        <select id="typeSel" class="tsel" aria-label="Select type"></select>
         <button class="btn white" id="btnAddParty" type="button">＋ Party</button>
+        <button class="btn white" id="btnAddType" type="button">⚙ Types</button>
       </div>
       <div class="tb-right">
         <button class="btn primary hidden" id="btnAdd">＋ Add row</button>
@@ -822,6 +824,20 @@ tbody tr.skel{animation:none}
   </div>
 </div>
 
+<div class="modal" id="typesModal">
+  <div class="box">
+    <h3>Types</h3>
+    <div class="imgnote">Rename a label below. The stored key stays the same, so existing records are not affected.</div>
+    <div class="type-list" id="typesList"></div>
+    <div class="imgnote">Add a new type</div>
+    <input id="newType" class="modal-input" placeholder="New type name, e.g. SPOT" maxlength="40">
+    <div class="row">
+      <button class="btn ghost" id="typesCancel" type="button">Cancel</button>
+      <button class="btn primary" id="typesSave" type="button">Save types</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ---------- CONFIG ---------- */
 const CONFIG = {
@@ -860,8 +876,10 @@ const PARTIES = [
   { key: "ksk_mahanadi",   label: "KSK Mahanadi" }
 ];
 let party = PARTIES[0].key;
-const TYPES = ["RCR", "AMM"];
+/* Types: RCR and AMM are built in; extra types and label changes load from the `types` table. */
+let TYPES = [{ key: "RCR", label: "RCR" }, { key: "AMM", label: "AMM" }];
 let type = "RCR";
+const typeLabel = () => (TYPES.find(t => t.key === type) || { label: type }).label;
 const currentLabel = () => PARTIES.find(p => p.key === party).label;
 function applyParty() {
   const l = currentLabel();
@@ -1346,7 +1364,7 @@ async function generateImage() {
     ctx.fillStyle = "#14161a"; ctx.beginPath(); ctx.arc(pad + 29, 38, 6, 0, 6.283); ctx.fill();
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
     font(900, 46, D); spaced(3); ctx.fillStyle = "#ece6d8"; ctx.fillText(currentLabel().toUpperCase(), pad + 86, 66);
-    font(700, 18, H); spaced(5); ctx.fillStyle = "#ffb81c"; ctx.fillText("COAL DISPATCH · BILLING RECORDS · RCR", pad + 88, 94);
+    font(700, 18, H); spaced(5); ctx.fillStyle = "#ffb81c"; ctx.fillText("COAL DISPATCH · BILLING RECORDS · " + typeLabel().toUpperCase(), pad + 88, 94);
     const when = new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
     ctx.textAlign = "right"; font(700, 24, H); spaced(4); ctx.fillStyle = "#ece6d8"; ctx.fillText("BILLING LEDGER", W - pad, 56);
     font(500, 17, B); spaced(0); ctx.fillStyle = "#8e949e"; ctx.fillText(when, W - pad, 82);
@@ -1431,7 +1449,7 @@ async function generateImage() {
     const by = fy + footH + 22;
     ctx.textAlign = "left"; font(500, 14, B); spaced(0); ctx.fillStyle = C.muted;
     ctx.fillText(`${data.length} record${data.length === 1 ? "" : "s"}  ·  generated ${when}`, pad, by + 8);
-    ctx.textAlign = "right"; ctx.fillText(currentLabel() + " · Billing", W - pad, by + 8); ctx.textAlign = "left";
+    ctx.textAlign = "right"; ctx.fillText(currentLabel() + " · " + typeLabel() + " · Billing", W - pad, by + 8); ctx.textAlign = "left";
     ctx.fillStyle = hz; ctx.fillRect(0, Ht - 10, W, 10);
 
     const blob = await new Promise(res => cv.toBlob(res, "image/png"));
@@ -1440,7 +1458,7 @@ async function generateImage() {
     imgBlob = blob; imgUrl = URL.createObjectURL(blob);
     $("imgOut").src = imgUrl;
     const stamp = new Date().toISOString().slice(0, 10);
-    $("imgDownload").href = imgUrl; $("imgDownload").download = `billing-${party}-${stamp}.png`;
+    $("imgDownload").href = imgUrl; $("imgDownload").download = `billing-${party}-${type}-${stamp}.png`;
     $("imgNote").textContent = `${cv.width} × ${cv.height} px · ${(blob.size / 1024).toFixed(0)} KB · all records, including unsaved edits`;
     $("imgCopy").textContent = "Copy image";
     $("imgModal").classList.add("show");
@@ -1592,8 +1610,33 @@ $("partySave").addEventListener("click", async () => {
   } catch (e) { setStatus("Could not add party: " + e.message, "err"); }
 });
 
-/* Type is stored on every row and filters the ledger without adding a visible column. */
+/* ---------- TYPES (RCR, AMM and any type you add) ----------
+   Each row stores its type key, so renaming a label never touches existing records.
+   Extra types and label changes are kept in a `types` table (key text primary key, label text). */
 const typeSel = $("typeSel");
+const slugKey = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+function applyTypeLabel() {
+  const l = typeLabel();
+  $("crumbType").textContent = l;
+  $("eyebrowType").textContent = l;
+}
+function renderTypeOptions() {
+  typeSel.innerHTML = "";
+  TYPES.forEach(t => typeSel.add(new Option(t.label, t.key)));
+  if (!TYPES.some(t => t.key === type)) type = TYPES[0].key;
+  typeSel.value = type;
+  applyTypeLabel();
+}
+async function loadTypes() {
+  try {
+    const extra = await api("types?select=key,label&order=key.asc");
+    extra.forEach(t => {
+      const i = TYPES.findIndex(x => x.key === t.key);
+      if (i >= 0) TYPES[i] = { key: t.key, label: t.label };
+      else TYPES.push({ key: t.key, label: t.label });
+    });
+  } catch (e) { /* Built-in types remain available until the types table is configured. */ }
+}
 typeSel.addEventListener("change", () => {
   if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) {
     typeSel.value = type;
@@ -1602,12 +1645,67 @@ typeSel.addEventListener("change", () => {
   type = typeSel.value;
   editMode = false;
   applyMode();
+  applyTypeLabel();
   load();
 });
 
-loadParties().then(() => {
+/* Types dialog: rename any label, or add a new type and switch to it. */
+const typesModal = $("typesModal"), typesList = $("typesList");
+$("btnAddType").addEventListener("click", () => {
+  typesList.innerHTML = "";
+  TYPES.forEach(t => {
+    const row = document.createElement("div");
+    row.className = "type-row";
+    const k = document.createElement("span");
+    k.className = "type-key"; k.textContent = t.key;
+    const inp = document.createElement("input");
+    inp.className = "modal-input"; inp.maxLength = 40; inp.value = t.label; inp.dataset.key = t.key;
+    row.append(k, inp);
+    typesList.appendChild(row);
+  });
+  $("newType").value = "";
+  typesModal.classList.add("show");
+  setTimeout(() => $("newType").focus(), 50);
+});
+$("typesCancel").addEventListener("click", () => typesModal.classList.remove("show"));
+typesModal.addEventListener("click", e => { if (e.target.id === "typesModal") typesModal.classList.remove("show"); });
+$("newType").addEventListener("keydown", e => { if (e.key === "Enter") $("typesSave").click(); });
+$("typesSave").addEventListener("click", async () => {
+  const changes = [...typesList.querySelectorAll("input")]
+    .map(inp => ({ key: inp.dataset.key, label: inp.value.trim(), old: TYPES.find(t => t.key === inp.dataset.key).label }))
+    .filter(x => x.label && x.label !== x.old)
+    .map(x => ({ key: x.key, label: x.label }));
+  const newLabel = $("newType").value.trim();
+  if (newLabel) {
+    const key = slugKey(newLabel);
+    if (!key) { setStatus("Enter a valid type name.", "err"); return; }
+    if (TYPES.some(t => t.key === key)) { setStatus("That type already exists.", "err"); return; }
+    changes.push({ key, label: newLabel });
+  }
+  if (!changes.length) { typesModal.classList.remove("show"); return; }
+  try {
+    await api("types?on_conflict=key", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(changes)
+    });
+    changes.forEach(c => {
+      const i = TYPES.findIndex(t => t.key === c.key);
+      if (i >= 0) TYPES[i] = c; else TYPES.push(c);
+    });
+    typesModal.classList.remove("show");
+    renderTypeOptions();
+    if (newLabel) {
+      typeSel.value = slugKey(newLabel);
+      typeSel.dispatchEvent(new Event("change"));
+    }
+    setStatus("Types saved.", "ok");
+  } catch (e) { setStatus("Could not save types: " + e.message, "err"); }
+});
+
+Promise.all([loadParties(), loadTypes()]).then(() => {
   renderPartyMenu();
-  typeSel.value = type;
+  renderTypeOptions();
   fitTable();
   load();
 });
