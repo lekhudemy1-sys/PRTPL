@@ -392,6 +392,10 @@ table:not(.editing) .period input::-webkit-calendar-picker-indicator{display:non
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 
+/* row delete button (edit mode) */
+.row-del{margin-left:6px;width:24px;height:24px;border-radius:4px;border:1px solid var(--bad);background:transparent;color:var(--bad-text);cursor:pointer;font:700 12px var(--display);padding:0;vertical-align:middle}
+.row-del:hover{background:color-mix(in srgb,var(--bad) 18%,transparent)}
+
 /* upload dialog */
 [hidden]{display:none !important}
 .up-steps{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
@@ -739,6 +743,14 @@ tbody tr.skel{animation:none}
           <input type="number" id="upHeaderRow" class="modal-input" min="1" value="1">
           <div class="imgnote">The row number that holds the column names.</div>
         </section>
+        <section class="set-block">
+          <div class="set-title">Existing invoices</div>
+          <select id="upMode" class="tsel" style="width:100%">
+            <option value="skip">Skip: keep the saved record</option>
+            <option value="overwrite">Overwrite: replace with Excel data</option>
+          </select>
+          <div class="imgnote">Overwrite deletes the saved record(s) for that invoice, for this party and type, and saves the Excel row in their place.</div>
+        </section>
       </div>
     </div>
 
@@ -828,7 +840,7 @@ const SECTIONS = [
   { key: "billing", label: "Billing entry", tint: true, billing: true }
 ];
 const BASE_COLUMNS = [
-  { key: null,            label: "Sr No.",             section: "invoice", w: 64,  sr: true, fixed: true },
+  { key: null,            label: "Sr No.",             section: "invoice", w: 100, sr: true, fixed: true },
   { key: "inv_no",        label: "Invoice No.",        type: "text",   section: "invoice", w: 150 },
   { key: "invoice_date",  label: "Invoice Date",       type: "date",   section: "invoice", w: 150 },
   { key: "period",        label: "Period (From → To)", type: "period", from: "period_from", to: "period_to", section: "invoice", w: 380 },
@@ -1012,6 +1024,15 @@ function buildRow(row, srNo) {
       const badge = document.createElement("span");
       badge.textContent = srNo;
       td.appendChild(badge);
+      if (editMode) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "row-del";
+        del.textContent = "✕";
+        del.title = "Delete this row";
+        del.addEventListener("click", () => deleteRow(tr));
+        td.appendChild(del);
+      }
     } else if (col.type === "party") {
       td.className = "party-cell";
       td.textContent = currentLabel();
@@ -1172,6 +1193,40 @@ function applyMode() {
   tbody.querySelectorAll("input").forEach(i => i.readOnly = !editMode);
 }
 
+/* ---------- DELETE ROW ---------- */
+function renumberRows() {
+  tbody.querySelectorAll("tr:not(.emptyrow)").forEach((tr, i) => {
+    const badge = tr.querySelector("td.sr span");
+    if (badge) badge.textContent = i + 1;
+  });
+}
+
+async function deleteRow(tr) {
+  const id = tr.dataset.id;
+  const inv = tr.querySelector('input[data-key="inv_no"]')?.value.trim() || "this row";
+  if (!id) {
+    tr.remove();                       // unsaved new row: nothing in the database
+  } else {
+    if (!confirm(`Delete invoice ${inv} from the database? This cannot be undone.`)) return;
+    try {
+      await api(`${CONFIG.table}?${CONFIG.pk}=eq.${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { Prefer: "return=minimal" }
+      });
+    } catch (e) {
+      setStatus("Delete failed: " + e.message, "err");
+      return;
+    }
+    rows = rows.filter(r => String(r[CONFIG.pk]) !== String(id));
+    tr.remove();
+    setStatus(`Invoice ${inv} deleted.`, "ok");
+  }
+  renumberRows();
+  updateCount();
+  updateStats();
+  if (!tbody.querySelector("tr:not(.emptyrow)")) render();
+}
+
 /* ---------- EDIT / SAVE ---------- */
 $("btnEdit").addEventListener("click", () => {
   if (editMode) {
@@ -1181,7 +1236,7 @@ $("btnEdit").addEventListener("click", () => {
     render();
   } else {
     editMode = true;
-    applyMode();
+    render();
   }
 });
 
@@ -1983,7 +2038,7 @@ function setUpStep(n) {
   if (n === 1) { $("upNext").textContent = "Next: match columns"; $("upNext").disabled = !upRows.length; }
   if (n === 2) { $("upNext").textContent = "Check against database"; $("upNext").disabled = false; }
   if (n === 3) {
-    $("upNext").textContent = `Upload ${upFresh.length} new invoice(s)`;
+    $("upNext").textContent = `${upMode === "overwrite" ? "Save" : "Upload"} ${upFresh.length} invoice(s)`;
     $("upNext").disabled = upFresh.length === 0;
   }
 }
@@ -2042,21 +2097,29 @@ function convertValue(t, v) {
 }
 const normInv = s => String(s).trim().toUpperCase();
 
-/* Invoice numbers already saved for this party and type (read in pages) */
+let upMode = "skip", upOldIds = [];
+
+/* Invoice numbers already saved for this party and type, mapped to their row ids */
 async function fetchExisting(target) {
-  const set = new Set();
+  const map = new Map();
   const page = 1000;
   for (let off = 0; ; off += page) {
-    const r = await api(`${CONFIG.table}?select=inv_no&party=eq.${encodeURIComponent(target.party)}&type=eq.${encodeURIComponent(target.type)}&order=${CONFIG.pk}.asc&limit=${page}&offset=${off}`);
-    r.forEach(x => { if (x.inv_no) set.add(normInv(x.inv_no)); });
+    const r = await api(`${CONFIG.table}?select=${CONFIG.pk},inv_no&party=eq.${encodeURIComponent(target.party)}&type=eq.${encodeURIComponent(target.type)}&order=${CONFIG.pk}.asc&limit=${page}&offset=${off}`);
+    r.forEach(x => {
+      if (!x.inv_no) return;
+      const n = normInv(x.inv_no);
+      if (!map.has(n)) map.set(n, []);
+      map.get(n).push(x[CONFIG.pk]);
+    });
     if (r.length < page) break;
   }
-  return set;
+  return map;
 }
 
-/* Builds the records to add and counts everything the report needs */
+/* Builds the Excel records and counts everything the report needs.
+   Invoices already in the database go to `existing` (with their old row ids). */
 function buildRecords(existing) {
-  const res = { total: 0, blank: 0, noInv: 0, dupInFile: 0, invalid: 0, fresh: [], skipped: [] };
+  const res = { total: 0, blank: 0, noInv: 0, dupInFile: 0, invalid: 0, fresh: [], existing: [] };
   const seen = new Set();
   upRows.forEach((raw, i) => {
     const rec = { extra: {} };
@@ -2078,7 +2141,8 @@ function buildRecords(existing) {
     if (seen.has(n)) { res.dupInFile++; return; }
     seen.add(n);
     const item = { rowNo: i + upHeaderRowNo() + 1, inv, rec };
-    if (existing.has(n)) res.skipped.push(item);
+    const old = existing.get(n);
+    if (old) res.existing.push({ ...item, oldIds: old });
     else res.fresh.push(item);
   });
   return res;
@@ -2097,6 +2161,7 @@ function statCard(label, value, cls = "") {
 function renderReport(res) {
   const box = $("upReport");
   box.innerHTML = "";
+  const overwrite = upMode === "overwrite";
   const tgt = `${PARTIES.find(p => p.key === upTarget.party)?.label || upTarget.party} · ${TYPES.find(t => t.key === upTarget.type)?.label || upTarget.type}`;
 
   const grid = document.createElement("div");
@@ -2104,7 +2169,10 @@ function renderReport(res) {
   grid.append(
     statCard("Rows in Excel", res.total),
     statCard("New invoices to add", res.fresh.length, "ok"),
-    statCard("Already in database: not filled", res.skipped.length, "warn"),
+    statCard(overwrite ? "Already in database: will be overwritten" : "Already in database: not filled", res.existing.length, "warn")
+  );
+  if (overwrite) grid.append(statCard("Old records to delete", upOldIds.length, "bad"));
+  grid.append(
     statCard("Repeated in Excel: first one used", res.dupInFile, "warn"),
     statCard("No invoice no.: skipped", res.noInv, res.noInv ? "bad" : ""),
     statCard("Unreadable values left empty", res.invalid, res.invalid ? "warn" : ""),
@@ -2114,19 +2182,25 @@ function renderReport(res) {
 
   const note = document.createElement("div");
   note.className = "up-note";
-  note.textContent = `Target: ${tgt}. Invoices that already exist for this party and type are not changed. Only the new ones are added.`;
+  note.textContent = overwrite
+    ? `Target: ${tgt}. For each invoice that already exists, the new Excel row is saved first and then the old record(s) for that invoice are deleted.`
+    : `Target: ${tgt}. Invoices that already exist for this party and type are not changed. Only the new ones are added.`;
   box.appendChild(note);
 
-  if (res.skipped.length) {
-    const t = document.createElement("div"); t.className = "up-title"; t.textContent = `Already in database (${res.skipped.length}): will not be filled`;
+  if (res.existing.length) {
+    const t = document.createElement("div"); t.className = "up-title";
+    t.textContent = overwrite
+      ? `Will be overwritten (${res.existing.length})`
+      : `Already in database (${res.existing.length}): will not be filled`;
     const list = document.createElement("div"); list.className = "up-list";
-    const shown = res.skipped.slice(0, 500).map(x => `${x.inv} (row ${x.rowNo})`).join(", ");
-    list.textContent = shown + (res.skipped.length > 500 ? ` … and ${res.skipped.length - 500} more` : "");
+    const shown = res.existing.slice(0, 500).map(x => `${x.inv} (row ${x.rowNo})`).join(", ");
+    list.textContent = shown + (res.existing.length > 500 ? ` … and ${res.existing.length - 500} more` : "");
     box.append(t, list);
   }
 
-  if (res.fresh.length) {
-    const t = document.createElement("div"); t.className = "up-title"; t.textContent = `Preview of new invoices (first ${Math.min(10, res.fresh.length)})`;
+  if (upFresh.length) {
+    const t = document.createElement("div"); t.className = "up-title";
+    t.textContent = `Preview of invoices to save (first ${Math.min(10, upFresh.length)})`;
     box.appendChild(t);
     const shownFields = upFields.filter(f => upMapping[f.key]).slice(0, 8);
     const wrap = document.createElement("div"); wrap.className = "up-prev";
@@ -2135,7 +2209,7 @@ function renderReport(res) {
     shownFields.forEach(f => { const th = document.createElement("th"); th.textContent = f.label; head.appendChild(th); });
     const thead2 = document.createElement("thead"); thead2.appendChild(head); tb.appendChild(thead2);
     const tbody2 = document.createElement("tbody");
-    res.fresh.slice(0, 10).forEach(item => {
+    upFresh.slice(0, 10).forEach(item => {
       const tr = document.createElement("tr");
       shownFields.forEach(f => {
         const td = document.createElement("td");
@@ -2151,20 +2225,27 @@ function renderReport(res) {
   } else {
     const none = document.createElement("div");
     none.className = "up-note";
-    none.textContent = "No new invoices. Nothing will be added.";
+    none.textContent = "Nothing to save.";
     box.appendChild(none);
   }
 }
 
 async function runCheck() {
   upTarget = { party: $("upParty").value, type: $("upType").value };
+  upMode = $("upMode").value;
   const btn = $("upNext");
   btn.disabled = true;
   btn.textContent = "Checking database…";
   try {
     const existing = await fetchExisting(upTarget);
     upResult = buildRecords(existing);
-    upFresh = upResult.fresh;
+    if (upMode === "overwrite") {
+      upFresh = [...upResult.fresh, ...upResult.existing];
+      upOldIds = upResult.existing.flatMap(e => e.oldIds);
+    } else {
+      upFresh = upResult.fresh;
+      upOldIds = [];
+    }
     renderReport(upResult);
     setUpStep(3);
   } catch (e) {
@@ -2173,12 +2254,14 @@ async function runCheck() {
   }
 }
 
+/* Saves the new rows first, then removes the old records they replace.
+   If the removal fails, the new rows are already in, so no data is lost. */
 async function doUpload() {
   if (!upFresh.length) return;
   const recs = upFresh.map(item => ({ ...item.rec, party: upTarget.party, type: upTarget.type }));
   const btn = $("upNext"), back = $("upBack");
   btn.disabled = true; back.disabled = true;
-  let saved = 0;
+  let saved = 0, phase = "insert";
   try {
     for (let i = 0; i < recs.length; i += 200) {
       btn.textContent = `Saving ${saved} / ${recs.length}…`;
@@ -2190,6 +2273,17 @@ async function doUpload() {
       });
       saved += part.length;
     }
+    let removed = 0;
+    phase = "delete";
+    for (let i = 0; i < upOldIds.length; i += 100) {
+      btn.textContent = `Removing old records ${removed} / ${upOldIds.length}…`;
+      const ids = upOldIds.slice(i, i + 100).map(id => `"${String(id).replace(/"/g, "")}"`).join(",");
+      await api(`${CONFIG.table}?${CONFIG.pk}=in.(${encodeURIComponent(ids)})`, {
+        method: "DELETE",
+        headers: { Prefer: "return=minimal" }
+      });
+      removed += Math.min(100, upOldIds.length - i);
+    }
     $("uploadModal").classList.remove("show");
     party = upTarget.party;
     type = upTarget.type;
@@ -2199,10 +2293,16 @@ async function doUpload() {
     applyParty();
     applyTypeLabel();
     await load();
-    setStatus(`${saved} new invoice(s) added.`, "ok");
+    const extra = upOldIds.length ? `, ${upOldIds.length} old record(s) replaced` : "";
+    setStatus(`${saved} invoice(s) saved${extra}.`, "ok");
   } catch (e) {
-    setStatus(`Upload stopped after ${saved} of ${recs.length} row(s): ${e.message}`, "err");
-    if (saved) await load();
+    if (phase === "delete") {
+      setStatus(`New rows were saved, but old records could not be removed: ${e.message}`, "err");
+      await load();
+    } else {
+      setStatus(`Upload stopped after ${saved} of ${recs.length} row(s): ${e.message}`, "err");
+      if (saved) await load();
+    }
   } finally {
     btn.disabled = false; back.disabled = false;
   }
