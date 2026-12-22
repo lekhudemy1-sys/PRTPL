@@ -275,7 +275,7 @@ body.editing .card::before{height:6px;background:var(--hazard);background-size:3
 
 /* table */
 .scroll{flex:1 1 auto;min-height:0;width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;table-layout:fixed;font-size:13.5px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;table-layout:fixed;font-size:14.5px}
 thead th{
   position:sticky;top:0;z-index:2;text-align:center;white-space:nowrap;
   padding:12px 8px;font:700 13px var(--display);text-transform:uppercase;letter-spacing:.1em;
@@ -298,7 +298,7 @@ tbody tr:hover{--rowbg:var(--row-hover)}
 tbody tr.new{--rowbg:var(--row-new) !important}
 tbody tr.dirty{--rowbg:var(--row-dirty) !important}
 tbody tr.dirty td:first-child{box-shadow:inset 4px 0 0 var(--accent)}
-td{padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;background:var(--rowbg)}
+td{padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;background:var(--rowbg)}
 td.hc,th.hc{display:none !important}
 td.sec-start,th.sec-start{border-left:2px solid var(--line2)}
 td.tint{background-image:linear-gradient(rgba(255,184,28,.045),rgba(255,184,28,.045))}
@@ -396,6 +396,8 @@ table:not(.editing) .period input::-webkit-calendar-picker-indicator{display:non
 .row-del{margin-left:6px;width:24px;height:24px;border-radius:4px;border:1px solid var(--bad);background:transparent;color:var(--bad-text);cursor:pointer;font:700 12px var(--display);padding:0;vertical-align:middle}
 .row-del:hover{background:color-mix(in srgb,var(--bad) 18%,transparent)}
 
+/* themed confirm dialog */
+.btn.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
 /* upload dialog */
 [hidden]{display:none !important}
 .up-steps{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
@@ -814,6 +816,17 @@ tbody tr.skel{animation:none}
   </div>
 </div>
 
+<div class="modal" id="confirmModal">
+  <div class="box">
+    <h3 id="cfTitle">Please confirm</h3>
+    <div id="cfMsg" style="font:500 15px var(--body);color:var(--ink);line-height:1.45;margin:4px 0 6px"></div>
+    <div class="row">
+      <button class="btn ghost" id="cfCancel" type="button">Cancel</button>
+      <button class="btn primary" id="cfOk" type="button">OK</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* ---------- CONFIG ---------- */
 const CONFIG = {
@@ -1137,12 +1150,15 @@ function updateCount() {
   $("count").textContent = `${rows.length} record${rows.length === 1 ? "" : "s"}`;
 }
 
-/* Keep the ledger table within the remaining viewport height. */
+/* Size the ledger so the header plus 15 rows are visible; the rest scrolls. */
+const VISIBLE_ROWS = 15;
 function fitTable() {
   const s = document.querySelector(".scroll");
   if (!s || innerWidth <= 760) { if (s) s.style.height = ""; return; }
-  const top = s.getBoundingClientRect().top;
-  s.style.height = Math.max(260, innerHeight - top - 14) + "px";
+  const firstRow = tbody.querySelector("tr:not(.emptyrow):not(.skel)");
+  const rowH = firstRow ? firstRow.getBoundingClientRect().height : 48;
+  const headH = thead.getBoundingClientRect().height || 90;
+  s.style.height = Math.ceil(headH + rowH * VISIBLE_ROWS + 6) + "px";
 }
 addEventListener("resize", fitTable);
 
@@ -1207,7 +1223,7 @@ async function deleteRow(tr) {
   if (!id) {
     tr.remove();                       // unsaved new row: nothing in the database
   } else {
-    if (!confirm(`Delete invoice ${inv} from the database? This cannot be undone.`)) return;
+    if (!await appConfirm(`Delete invoice ${inv} from the database? This cannot be undone.`, { title: "Delete invoice", okText: "Delete", danger: true })) return;
     try {
       await api(`${CONFIG.table}?${CONFIG.pk}=eq.${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -1228,10 +1244,10 @@ async function deleteRow(tr) {
 }
 
 /* ---------- EDIT / SAVE ---------- */
-$("btnEdit").addEventListener("click", () => {
+$("btnEdit").addEventListener("click", async () => {
   if (editMode) {
     const dirty = tbody.querySelectorAll("tr.dirty").length;
-    if (dirty && !confirm("Discard unsaved changes?")) return;
+    if (dirty && !await appConfirm("Discard unsaved changes?", { title: "Discard changes", okText: "Discard", danger: true })) return;
     editMode = false;
     render();
   } else {
@@ -1716,8 +1732,8 @@ function renderPartyMenu() {
 pdropBtn.addEventListener("click", e => { e.stopPropagation(); setPartyMenu(!pdrop.classList.contains("open")); });
 document.addEventListener("click", e => { if (!pdrop.contains(e.target)) setPartyMenu(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") setPartyMenu(false); });
-partySel.addEventListener("change", () => {
-  if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) {
+partySel.addEventListener("change", async () => {
+  if (tbody.querySelectorAll("tr.dirty").length && !await appConfirm("Discard unsaved changes?", { title: "Discard changes", okText: "Discard", danger: true })) {
     partySel.value = party;
     return;
   }
@@ -1737,8 +1753,8 @@ function renderTypeOptions() {
   typeSel.value = type;
   applyTypeLabel();
 }
-typeSel.addEventListener("change", () => {
-  if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) {
+typeSel.addEventListener("change", async () => {
+  if (tbody.querySelectorAll("tr.dirty").length && !await appConfirm("Discard unsaved changes?", { title: "Discard changes", okText: "Discard", danger: true })) {
     typeSel.value = type;
     return;
   }
@@ -1913,7 +1929,7 @@ $("newColLabel").addEventListener("keydown", e => { if (e.key === "Enter") addCo
 
 /* saves type label renames and the column settings, then redraws the ledger */
 async function saveSettings() {
-  if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) return;
+  if (tbody.querySelectorAll("tr.dirty").length && !await appConfirm("Discard unsaved changes?", { title: "Discard changes", okText: "Discard", danger: true })) return;
   const typeChanges = [...$("typesList").querySelectorAll("input")]
     .map(inp => ({
       key: inp.dataset.key,
@@ -2322,8 +2338,8 @@ $("upNext").addEventListener("click", async () => {
 });
 $("upBack").addEventListener("click", () => setUpStep(upStep - 1));
 
-$("btnUpload").addEventListener("click", () => {
-  if (tbody.querySelectorAll("tr.dirty").length && !confirm("Discard unsaved changes?")) return;
+$("btnUpload").addEventListener("click", async () => {
+  if (tbody.querySelectorAll("tr.dirty").length && !await appConfirm("Discard unsaved changes?", { title: "Discard changes", okText: "Discard", danger: true })) return;
   const pSel = $("upParty");
   pSel.innerHTML = "";
   PARTIES.forEach(p => pSel.add(new Option(p.label, p.key)));
@@ -2344,6 +2360,32 @@ $("btnUpload").addEventListener("click", () => {
 $("upCancel").addEventListener("click", () => $("uploadModal").classList.remove("show"));
 $("uploadModal").addEventListener("click", e => { if (e.target.id === "uploadModal") $("uploadModal").classList.remove("show"); });
 
+
+/* ---------- THEMED CONFIRM (replaces the browser's OK / Cancel box) ---------- */
+let cfResolve = null;
+function closeConfirm(value) {
+  $("confirmModal").classList.remove("show");
+  const r = cfResolve;
+  cfResolve = null;
+  if (r) r(value);
+}
+function appConfirm(message, { title = "Please confirm", okText = "OK", danger = false } = {}) {
+  if (cfResolve) closeConfirm(false);
+  $("cfTitle").textContent = title;
+  $("cfMsg").textContent = message;
+  const ok = $("cfOk");
+  ok.textContent = okText;
+  ok.className = danger ? "btn bad" : "btn primary";
+  return new Promise(res => {
+    cfResolve = res;
+    $("confirmModal").classList.add("show");
+    setTimeout(() => ok.focus(), 30);
+  });
+}
+$("cfOk").addEventListener("click", () => closeConfirm(true));
+$("cfCancel").addEventListener("click", () => closeConfirm(false));
+$("confirmModal").addEventListener("click", e => { if (e.target.id === "confirmModal") closeConfirm(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && cfResolve) closeConfirm(false); });
 
 /* ---------- STARTUP ---------- */
 async function loadSettings() {
