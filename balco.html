@@ -87,6 +87,16 @@ html{scroll-behavior:smooth}
 .log-table td.l{text-align:left}
 .log-table tbody tr:nth-child(even) td{background:#faf6f0}.log-table tbody tr:hover td{background:#f3e8d4}
 .log-empty{text-align:center;padding:1.4rem;color:var(--mute);font-size:.85rem}
+.nav-item.back{margin-left:auto;background:rgba(255,255,255,.12);color:#fff}
+.rep-cols{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}
+.rep-cols label{display:inline-flex;align-items:center;gap:.35rem;font-size:.78rem;font-weight:700;padding:.3rem .7rem;border-radius:999px;background:#f3e8d4;color:#5c3d1e;cursor:pointer;user-select:none}
+.rep-cols label:has(input:checked){background:var(--brown2);color:#fff}
+.rep-title{font:700 1.2rem var(--head);color:var(--brown)}
+.rep-sub{font-size:.82rem;font-weight:600;color:var(--mute);margin:.2rem 0 .8rem}
+#rCapture{background:#fff;padding:1rem 1.2rem;border-radius:16px}
+#rTbl th[data-rsort]{cursor:pointer}
+#rTbl th[data-rsort]:hover{filter:brightness(.92)}
+#rTbl tfoot td{position:sticky;bottom:0;background:#f3e8d4;font-weight:800;border-top:2px solid var(--brown2);padding:.55rem .6rem;white-space:nowrap;text-align:center}
 </style>
 </head>
 <body>
@@ -95,7 +105,9 @@ html{scroll-behavior:smooth}
   <nav>
     <a class="nav-item on" id="navPerf" href="#perf"><i class="fas fa-gauge-high"></i> Performance Meter</a>
     <a class="nav-item" id="navLog" href="#log"><i class="fas fa-list"></i> Rake Log</a>
+    <a class="nav-item" id="navReport" href="#report"><i class="fas fa-file-lines"></i> Report</a>
   </nav>
+  <a class="nav-item back" href="amm_home.html"><i class="fas fa-arrow-left"></i> Back</a>
 </div>
 
 <main class="main" id="main">
@@ -154,6 +166,40 @@ html{scroll-behavior:smooth}
     <div class="log-wrap"><table class="log-table"><thead><tr id="logHead"></tr></thead><tbody id="logBody"><tr><td class="log-empty">Loading log…</td></tr></tbody></table></div>
   </div>
   <div class="footer-note">PERFORMANCE METER AMM BALCO · saved month by month in Supabase · BB MIS workbook</div>
+</main>
+
+<main class="main" id="reportView" hidden>
+  <div class="topbar">
+    <div><h1>Report</h1><div class="period">Pick columns and filters, then download as PNG. View only.</div></div>
+  </div>
+  <div class="card a">
+    <div class="card-header"><h3><i class="fas fa-filter"></i> Filters</h3><span class="upload-status" id="rStatus"></span></div>
+    <div class="filters">
+      <label class="f">Search<input type="search" id="rSearch" class="sel" placeholder="RR no, siding, unit"></label>
+      <label class="f">Month<select id="rMonth" class="sel"></select></label>
+      <label class="f">From date<input type="date" id="rFrom" class="sel"></label>
+      <label class="f">To date<input type="date" id="rTo" class="sel"></label>
+      <label class="f">Unit<select id="rUnit" class="sel"></select></label>
+      <label class="f">Siding<select id="rSiding" class="sel"></select></label>
+      <button class="btn ghost" id="rClear"><i class="fas fa-rotate-left"></i> Clear</button>
+      <button class="btn ghost" id="rReload"><i class="fas fa-rotate"></i> Reload</button>
+      <button class="btn" id="rPng"><i class="fas fa-image"></i> Download PNG</button>
+    </div>
+    <div class="filters" style="margin-bottom:0">
+      <button class="btn ghost" id="rColAll">Select all</button>
+      <button class="btn ghost" id="rColNone">Clear</button>
+      <button class="btn ghost" id="rColDef">Default</button>
+      <span class="upload-status">Your column choice is remembered on this device.</span>
+    </div>
+    <div class="rep-cols" id="rCols"></div>
+  </div>
+  <div class="card g">
+    <div id="rCapture">
+      <div class="rep-title">AMM BALCO – Rake Report</div>
+      <div class="rep-sub" id="rSub"></div>
+      <div class="log-wrap" style="max-height:70vh"><table class="log-table" id="rTbl"></table></div>
+    </div>
+  </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -592,13 +638,135 @@ html{scroll-behavior:smooth}
 
   $('monthSel').addEventListener('change', e => { if (e.target.value) showMonth(e.target.value); });
 
-  /* two pages from the top menu: #perf (Performance Meter) and #log (Rake Log) */
+  /* ---------- REPORT page: column picker, filters, sort, PNG (read-only) ---------- */
+  const REP_LS = 'balco_report_cols_v1';
+  const REP_DEFAULT = ['sr_no','rake_date','siding','unit','rr_number','net_wt','received_wt','gcv_arb','gcv_rapid'];
+  const REP_NO_SUM = new Set(['sr_no','gcv_arb','gcv_rapid','arb_tm_pct','avg_loading']);
+  let REP_SEL = null, REP_SORT = {key: null, dir: 'asc'};
+  function repLoadSel() {
+    if (REP_SEL) return;
+    try { REP_SEL = JSON.parse(localStorage.getItem(REP_LS)); } catch (e) { REP_SEL = null; }
+    if (!Array.isArray(REP_SEL)) REP_SEL = [...REP_DEFAULT];
+  }
+  function repSaveSel() { try { localStorage.setItem(REP_LS, JSON.stringify(REP_SEL)); } catch (e) {} }
+  function renderRepPicker() {
+    repLoadSel();
+    $('rCols').innerHTML = LCOLS.map(c => `<label><input type="checkbox" data-rc="${c.n}" ${REP_SEL.includes(c.n) ? 'checked' : ''}>${esc(c.h)}</label>`).join('');
+  }
+  function fillRepFilters() {
+    const set = (id, vals, label, fmt) => {
+      const el = $(id), cur = el.value;
+      el.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(fmt ? fmt(v) : v)}</option>`).join('');
+      el.value = vals.includes(cur) ? cur : '';
+    };
+    const uniq = fn => [...new Set(LOG.map(fn).filter(Boolean))];
+    set('rMonth', uniq(r => r._m).sort().reverse(), 'All months', monthLabel);
+    set('rUnit', uniq(r => String(r.unit || '').toUpperCase()).sort(), 'All units');
+    set('rSiding', uniq(r => r.siding).sort(), 'All sidings');
+  }
+  function repFiltered() {
+    const q = $('rSearch').value.trim().toLowerCase(), m = $('rMonth').value, u = $('rUnit').value;
+    const s = $('rSiding').value, a = $('rFrom').value, b = $('rTo').value;
+    const rows = LOG.filter(r => {
+      const d = String(r.rake_date || '').slice(0, 10);
+      return (!q || [r.rr_number, r.siding, r.unit].join(' ').toLowerCase().includes(q)) &&
+        (!m || r._m === m) && (!u || String(r.unit || '').toUpperCase() === u) && (!s || r.siding === s) &&
+        (!a || (d && d >= a)) && (!b || (d && d <= b));
+    });
+    if (REP_SORT.key) {
+      const k = REP_SORT.key, sign = REP_SORT.dir === 'desc' ? -1 : 1;
+      rows.sort((x, y) => {
+        const av = x[k], bv = y[k];
+        const c = (isNum(av) && isNum(bv)) ? Number(av) - Number(bv)
+          : String(av ?? '').localeCompare(String(bv ?? ''), undefined, {numeric: true, sensitivity: 'base'});
+        return sign * c;
+      });
+    }
+    return rows;
+  }
+  function renderReport() {
+    repLoadSel();
+    const defs = LCOLS.filter(c => REP_SEL.includes(c.n));
+    const rows = repFiltered();
+    $('rSub').textContent = `${rows.length} of ${LOG.length} rakes • Generated ${new Date().toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'})}`;
+    if (!defs.length) { $('rTbl').innerHTML = '<tbody><tr><td class="log-empty">Select at least one column.</td></tr></tbody>'; return; }
+    const head = `<thead><tr>${defs.map(c => `<th data-rsort="${c.n}" title="Click to sort">${esc(c.h)} ${REP_SORT.key === c.n ? (REP_SORT.dir === 'asc' ? '▲' : '▼') : '↕'}</th>`).join('')}</tr></thead>`;
+    const body = rows.map(r => `<tr>${defs.map(c => `<td${c.t === 't' ? ' class="l"' : ''}>${logCell(r, c)}</td>`).join('')}</tr>`).join('');
+    const sum = c => rows.reduce((t, r) => t + (Number(r[c.n]) || 0), 0);
+    const fTot = n => (Math.abs(n) < 0.005 ? '0' : n.toLocaleString('en-IN', {maximumFractionDigits: 2}));
+    const foot = rows.length ? `<tfoot><tr>${defs.map((c, i) => (c.t === 'n' && !REP_NO_SUM.has(c.n))
+      ? `<td>${fTot(sum(c))}</td>` : `<td>${i === 0 ? 'Total (' + rows.length + ')' : ''}</td>`).join('')}</tr></tfoot>` : '';
+    $('rTbl').innerHTML = head + `<tbody>${body || `<tr><td class="log-empty" colspan="${defs.length}">No rakes match these filters.</td></tr>`}</tbody>` + foot;
+  }
+  async function loadReport() {
+    repLoadSel();
+    renderRepPicker();
+    await loadLog();   // same fetch as the Rake Log page (all saved months)
+    fillRepFilters();
+    renderReport();
+  }
+  $('rCols').addEventListener('change', e => {
+    const k = e.target.dataset.rc; if (!k) return;
+    REP_SEL = e.target.checked ? [...new Set([...REP_SEL, k])] : REP_SEL.filter(x => x !== k);
+    repSaveSel(); renderReport();
+  });
+  $('rColAll').addEventListener('click', () => { REP_SEL = LCOLS.map(c => c.n); repSaveSel(); renderRepPicker(); renderReport(); });
+  $('rColNone').addEventListener('click', () => { REP_SEL = []; repSaveSel(); renderRepPicker(); renderReport(); });
+  $('rColDef').addEventListener('click', () => { REP_SEL = [...REP_DEFAULT]; repSaveSel(); renderRepPicker(); renderReport(); });
+  $('rTbl').addEventListener('click', e => {
+    const th = e.target.closest('th[data-rsort]'); if (!th) return;
+    const k = th.dataset.rsort;
+    if (REP_SORT.key === k) REP_SORT.dir = REP_SORT.dir === 'asc' ? 'desc' : 'asc';
+    else REP_SORT = {key: k, dir: 'asc'};
+    renderReport();
+  });
+  ['rMonth', 'rUnit', 'rSiding', 'rFrom', 'rTo'].forEach(id => $(id).addEventListener('change', renderReport));
+  $('rSearch').addEventListener('input', renderReport);
+  $('rClear').addEventListener('click', () => { ['rSearch', 'rMonth', 'rUnit', 'rSiding', 'rFrom', 'rTo'].forEach(id => $(id).value = ''); renderReport(); });
+  $('rReload').addEventListener('click', loadReport);
+  $('rPng').addEventListener('click', async () => {
+    const btn = $('rPng'), st = $('rStatus'), el = $('rCapture');
+    const say = (msg, cls) => { st.textContent = msg; st.className = 'upload-status' + (cls ? ' ' + cls : ''); };
+    if (typeof html2canvas === 'undefined') { say('Image tool did not load. Check your internet connection.', 'err'); return; }
+    btn.disabled = true; say('Preparing PNG …');
+    try {
+      const canvas = await html2canvas(el, {
+        scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false,
+        windowWidth: Math.max(1200, el.scrollWidth + 60),
+        onclone: doc => {
+          const wrap = doc.querySelector('#rCapture .log-wrap');
+          wrap.style.maxHeight = 'none'; wrap.style.overflow = 'visible';
+          doc.getElementById('rCapture').style.width = 'max-content';
+          doc.getElementById('rCapture').style.minWidth = '700px';
+        }
+      });
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('browser could not build the image');
+      const d = new Date();
+      const name = 'BALCO_Rake_Report_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.png';
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      say('Downloaded ' + name + '.', 'ok');
+    } catch (err) {
+      say('Could not create the PNG: ' + (err.message || err), 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  /* three pages from the top menu: #perf (Performance Meter), #log (Rake Log), #report (Report) */
   function showView() {
-    const log = location.hash === '#log';
-    $('main').hidden = log;
-    $('logView').hidden = !log;
-    $('navPerf').classList.toggle('on', !log);
-    $('navLog').classList.toggle('on', log);
+    const h = location.hash;
+    const v = h === '#log' ? 'log' : h === '#report' ? 'report' : 'perf';
+    $('main').hidden = v !== 'perf';
+    $('logView').hidden = v !== 'log';
+    $('reportView').hidden = v !== 'report';
+    $('navPerf').classList.toggle('on', v === 'perf');
+    $('navLog').classList.toggle('on', v === 'log');
+    $('navReport').classList.toggle('on', v === 'report');
+    if (v === 'report') loadReport();
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', showView);
