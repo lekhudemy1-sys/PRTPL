@@ -161,7 +161,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <div class="dash" id="dashBody"></div>
 <div class="aw-row">
  <div class="card aw-card"><h3><i class="fas fa-industry"></i> Area Wise Performance</h3><div class="wrap"><table class="mt"><thead><tr><th>AREA</th><th>TALCHER</th><th>IB</th><th>CKP</th></tr></thead><tbody id="minesBody"></tbody></table></div></div>
- <div class="card aw-card c-tracker"><h3 style="justify-content:space-between;flex-wrap:wrap"><span><i class="fas fa-bullseye"></i> Tracker</span><select id="trackerPeriod" aria-label="Tracker period" style="max-width:230px;padding:.4rem .65rem;border:1px solid var(--line);border-radius:10px;background:#f5f9fe;color:var(--ink);font:600 .8rem var(--body)"><option value="overall">Overall · 10 Oct – 18 Dec</option><option value="contract1">Contract 1 · 10 Oct – 18 Nov</option><option value="contract2">Contract 2 · 19 Nov – 18 Dec</option><option value="contract31">Contract 3.1 · 19 Dec – 18 Jan</option></select></h3><div id="trackerBody"></div>
+ <div class="card aw-card c-tracker"><h3 style="justify-content:space-between;flex-wrap:wrap"><span><i class="fas fa-bullseye"></i> Tracker</span><select id="trackerPeriod" aria-label="Tracker period" style="max-width:230px;padding:.4rem .65rem;border:1px solid var(--line);border-radius:10px;background:#f5f9fe;color:var(--ink);font:600 .8rem var(--body)"><option value="overall">Overall · 10 Oct – 18 Jan</option><option value="contract1">Contract 1 · 10 Oct – 18 Nov</option><option value="contract2">Contract 2 · 19 Nov – 18 Dec</option><option value="contract31">Contract 3.1 · 19 Dec – 18 Jan</option></select></h3><div id="trackerBody"></div>
 </div>
 </div>
 <div class="card"><h3><i class="fas fa-calendar-alt"></i> Contract Performance</h3><div class="wrap"><table class="mt"><thead><tr><th>Contract</th><th>Total Rakes</th><th>Total Qty</th><th>Billing</th><th>Deduction</th><th>Amount</th></tr></thead><tbody id="trendBody"></tbody></table></div></div>
@@ -171,7 +171,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(31,111,209,.28
 <div class="panel"><div class="drop" id="drop"><i class="fas fa-cloud-arrow-up"></i><p>Drop an .xlsx / .xls file here or click to browse</p><input type="file" id="file" accept=".xlsx,.xls" hidden></div>
 <div class="fg" style="margin-top:.8rem;max-width:320px"><div><label>Sheet</label><select id="sheet" class="field"></select></div></div><div class="status" id="us"></div></div>
 <div class="panel hidden" id="prev"><h2><i class="fas fa-eye"></i> Preview (<span id="pc">0</span> rows)</h2><div class="tw"><table class="tbl" id="pt"></table></div>
-<div class="tb" style="margin-top:.8rem"><span class="muted">Saves automatically when a file is opened. Existing rows with the same Date + Sr No are updated, not duplicated. Rows with red font in the Excel are marked red in the Records Log.</span></div></div></section>
+<div class="tb" style="margin-top:.8rem"><button class="btn" id="saveUpBtn" disabled><i class="fas fa-database"></i> Save to database</button><span class="muted">Nothing is saved until you press this. The dates covered by the file are replaced: existing records in those dates are deleted and the file's rows are inserted. Rows with red font in the Excel are marked red in the Records Log.</span></div></div></section>
 <section class="view" id="view-log"><div class="topbar"><div><h1>Records Log</h1><div class="period">Edit or delete saved rake records</div></div></div>
 <div class="panel"><div class="tb"><input class="field" id="ls" placeholder="Search RR no, siding, area..."><select class="field" id="lm"></select><select class="field" id="lmon" aria-label="Month"></select><button class="soft" id="lr"><i class="fas fa-rotate"></i> Reload</button><button class="btn" id="lsave"><i class="fas fa-floppy-disk"></i> Save All</button><span class="muted" id="lc2"></span></div>
 <div class="tw"><table class="tbl" id="lt2"></table></div><div class="status" id="lstat"></div></div></section>
@@ -335,7 +335,7 @@ const daysBetween=(a,b)=>{const d=Math.round((new Date(b+'T00:00:00Z')-new Date(
 const CONTRACT_END='2026-12-18';
 const CONTRACTS=[{key:'C-2026-10-10',start:'2026-10-10',end:CONTRACT_END,win:'overall'},{key:'C-2026-12-19',start:'2026-12-19',end:'2027-01-18',win:'contract31'}];   // add future contracts here (win = Tracker window whose MT target is this contract's target)
 // Built-in defaults for the Tracker windows. MT and rake targets can be changed in Data Entry (Contract & Tracker Targets).
-const TRACKER_WINDOWS={overall:{name:'Overall',start:'2026-10-10',end:'2026-12-18',label:'10 OCT – 18 DEC 2026',qty:194000,rakes:58,areas:null},contract1:{name:'Contract 1',start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV 2026',qty:97000,rakes:28,areas:{TALCHER:8,IB:12,CKP:8}},contract2:{name:'Contract 2',start:'2026-11-19',end:'2026-12-18',label:'19 NOV – 18 DEC 2026',qty:97000,rakes:30,areas:null},contract31:{name:'Contract 3.1',start:'2026-12-19',end:'2027-01-18',label:'19 DEC 2026 – 18 JAN 2027',qty:116000,rakes:35,areas:null}};
+const TRACKER_WINDOWS={overall:{name:'Overall',start:'2026-10-10',end:'2027-01-18',label:'10 OCT 2026 – 18 JAN 2027',qty:194000,rakes:58,areas:null},contract1:{name:'Contract 1',start:'2026-10-10',end:'2026-11-18',label:'10 OCT – 18 NOV 2026',qty:97000,rakes:28,areas:{TALCHER:8,IB:12,CKP:8}},contract2:{name:'Contract 2',start:'2026-11-19',end:'2026-12-18',label:'19 NOV – 18 DEC 2026',qty:97000,rakes:30,areas:null},contract31:{name:'Contract 3.1',start:'2026-12-19',end:'2027-01-18',label:'19 DEC 2026 – 18 JAN 2027',qty:116000,rakes:35,areas:null}};
 const TRACKER_DEFAULTS=structuredClone(TRACKER_WINDOWS);
 const ctOf=d=>(CONTRACTS.find(c=>d>=c.start&&d<=c.end)||{}).key||null;
 const cycleKey=d=>ctOf(d)||CONTRACTS[CONTRACTS.length-1].key;
@@ -522,8 +522,8 @@ async function loadSheet(){
  for(let i=h+1;i<aoa.length;i++){const d={};map.forEach((c,j)=>{if(c)d[c]=toDb(c,aoa[i][j])});
   d.area=up(d.area).replace('TALCHAR','TALCHER');if(d.date&&AREAS.includes(d.area)&&d.sr_no!=null){d.ul_ch=null;d.ul_qty=d.ch_wt!=null&&d.rr_wt!=null?+(d.ch_wt-d.rr_wt).toFixed(2):null;
    if(d.sick_box==null&&d.supply_box!=null&&d.load_box!=null)d.sick_box=d.supply_box-d.load_box;d._red=aoa[i].some((_,j)=>REDCELLS.has(XLSX.utils.encode_col(rng.s.c+j)+(rng.s.r+i+1)));rows.push(d)}}   // blank / formula-filler rows are skipped
- const cols=Object.values(HMAP);$('pt').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(0,25).map(r=>'<tr>'+cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')+'</tr>').join('')+'</tbody>';
- $('pc').textContent=rows.length;$('prev').classList.toggle('hidden',!rows.length);if(!rows.length)setSt('us','No valid rake rows found (need Date, Area TALCHER/IB/CKP and Sr No)','err');else autoSaveUpload()}
+ const cols=Object.values(HMAP);$('pt').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr'+(r._red?' class="red-row"':'')+'>'+cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')+'</tr>').join('')+'</tbody>';
+ $('pc').textContent=rows.length;$('prev').classList.toggle('hidden',!rows.length);$('saveUpBtn').disabled=!rows.length;if(!rows.length)setSt('us','No valid rake rows found (need Date, Area TALCHER/IB/CKP and Sr No)','err');else setSt('us',rows.length+' rows read from sheet "'+$('sheet').value+'". Check the preview, then press Save to database.','ok')}
 
 /* ---------- themed popups (replace the browser's alert and confirm) ---------- */
 function uiDialog({title='NALCO Performance',message='',ok='OK',cancel=null}={}){
@@ -555,26 +555,35 @@ async function redFontCells(buf,sheetName){
  const out=new Set();
  [...sx.getElementsByTagName('c')].forEach(c=>{if(redXf[Number(c.getAttribute('s')||0)])out.add(c.getAttribute('r'))});
  return out}
-// Saves the parsed rows: matching Date + Sr No are updated, others inserted. Rows with red font are marked red.
-async function autoSaveUpload(){
+// Save to database (button only, never automatic). The dates covered by the file are replaced:
+// existing records in those dates are deleted, then the file's rows are inserted. Rows with red font are marked red.
+async function saveUpload(){
  if(!rows.length)return;
+ const btn=$('saveUpBtn');
  const key=r=>`${String(r.date).slice(0,10)}|${Number(r.sr_no)}`;
- const payload=rows.map(({_red,...r})=>r),redKeys=new Set(rows.filter(r=>r._red).map(key));
- setSt('us',`Saving ${payload.length} rows...`,'');
+ const uniq=new Map();rows.forEach(({_red,...r})=>uniq.set(key(r),{p:r,red:!!_red}));   // a repeated Date + Sr No in the file: last one wins
+ const payload=[...uniq.values()].map(x=>x.p),redKeys=new Set([...uniq].filter(([,v])=>v.red).map(([k])=>k));
+ const dates=payload.map(r=>r.date).sort(),from=dates[0],to=dates[dates.length-1];
+ let old=[];
+ try{old=await fetchAll(q=>q.gte('date',from).lte('date',to))}catch(e){setSt('us','Could not read the database: '+e.message,'err');return}
+ const go=await uiConfirm(`Replace the NALCO records from ${from} to ${to}?\n\n${old.length} existing record(s) in these dates will be deleted and replaced by ${payload.length} row(s) from the file.`,{title:'Save to database',ok:'Replace'});
+ if(!go)return setSt('us','Save cancelled. Nothing was changed.','');
+ btn.disabled=true;setSt('us',`Replacing ${old.length} records with ${payload.length} rows...`,'');
  try{
-  const dates=payload.map(r=>r.date).sort();
-  const had=new Set((await fetchAll(q=>q.gte('date',dates[0]).lte('date',dates[dates.length-1]))).map(key));
-  const added=payload.filter(r=>!had.has(key(r))).length;
+  const{error:delErr}=await db.from(RECS).delete().gte('date',from).lte('date',to);if(delErr)throw delErr;
   const saved=[];
-  for(let i=0;i<payload.length;i+=100){const{data,error}=await db.from(RECS).upsert(payload.slice(i,i+100),{onConflict:'date,sr_no'}).select('id,date,sr_no');if(error)throw error;saved.push(...(data||[]))}
+  for(let i=0;i<payload.length;i+=100){const{data,error}=await db.from(RECS).insert(payload.slice(i,i+100)).select('id,date,sr_no');if(error)throw error;saved.push(...(data||[]))}
+  const oldIds=new Set(old.map(r=>String(r.id)));
   const redIds=saved.filter(r=>redKeys.has(key(r))).map(r=>String(r.id));
-  if(redIds.length){const next=new Set([...RED_ROWS,...redIds]);if(await saveGlobal('red_rows',[...next]))RED_ROWS=next}
-  setSt('us',`Saved ${payload.length} rows`,'ok');loadDash();
-  await uiAlert(`${UPLOAD_NAME||'Upload'} saved: ${payload.length} rows, ${added} new and ${payload.length-added} updated.`+
+  const next=new Set([...RED_ROWS].filter(id=>!oldIds.has(id)).concat(redIds));   // drop red marks of deleted records
+  if(await saveGlobal('red_rows',[...next]))RED_ROWS=next;
+  setSt('us',`Saved ${saved.length} rows, replacing ${old.length} old records.`,'ok');loadDash();loadAlerts();
+  await uiAlert(`${UPLOAD_NAME||'Upload'} saved: ${old.length} old record(s) replaced with ${saved.length} rows.`+
    (redIds.length?`\n${redIds.length} record(s) marked red (red font in the Excel).`:'')+
    (REDCHECK?'':'\nThe red-font check could not run, so no rows were marked red.'),{title:'Upload saved'});
- }catch(e){setSt('us','Import failed: '+e.message,'err');await uiAlert('Import failed: '+e.message,{title:'Upload failed'})}
+ }catch(e){btn.disabled=false;setSt('us','Save failed: '+e.message,'err');await uiAlert('Save failed: '+e.message+'\nPress Save to database again to retry. The file will replace these dates again.',{title:'Save failed'})}
 }
+$('saveUpBtn').onclick=saveUpload;
 /* ---------- end upload helpers ---------- */
 
 /* ---------- records log ---------- */
