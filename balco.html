@@ -80,7 +80,7 @@ html{scroll-behavior:smooth}
 .f{display:flex;flex-direction:column;gap:.2rem;font-size:.72rem;font-weight:600;color:var(--mute)}
 .f .sel{border-radius:10px;min-width:8.5rem}
 .log-meta{display:flex;flex-wrap:wrap;gap:1.2rem;margin-bottom:.55rem;font-size:.8rem;color:var(--mute)}.log-meta b{color:var(--ink)}
-.log-wrap{overflow:auto;max-height:480px;border-radius:12px;border:1px solid var(--line)}
+.log-wrap{overflow:auto;max-height:70vh;border-radius:12px;border:1px solid var(--line)}
 .log-table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
 .log-table th{position:sticky;top:0;z-index:1;background:linear-gradient(120deg,var(--brown),var(--brown2));color:#fff;font-size:.66rem;text-transform:uppercase;font-weight:700;padding:.5rem .6rem;white-space:nowrap}
 .log-table td{padding:.35rem .6rem;text-align:center;font-size:.78rem;font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -93,8 +93,8 @@ html{scroll-behavior:smooth}
 <div class="sidebar">
   <div class="party-name"><span class="dot"></span> BALCO AMM</div>
   <nav>
-    <span class="nav-item on"><i class="fas fa-gauge-high"></i> Performance Meter</span>
-    <a class="nav-item" href="#log"><i class="fas fa-list"></i> Rake Log</a>
+    <a class="nav-item on" id="navPerf" href="#perf"><i class="fas fa-gauge-high"></i> Performance Meter</a>
+    <a class="nav-item" id="navLog" href="#log"><i class="fas fa-list"></i> Rake Log</a>
   </nav>
 </div>
 
@@ -116,7 +116,7 @@ html{scroll-behavior:smooth}
       <button class="btn ghost" id="btnPng"><i class="fas fa-image"></i> Download PNG</button>
     </div>
     <div class="source-line" id="source"></div>
-    <div class="upload-hint">Upload the BB MIS workbook (.xlsm / .xlsx) once per month. The month is read from the sheet title (for example SEPTEMBER' 2026) and saved under that month, so every month is kept. Uploading the same month again replaces only that month. Use the <b>Month</b> list at the top to view any saved month. To save a workbook under a different month, pick it in <b>Save upload as</b> before uploading. The rake log of all saved months is at the bottom of this page.</div>
+    <div class="upload-hint">Upload the BB MIS workbook (.xlsm / .xlsx) once per month. The month is read from the sheet title (for example SEPTEMBER' 2026) and saved under that month, so every month is kept. Uploading the same month again replaces only that month. Use the <b>Month</b> list at the top to view any saved month. To save a workbook under a different month, pick it in <b>Save upload as</b> before uploading. The Rake Log page (top menu) shows the log of all saved months.</div>
   </div>
 
   <div class="grid-3" id="row1"></div>
@@ -128,6 +128,15 @@ html{scroll-behavior:smooth}
     <div class="wrapx"><table class="trend-table"><thead><tr>
       <th>Month</th><th>Rs.Per GCV Cost</th><th>Per Day Qty.</th><th>WT. GCV</th><th>Quarter</th><th>Quaterly Avg. Rs./- Gcv.</th><th>Quaterly Billing</th><th>Quaterly Avg. Qty.</th><th>AVG. WT. GCV</th><th>%</th>
     </tr></thead><tbody id="trendBody"></tbody></table></div>
+  </div>
+</main>
+
+<main class="main" id="logView" hidden>
+  <div class="topbar">
+    <div>
+      <h1>MIS Rake Dispatch Log</h1>
+      <div class="period">Every saved month · AMM BALCO</div>
+    </div>
   </div>
   <div class="card k" id="log">
     <div class="card-header"><h3><i class="fas fa-list"></i> MIS Rake Dispatch Log</h3></div>
@@ -328,7 +337,7 @@ html{scroll-behavior:smooth}
   // name:column:type  (s text, w text as shown in Excel, n number, d date)
   const LOGMAP = ('sr_no:0:n,rake_date:1:d,siding:2:s,unit:3:s,tranch:4:s,fsa:5:s,date_of_allotment:6:w,seniority_no:7:s,pt_time:8:w,ct_time:9:w,dot_time:10:w,' +
     'mines_loading_duration:11:w,supply_box:12:n,load_box:13:n,sick_box:14:n,balco_box_type:15:s,pcc:16:n,net_wt:17:n,received_wt:18:n,grn_qty:19:n,diff_qty:20:n,' +
-    'plant_excess_coal:21:n,avg_loading:22:n,gcv_arb:23:n,arb_tm_pct:24:n,ch_weight:25:n,rr_weight:26:n,rr_number:27:s,rr_date:28:w,overload_qty:29:n,underload_qty:30:n,' +
+    'plant_excess_coal:21:n,avg_loading:22:n,gcv_arb:23:n,gcv_rapid:-1:n,arb_tm_pct:24:n,ch_weight:25:n,rr_weight:26:n,rr_number:27:s,rr_date:28:w,overload_qty:29:n,underload_qty:30:n,' +
     'push_back_charge:31:n,pol_charges:32:n,ehbc_fauc_tc:33:n,enhc_charge:34:n,total_freight:35:n,dead_freight_qty:36:n,dead_freight_charges:37:n,total_dc:48:n')
     .split(',').map(x => x.split(':'));
 
@@ -354,11 +363,35 @@ html{scroll-behavior:smooth}
       const row = {};
       LOGMAP.forEach(([name, c, t]) => {
         c = +c;
+        if (c < 0) { row[name] = null; return; }   // filled later from the GCV CALCULATION sheet
         row[name] = t === 'n' ? cNum(raw(c)) : t === 'd' ? toISO(raw(c)) : t === 'w' ? cStr(shown(c)) : cStr(raw(c));
       });
       out.push(row);
     }
     return out;
+  }
+
+  /* ---------- GCV CALCULATION sheet -> GCV Rapid per RR number ---------- */
+  const rrKey = v => { if (v == null) return ''; if (typeof v === 'number') return String(Math.round(v)); return String(v).trim().replace(/\.0+$/, ''); };
+  function parseGcvRapid(wb) {
+    const name = wb.SheetNames.find(n => /gcv/i.test(n) && /calc/i.test(n));
+    if (!name) return {sheet: null, map: null};
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header: 1, defval: null});
+    let hr = -1, cRap = -1, cRr = -1;
+    for (let r = 0; r < Math.min(rows.length, 80) && hr < 0; r++) {   // header row holds "GCV RAPID" and "RR NUMBER"
+      const hdr = (rows[r] || []).map(v => norm(v == null ? '' : v));
+      const rap = hdr.findIndex(h => h.includes('gcv') && h.includes('rapid'));
+      const rr = hdr.findIndex(h => /^rr\s*(no\.?|number)?$/.test(h));
+      if (rap >= 0 && rr >= 0) { hr = r; cRap = rap; cRr = rr; }
+    }
+    if (hr < 0) return {sheet: name, map: null};
+    const map = new Map();
+    for (let r = hr + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const k = rrKey(row[cRr]), v = cNum(row[cRap]);
+      if (k && v != null) map.set(k, v);
+    }
+    return {sheet: name, map};
   }
 
   /* ---------- months in Supabase ---------- */
@@ -410,7 +443,7 @@ html{scroll-behavior:smooth}
   }
 
   /* ---------- rake log (all saved months) ---------- */
-  const LABELS = '#,Date,Siding,Unit,Tranch,FSA,Date of Allotment,Seniority No,PT Time,CT Time,DOT Time,Mines Loading Duration,Supply Box,Load Box,Sick Box,Box Type,PCC,Net Wt,Received Wt,GRN Qty,Diff Qty,Plant Excess Coal,Avg Loading,GCV ARB,ARB TM %,Ch Wt,RR Wt,RR Number,RR Date,Overload Qty,Underload Qty,Push Back Charge,POL,EHBC/FAUC/TC,ENHC,Total Freight,Dead Freight Qty,Dead Freight Charges,Total DC'.split(',');
+  const LABELS = '#,Date,Siding,Unit,Tranch,FSA,Date of Allotment,Seniority No,PT Time,CT Time,DOT Time,Mines Loading Duration,Supply Box,Load Box,Sick Box,Box Type,PCC,Net Wt,Received Wt,GRN Qty,Diff Qty,Plant Excess Coal,Avg Loading,GCV ARB,GCV Rapid,ARB TM %,Ch Wt,RR Wt,RR Number,RR Date,Overload Qty,Underload Qty,Push Back Charge,POL,EHBC/FAUC/TC,ENHC,Total Freight,Dead Freight Qty,Dead Freight Charges,Total DC'.split(',');
   const LCOLS = LOGMAP.map((m, i) => ({n: m[0], h: LABELS[i], t: m[2] === 'n' ? 'n' : m[2] === 'd' ? 'd' : 't'}));
   const DEC = n => /^(net_wt|received_wt|grn_qty|diff_qty|plant_excess_coal|avg_loading|ch_weight|rr_weight|overload_qty|underload_qty|dead_freight_qty)$/.test(n) ? 1 : n === 'arb_tm_pct' ? 2 : 0;
   let LOG = [];
@@ -505,6 +538,9 @@ html{scroll-behavior:smooth}
         }
         const logName = wb.SheetNames.find(n => n.trim().toUpperCase() === 'MIS RAKE DISPATCH') || 'MIS RAKE DISPATCH';
         const logRows = parseLog(wb.Sheets[logName]);
+        const gcv = parseGcvRapid(wb);
+        let gcvHits = 0;
+        logRows.forEach(r => { r.gcv_rapid = gcv.map ? (gcv.map.get(rrKey(r.rr_number)) ?? null) : null; if (r.gcv_rapid != null) gcvHits++; });
 
         let mk = $('upMonth').value || detectMonth(data);
         if (!mk) mk = (prompt('Month not found in the sheet title. Enter the month as YYYY-MM (for example 2026-10):') || '').trim();
@@ -522,7 +558,10 @@ html{scroll-behavior:smooth}
         $('upMonth').value = '';
         await loadLog();
         render();
-        setStatus('Saved ' + monthLabel(mk) + ' · Dashboard + ' + logRows.length + ' log rows from ' + file.name, 'ok');
+        const gcvMsg = !gcv.sheet ? ' · no GCV CALCULATION sheet found, GCV Rapid left blank'
+          : !gcv.map ? ' · GCV sheet found but no "GCV RAPID" and "RR NUMBER" header row'
+          : ' · GCV Rapid matched for ' + gcvHits + ' of ' + logRows.length + ' rows';
+        setStatus('Saved ' + monthLabel(mk) + ' · Dashboard + ' + logRows.length + ' log rows from ' + file.name + gcvMsg, 'ok');
       } catch (err) {
         setStatus('Could not process this file: ' + (err.message || err), 'err');
         console.error(err);
@@ -552,6 +591,18 @@ html{scroll-behavior:smooth}
   });
 
   $('monthSel').addEventListener('change', e => { if (e.target.value) showMonth(e.target.value); });
+
+  /* two pages from the top menu: #perf (Performance Meter) and #log (Rake Log) */
+  function showView() {
+    const log = location.hash === '#log';
+    $('main').hidden = log;
+    $('logView').hidden = !log;
+    $('navPerf').classList.toggle('on', !log);
+    $('navLog').classList.toggle('on', log);
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', showView);
+  showView();
 
   /* open on the newest saved month */
   setStatus('Loading from Supabase …');
