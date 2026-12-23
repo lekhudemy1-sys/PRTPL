@@ -229,7 +229,7 @@ a:focus-visible,button:focus-visible{outline:2px solid #1d4ed8;outline-offset:3p
 .ico img{width:100%;height:100%;object-fit:contain;display:block}
 .name{font-size:1.15rem}
 .amm .tile:nth-child(-n+4){grid-column:span 3}
-.amm .tile:nth-child(n+5){grid-column:span 4}
+.amm .tile:nth-child(n+5){grid-column:span 6}
 .odr .tile{grid-column:span 6}
 </style>
 <meta name="pr-hub" content="grid" />
@@ -878,6 +878,7 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
     { t: 'Jhabua Power (PJPB)', s: 'AMM · party dashboard', h: 'jhabua_home.html', i: 'fa-bolt', c: '#1d4ed8', k: 'amm:PJPB' },
     { t: 'JSW Mahanadi Power', s: 'AMM · party dashboard', h: 'ksk_dashboard.html', i: 'fa-plug', c: '#b45309', k: 'amm:JSW' },
     { t: 'Gujarat Power Corporation', s: 'AMM · party dashboard', h: 'gujarat_dashboard.html', i: 'fa-gauge-high', c: '#be185d', k: 'amm:GPCL' },
+    { t: 'BALCO', s: 'AMM · party dashboard', h: 'balco.html', i: 'fa-industry', c: '#4f46e5', k: 'amm:BALCO' },
     { t: 'Daily Rake Loading', s: 'Daily entry and report', h: 'daily_rake_loading.html', i: 'fa-truck-loading', c: '#0e7490', k: 'amm' },
     { t: 'Coal India Data', s: 'Dispatch dashboard and entry', h: 'dispatch_dashboard.html', i: 'fa-train', c: '#0f8a6a', k: 'coal' },
     { t: 'ODR Data', s: 'Railway operations data', h: 'odr_home.html', i: 'fa-database', c: '#7c3aed', k: 'odr' },
@@ -1403,6 +1404,10 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
   <a class="tile" href="gujarat_dashboard.html" data-access="amm:GPCL" style="--i:4;--c:#be185d">
     <div class="ico"><img src="https://www.gsecl.in/images/gsecl_logo_white_background.png" alt="" /></div>
     <div class="foot"><div><span class="name">Gujarat Power Corporation</span><span class="desc">Party dashboard</span></div><span class="go"><i class="fas fa-arrow-right"></i></span></div>
+  </a>
+  <a class="tile" href="balco.html" data-access="amm:BALCO" style="--i:5;--c:#4f46e5">
+    <div class="ico"><img src="https://class.balco.in:8060/images/balco-logo.png" alt="BALCO logo" width="64" height="64" loading="lazy" /></div>
+    <div class="foot"><div><span class="name">Bharat Aluminium Company</span><span class="desc">Party dashboard</span></div><span class="go"><i class="fas fa-arrow-right"></i></span></div>
   </a>
 </nav>
 
