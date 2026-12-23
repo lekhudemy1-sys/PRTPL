@@ -26,7 +26,7 @@
   { t: target, p: loaded up to yesterday, d: today's loading, l: loaded (= p + d) }.
   Older entries that only have t and l still open correctly (p = l, d = empty).
   No table change is needed for the HZL (RCR) and KSK (RCR) rows either: they are new keys
-  inside the same entries JSON (SECL-7 and SECL-8).
+  inside the same entries JSON (SECL-7 and SECL-8), and Jhabua (RCR) (SECL-9).
 -->
 <style>
   :root {
@@ -1371,7 +1371,7 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
 
   /* ---- structure (party names only) ---- */
   var SUBS = [
-    { k:'SECL', n:'South Eastern Coalfields', c:'#2f6fb5', t:'#e8f0f9', p:['Balco (CPP)','Balco (IPP)','Balco (E/A)','NTPC Jhabua','Gujrat (GETS)','Gujrat (TPHS)','HZL','HZL (RCR)','KSK (RCR)'] },
+    { k:'SECL', n:'South Eastern Coalfields', c:'#2f6fb5', t:'#e8f0f9', p:['Balco (CPP)','Balco (IPP)','Balco (E/A)','NTPC Jhabua','Gujrat (GETS)','Gujrat (TPHS)','HZL','HZL (RCR)','KSK (RCR)','Jhabua (RCR)'] },
     { k:'MCL',  n:'Mahanadi Coalfields',     c:'#1b8a7f', t:'#e5f3f1', p:['NTPC (IB)','NTPC (CKP)','HZL','NGPM (Talchar)','NLOD (Talchar)','NLOD (IB)','NLOD (CKP)'] },
     { k:'WCL',  n:'Western Coalfields',      c:'#7656a8', t:'#efeaf6', p:['Gujrat (GETS)','Gujrat (TPHS)'] },
     { k:'CCL',  n:'Central Coalfields',      c:'#c4532a', t:'#f9ebe5', p:['HZL','NTPC Jhabua'] },
@@ -1390,7 +1390,8 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
     { name:'NGPM',        rows:[['MCL',[3]]] },
     { name:'NLOD',        rows:[['MCL',[4,5,6]]] },
     { name:'HZL RCR',     rows:[['SECL',[7]]] },
-    { name:'KSK RCR',     rows:[['SECL',[8]]] }
+    { name:'KSK RCR',     rows:[['SECL',[8]]] },
+    { name:'Jhabua RCR', rows:[['SECL',[9]]] }
   ];
   var subOf = {}; SUBS.forEach(function (s) { subOf[s.k] = s; });
   var $ = function (id) { return document.getElementById(id); };
