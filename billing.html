@@ -274,19 +274,20 @@ body.editing .card::before{height:6px;background:var(--hazard);background-size:3
 .tsel:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,184,28,.2)}
 
 /* table */
-.scroll{flex:1 1 auto;min-height:0;width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain}
+.scroll{flex:1 1 auto;min-height:0;width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;table-layout:fixed;font-size:14.5px}
+/* two sticky header rows: group labels sit at top, column labels sit just under them */
+thead tr.grp th{
+  position:sticky;top:0;z-index:3;
+  padding:7px 12px;font:800 12px var(--display);letter-spacing:.22em;text-transform:uppercase;
+  color:var(--accent-text);background:var(--surface2);border-bottom:1px solid var(--line2);text-align:center;
+}
 thead th{
-  position:sticky;top:0;z-index:2;text-align:center;white-space:nowrap;
+  position:sticky;top:32px;z-index:2;text-align:center;white-space:nowrap;
   padding:12px 8px;font:700 13px var(--display);text-transform:uppercase;letter-spacing:.1em;
   color:#ffb81c;background:linear-gradient(#2a2f37,#1a1d23);border-bottom:2px solid var(--accent-d);
 }
 thead th.num{text-align:center}
-thead tr.grp th{
-  position:sticky;top:0;z-index:2;
-  padding:7px 12px;font:800 12px var(--display);letter-spacing:.22em;text-transform:uppercase;
-  color:var(--accent-text);background:var(--surface2);border-bottom:1px solid var(--line2);text-align:center;
-}
 .grp th.billing{border-left:2px solid var(--line2)}
 tbody tr{
   --rowbg:var(--row-a);background:var(--rowbg);
@@ -435,6 +436,26 @@ table:not(.editing) .period input::-webkit-calendar-picker-indicator{display:non
 @keyframes flicker{0%,100%{opacity:1}45%{opacity:.75}50%{opacity:1}70%{opacity:.85}}
 @keyframes shimmer{to{background-position:-200% 0}}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+/* mining scene – driven mostly by JS for reliable SVG pivots; CSS helpers below */
+@keyframes wheelSpin{to{transform:rotate(360deg)}}
+@keyframes puffSmoke{
+  0%{transform:translate(0,0) scale(.4);opacity:0}
+  20%{opacity:.55}
+  100%{transform:translate(-12px,-36px) scale(1.8);opacity:0}
+}
+@keyframes coalDrop{
+  0%{transform:translate(0,0) scale(1);opacity:.85}
+  100%{transform:translate(0,48px) scale(.35);opacity:0}
+}
+.truck .wh{transform-box:fill-box;transform-origin:center;animation:wheelSpin 1.35s linear infinite}
+.puff{transform-box:fill-box;transform-origin:center;opacity:0;animation:puffSmoke 2.8s ease-out infinite}
+.puff.p2{animation-delay:1.4s}
+.cfx .cl,.lp{transform-box:fill-box;transform-origin:center;animation:coalDrop 2s ease-in infinite}
+.cfx .cl:nth-child(2),.lp:nth-child(2){animation-delay:.5s}
+.cfx .cl:nth-child(3),.lp:nth-child(3){animation-delay:1s}
+.lp:nth-child(4){animation-delay:1.4s}.lp:nth-child(5){animation-delay:1.8s}
+.lp:nth-child(6){animation-delay:2.1s}.lp:nth-child(7){animation-delay:2.4s}
+.lp:nth-child(8){animation-delay:2.7s}
 .chip.load{display:none;border-color:var(--accent);color:var(--accent-text)}
 .chip.load i{background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .chip.load span::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4,end) infinite}
@@ -1150,15 +1171,42 @@ function updateCount() {
   $("count").textContent = `${rows.length} record${rows.length === 1 ? "" : "s"}`;
 }
 
-/* Size the ledger so the header plus 15 rows are visible; the rest scrolls. */
+/* Size the ledger: show up to 15 data rows; if fewer, shrink to content (no giant empty box). */
 const VISIBLE_ROWS = 15;
 function fitTable() {
   const s = document.querySelector(".scroll");
-  if (!s || innerWidth <= 760) { if (s) s.style.height = ""; return; }
-  const firstRow = tbody.querySelector("tr:not(.emptyrow):not(.skel)");
-  const rowH = firstRow ? firstRow.getBoundingClientRect().height : 48;
+  if (!s) return;
+  /* mobile: let the page flow; no fixed inner viewport */
+  if (innerWidth <= 760) {
+    s.style.height = "";
+    s.style.maxHeight = "";
+    return;
+  }
+  const dataRows = tbody.querySelectorAll("tr:not(.emptyrow):not(.skel)");
+  const emptyRow = tbody.querySelector("tr.emptyrow");
   const headH = thead.getBoundingClientRect().height || 90;
-  s.style.height = Math.ceil(headH + rowH * VISIBLE_ROWS + 6) + "px";
+
+  /* no data yet — size to the empty-state message, not a fake 15-row grid */
+  if (!dataRows.length) {
+    const emptyH = emptyRow ? emptyRow.getBoundingClientRect().height : 180;
+    s.style.height = Math.ceil(headH + emptyH) + "px";
+    s.style.maxHeight = "";
+    return;
+  }
+
+  const rowH = dataRows[0].getBoundingClientRect().height || 48;
+  const contentH = headH + rowH * dataRows.length + 6;
+  const maxH = headH + rowH * VISIBLE_ROWS + 6;
+
+  if (contentH <= maxH) {
+    /* short list: grow with content, no inner scrollbar */
+    s.style.height = Math.ceil(contentH) + "px";
+    s.style.maxHeight = "";
+  } else {
+    /* long list: lock to 15 visible rows and scroll inside */
+    s.style.height = Math.ceil(maxH) + "px";
+    s.style.maxHeight = Math.ceil(maxH) + "px";
+  }
 }
 addEventListener("resize", fitTable);
 
@@ -1648,7 +1696,7 @@ $("imgCopy").addEventListener("click", async () => {
 });
 
 /* =========================================================
-   HERO EXTRAS: shift clock, parallax, drifting embers
+   HERO EXTRAS: parallax, mining scene motion, drifting embers
    ========================================================= */
 (function hero() {
   const heroEl = $("hero"), scene = $("scene");
@@ -1665,6 +1713,80 @@ $("imgCopy").addEventListener("click", async () => {
     scene.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 2 - 1).toFixed(3));
   });
   heroEl.addEventListener("mouseleave", () => scene.style.setProperty("--mx", 0));
+
+  /* --- mining scene elements (arm, bucket, truck, hopper, rake) --- */
+  const arm = scene.querySelector(".arm");
+  const bucket = scene.querySelector(".bucket");
+  const truck = scene.querySelector(".truck");
+  const heap = scene.querySelector(".heap");
+  const lvl = scene.querySelector(".lvl");
+  const rk = scene.querySelector(".rk");
+  const lpNodes = [...scene.querySelectorAll(".lp")];
+  /* place the floating coal lumps near the chute / wagon area */
+  const lpHome = [
+    [780, 255], [800, 248], [820, 260], [760, 262],
+    [790, 270], [810, 252], [770, 245], [830, 268]
+  ];
+  lpNodes.forEach((n, i) => {
+    const [x, y] = lpHome[i] || [800, 260];
+    n.setAttribute("cx", x);
+    n.setAttribute("cy", y);
+  });
+
+  const easeInOut = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function sceneFrame(t) {
+    /* cycle lengths in seconds */
+    const Tarm = 6.5, Ttruck = 9, Trake = 16, Tlvl = 7;
+    const ta = (t / 1000) % Tarm / Tarm;          /* 0..1 arm cycle */
+    const tt = (t / 1000) % Ttruck / Ttruck;
+    const tr = (t / 1000) % Trake / Trake;
+    const tl = (t / 1000) % Tlvl / Tlvl;
+
+    /* arm: swing from -14° (up) to +30° (down over wagon) */
+    let armDeg;
+    if (ta < .38) armDeg = -14 + 44 * easeInOut(ta / .38);       /* swing down */
+    else if (ta < .55) armDeg = 30;                               /* hold */
+    else armDeg = 30 - 44 * easeInOut((ta - .55) / .45);          /* swing up */
+
+    if (arm) arm.setAttribute("transform", `rotate(${armDeg.toFixed(2)} 140 240)`);
+
+    /* bucket: tip while arm is low */
+    let bktDeg = 0;
+    if (ta > .32 && ta < .58) {
+      const p = (ta - .32) / .26;
+      bktDeg = p < .5 ? 70 * easeInOut(p * 2) : 70 * (1 - easeInOut((p - .5) * 2));
+    }
+    if (bucket) bucket.setAttribute("transform", `rotate(${bktDeg.toFixed(2)} 140 142)`);
+
+    /* truck: slow roll + slight bounce of the bed */
+    const truckX = 12 * Math.sin(tt * Math.PI * 2);
+    if (truck) truck.setAttribute("transform", `translate(${truckX.toFixed(2)} 0)`);
+
+    /* coal heap in truck bed shrinks when dumping (scale around bed floor) */
+    if (heap) {
+      const scale = (ta > .35 && ta < .55)
+        ? 0.4 + 0.6 * Math.min(1, Math.abs(ta - .45) / .08)
+        : 1;
+      /* path sits roughly at y=118–138; scale toward the floor (y≈138) */
+      heap.setAttribute("transform", `translate(0 138) scale(1 ${scale.toFixed(3)}) translate(0 -138)`);
+    }
+
+    /* hopper level rises and drops as wagons fill */
+    if (lvl) {
+      const fill = tl < .45 ? easeInOut(tl / .45) : 1 - easeInOut((tl - .45) / .55);
+      const h = 6 + fill * 32;
+      lvl.setAttribute("height", h.toFixed(1));
+      lvl.setAttribute("y", (164 - h).toFixed(1));
+    }
+
+    /* rake of wagons slides slowly under the chute */
+    if (rk) {
+      const rx = - (tr * 240);
+      rk.setAttribute("transform", `translate(${rx.toFixed(1)} 0)`);
+    }
+  }
 
   const cv = $("fx"), ctx = cv.getContext("2d");
   let W = 0, H = 0, ps = [];
@@ -1683,7 +1805,8 @@ $("imgCopy").addEventListener("click", async () => {
       ph: Math.random() * 6.28, a: .25 + Math.random() * .6, g: Math.random()
     };
   }
-  function frame() {
+  function frame(t) {
+    sceneFrame(t || performance.now());
     ctx.clearRect(0, 0, W, H);
     const light = document.documentElement.dataset.theme === "light";
     for (const p of ps) {
