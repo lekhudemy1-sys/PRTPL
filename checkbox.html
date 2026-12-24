@@ -94,7 +94,7 @@ select.Error{color:var(--bad)}
     <div class="kpi" style="--c:var(--amber)">Not posted<b id="kNot">0</b></div>
     <div class="kpi" style="--c:#1f9e9e">Correct<b id="kCorrect">0</b></div>
     <div class="kpi" style="--c:#d6453a">Errors found<b id="kErrors">0</b></div>
-    <div class="kpi" style="--c:#8a63c9">Accuracy<b id="kAcc">0</b></div>
+    <div class="kpi" style="--c:#8a63c9">Accuracy pending<b id="kAcc">0</b></div>
   </div>
   <h2>Pending</h2>
   <div id="pending" class="empty" data-empty="Nothing pending."></div>
@@ -237,8 +237,7 @@ function update(){
   const f = total ? (posted + good) / (2 * total) : 0, all = total > 0 && count(ok) === total;
   $("kTotal").textContent = total; $("kPosted").textContent = posted; $("kNot").textContent = total - posted;
   $("kCorrect").textContent = good; $("kErrors").textContent = wrong;
-  $("kAcc").textContent = good + wrong ? Math.round(good / (good + wrong) * 100) + "%" : "Pending";
-  $("kAcc").style.fontSize = good + wrong ? "" : "1.1rem";
+  $("kAcc").textContent = total - good - wrong;
   if (f !== lastF) { const road = $("road"); road.classList.remove("moving"); void road.offsetWidth; road.classList.add("moving"); }
   lastF = f;
   $("truck").style.left = `calc(8px + (100% - 146px) * ${f})`;
