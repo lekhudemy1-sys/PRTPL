@@ -955,6 +955,8 @@ function gcvCell(party,which){return gcvCellRecs(partyRecs(party),party,which)}
 
 /* quality / shortage penalty cells: '—' where the party has no such calculation */
 function qsVal(p,k){var q=(S.qs||{})[p];return q?q[k]:null}
+/* total of one penalty kind across parties, as a positive penalty amount */
+function qsSum(k){var s=0;Object.keys(S.qs||{}).forEach(function(p){var v=qsVal(p,k);if(v!=null)s-=v});return s}
 /* per MT cells for the quality and shortage penalties, same sign as the penalty columns */
 function qsPm(p,k,rr){var v=qsVal(p,k);if(v==null)return '<td class="muted">—</td>';return '<td>'+(rr>0?fN(-v/rr,2):'—')+'</td>'}
 function qsPmTot(k,rr){var s=0,any=false;Object.keys(S.qs||{}).forEach(function(p){var v=qsVal(p,k);if(v!=null){s-=v;any=true}});if(!any)return '<td class="muted">—</td>';return '<td>'+(rr>0?fN(s/rr,2):'—')+'</td>'}
@@ -983,6 +985,8 @@ function renderHome(G,parties,days){
     kpi('Underload penalty',fRi(G.up),'Shortfall charges','#ea580c')+
     kpi('Overload penalty',fRi(G.op),'Excess-load charges','#0891b2')+
     kpi('ENCH penalty',fRi(G.en),'ENCH charges','#7c3aed')+
+    kpi('Quality penalty',fRi(qsSum('quality')),'GCV reco, all parties','#0d9488')+
+    kpi('Shortage penalty',fRi(qsSum('shortage')),'Shortage and quantity reco','#be123c')+
     kpi('Rakes loaded',fN(G.rakes,0),fN(G.rr,0)+' MT RR qty','#4338ca')+
     '</div>';
 
