@@ -2949,5 +2949,158 @@ async function runDailySync(manual = false) {
 }
 
 </script>
+<script>
+/* Shortage penalty add-on. Load it after the dashboard's main script, just before </body>. */
+(() => {
+  let CFG = { tol: 0.4, basis: 'rake' };
+
+  const parse = (t, d) => { try { return JSON.parse(t) || d; } catch (e) { return d; } };
+  const landedFor = p => parse((SETTINGS_BY_PERIOD[p] || {}).landed, {});
+
+  // One group per siding. Only rakes having BOTH RR weight and received weight count.
+  function shortage(recs, period, landed) {
+    const w = monthInfo(period), map = {};
+    recs.filter(r => r.date >= w.start && r.date <= w.end && num(r.rr_wt) > 0 && isNum(r.recv_wt))
+      .forEach(r => (map[up(r.siding) || '-'] = map[up(r.siding) || '-'] || []).push(r));
+    return Object.keys(map).sort().map(code => {
+      const list = map[code], rr = sumField(list, 'rr_wt'), recv = sumField(list, 'recv_wt');
+      // The siding's total shortage % is compared with the allowed %
+      const units = [{ rr, recv, cost: isNum(landed[code]) ? +landed[code] : wAvg(list, 'landed_cost', 'rr_wt') || null }];
+      let mt = 0, amt = 0, noCost = false;
+      units.forEach(u => {
+        const pct = (u.rr - u.recv) * 100 / u.rr;
+        const x = Math.max(0, pct - CFG.tol) * u.rr / 100;   // MT: (RR - Recv) - RR x allowed %
+        mt += x;
+        if (x > 0) { if (u.cost == null) noCost = true; else amt += x * u.cost; }
+      });
+      return { code, rakes: list.length, rr, recv, pct: (rr - recv) * 100 / rr, mt, amt, noCost };
+    });
+  }
+
+  const baseSettings = settingsFor;
+  settingsFor = p => Object.assign(baseSettings(p), { landed: landedFor(p) });
+
+  const baseLoad = loadValues;
+  loadValues = async periods => {
+    await baseLoad(periods);
+    const rows = unwrap(await db.from(VAL).select('field_value').eq('period_key', 'global').eq('field_key', 'shortage'));
+    if (rows.length) CFG = Object.assign(CFG, parse(rows[0].field_value, {}));
+  };
+
+  const baseCompute = computeMonth;
+  computeMonth = args => {
+    const o = baseCompute(args), ovr = args.ovr || (() => undefined);
+    const rows = shortage(args.recs || [], args.period, (args.settings || {}).landed || {});
+    const manual = ovr('b-short');
+    o.shortPen = manual !== undefined ? -manual : sumField(rows, 'amt');
+    o.shortNoCost = rows.filter(r => r.noCost).map(r => r.code);
+    const rrBase = sumField(rows, 'rr');
+    o.perMt.short = rrBase ? -o.shortPen / rrBase : 0;
+    o.perMt.total += o.perMt.short;
+    if (ovr('b-total') === undefined) o.totalBill -= o.shortPen;
+    if (ovr('b-exp') === undefined) o.expBill = o.daysPassed ? o.totalBill / o.daysPassed * o.dim : 0;
+    return o;
+  };
+
+  // Row in Particulars, plus manual override support
+  $('b-pen').closest('.metric-row').insertAdjacentHTML('afterend',
+    '<div class="metric-row"><span class="metric-label">Shortage Penalty</span><div class="pair">' +
+    '<input class="metric-value" id="b-short" readonly><input class="metric-value" id="b-short-mt" readonly></div></div>');
+  [['b-short', 'Billing: Shortage Penalty (₹)'], ['b-short-mt', 'Billing: Shortage Penalty (₹/MT)']]
+    .forEach(f => { OVR_FIELDS.push(f); OVR_LABEL[f[0]] = f[1]; });
+
+  const baseRender = renderDashboard;
+  renderDashboard = (o, trend) => {
+    baseRender(o, trend);
+    // Shortage / Excess: red for shortage (positive), green otherwise
+    [['s-pct', o.shortPct], ['s-mt', o.shortMt]].forEach(([id, v]) => {
+      const short = (getOverride(o.period, id) ?? v) > 0;
+      $(id).classList.toggle('neg', short);
+      $(id).classList.toggle('pos', !short);
+    });
+    putVal('b-short', -o.shortPen, fInt);
+    putVal('b-short-mt', o.perMt.short, f2);
+    if (o.shortNoCost.length) $('b-short').title = 'Landed cost missing for: ' + o.shortNoCost.join(', ');
+    // Deduction column = railway penalty + shortage penalty
+    [...$('trendBody').rows].forEach((tr, i) => {
+      const d = -(trend[i].penTotal + trend[i].shortPen);
+      tr.cells[4].textContent = fInt(d);
+      tr.cells[4].className = d < 0 ? 'neg' : '';
+    });
+    setPeriodLabel();
+  };
+
+  // Settings panel on the Formulas page
+  $('view-formulas').querySelector('.panel').insertAdjacentHTML('beforebegin', `
+    <div class="panel">
+      <h2><i class="fas fa-weight-scale"></i> Shortage Penalty</h2>
+      <p class="muted">Shortage % = (RR − Received) × 100 ÷ RR, only for rakes with received weight.
+        Penalty = ((RR − Received) − RR × allowed %) × landed cost.</p>
+      <div class="toolbar" style="margin-top:.8rem">
+        <label class="muted">Month <input type="month" id="spMonth" class="field" style="width:170px"></label>
+        <label class="muted">Allowed % <input type="number" step="0.01" min="0" id="spTol" class="field" style="width:100px"></label>
+        <button class="btn-soft" id="spCopy">Copy last month's costs</button>
+        <button class="btn-go" id="spSave">Save shortage settings</button>
+      </div>
+      <div class="tbl-wrap"><table class="tbl" id="spTbl"></table></div>
+    </div>`);
+
+  let recs = [];
+  async function load() {
+    const p = $('spMonth').value || PERIOD, w = monthInfo(p);
+    try {
+      await loadValues([p]);
+      recs = await fetchAll(TBL, q => q.gte('date', w.start).lte('date', w.end));
+      $('spTol').value = CFG.tol;
+      draw(landedFor(p));
+    } catch (e) { toast('Could not load shortage data: ' + e.message, true); }
+  }
+  function draw(landed) {
+    const p = $('spMonth').value || PERIOD, w = monthInfo(p);
+    const calc = Object.fromEntries(shortage(recs, p, landed).map(r => [r.code, r]));
+    const codes = [...new Set(recs.filter(r => r.date >= w.start && r.date <= w.end).map(r => up(r.siding)))]
+      .filter(c => c && c !== 'PENDING').sort();
+    $('spTbl').innerHTML = '<thead><tr><th>Siding</th><th>Rakes with receipt</th><th>RR MT</th><th>Received MT</th><th>Shortage %</th><th>Excess MT</th><th>Landed cost ₹/MT</th><th>Penalty ₹</th></tr></thead><tbody>' +
+      (codes.map(c => {
+        const r = calc[c] || { rakes: 0, rr: 0, recv: 0, pct: 0, mt: 0, amt: 0 };
+        return `<tr><td>${esc(c)}</td><td>${r.rakes}</td><td>${f2(r.rr)}</td><td>${f2(r.recv)}</td><td>${fPct(r.pct)}</td><td>${f2(r.mt)}</td>
+          <td><input type="number" step="0.01" min="0" data-sp="${esc(c)}" value="${esc(landed[c] ?? '')}"></td>
+          <td>${r.noCost ? 'Enter landed cost' : fInt(r.amt)}</td></tr>`;
+      }).join('') || '<tr><td class="empty" colspan="8">No rakes in this month.</td></tr>') + '</tbody>';
+  }
+  const typed = () => Object.fromEntries([...document.querySelectorAll('[data-sp]')]
+    .filter(i => i.value !== '').map(i => [i.dataset.sp, Number(i.value)]));
+
+  $('spMonth').addEventListener('change', load);
+  $('spCopy').addEventListener('click', async () => {
+    const prev = shiftMonth($('spMonth').value || PERIOD, -1);
+    await loadValues([prev]);
+    const old = landedFor(prev);
+    if (!Object.keys(old).length) { toast('No costs saved for last month', true); return; }
+    draw(Object.assign({}, old, typed()));
+    toast('Copied. Press Save to keep them.');
+  });
+  $('spSave').addEventListener('click', async () => {
+    const p = $('spMonth').value || PERIOD, landed = typed();
+    const cfg = { tol: $('spTol').value === '' ? 0.4 : Number($('spTol').value) };
+    const { error } = await db.from(VAL).upsert([
+      { period_key: 'global', field_key: 'shortage', field_value: JSON.stringify(cfg), sort_order: 0 },
+      { period_key: p, field_key: 'landed', field_value: JSON.stringify(landed), sort_order: 0 }
+    ], { onConflict: 'period_key,field_key' });
+    if (error) { toast('Save failed: ' + error.message, true); return; }
+    CFG = cfg;
+    (SETTINGS_BY_PERIOD[p] = SETTINGS_BY_PERIOD[p] || {}).landed = JSON.stringify(landed);
+    draw(landed);
+    toast('Shortage settings saved');
+  });
+
+  const baseFormulas = renderFormulas;
+  renderFormulas = () => {
+    baseFormulas();
+    if (!$('spMonth').value) $('spMonth').value = PERIOD;
+    load();
+  };
+})();
+</script>
 </body>
 </html>
