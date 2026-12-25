@@ -66,7 +66,7 @@ body::after{width:620px;height:620px;right:-180px;bottom:-200px;background:radia
 }
 @keyframes drift1{to{transform:translate(160px,120px) scale(1.15)}}
 @keyframes drift2{to{transform:translate(-140px,-110px) scale(.9)}}
-.wrap{max-width:1380px;margin:0 auto;padding:22px 20px 40px;position:relative}
+.wrap{max-width:1720px;margin:0 auto;padding:22px 20px 40px;position:relative}
 
 /* ---------- header (deep navy, animated) ---------- */
 .board{
@@ -253,7 +253,7 @@ body::after{width:620px;height:620px;right:-180px;bottom:-200px;background:radia
   position:relative;overflow:hidden;isolation:isolate;
   background:linear-gradient(170deg,rgba(255,255,255,.92),rgba(243,247,253,.9));
   border:1px solid rgba(255,255,255,.9);border-radius:var(--radius);padding:20px;margin-bottom:18px;
-  box-shadow:var(--shadow);overflow-x:auto;animation:rise .6s var(--ease) both;
+  box-shadow:var(--shadow);overflow-x:hidden;animation:rise .6s var(--ease) both;
 }
 .panel::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .4s;
@@ -267,7 +267,9 @@ body::after{width:620px;height:620px;right:-180px;bottom:-200px;background:radia
   display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;box-shadow:0 8px 18px -8px rgba(67,56,202,.8);
 }
 .panel .hint{color:var(--muted);font-size:12.5px;margin:0;max-width:740px}
-table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:720px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:0}
+#tblSummary th,#tblSummary td{padding-left:7px;padding-right:7px}
+#tblSummary td{font-size:12px}
 th{
   background:rgba(226,233,244,.85);color:var(--muted);text-transform:uppercase;font-size:10.5px;font-weight:700;letter-spacing:.7px;
   padding:11px 10px;text-align:right;white-space:nowrap;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);
@@ -421,7 +423,7 @@ var ORDER=['NALCO','GUJRAT POWER','JHABUA','BALCO','HZL'];
 var EXTRA_PCT={HZL:5};
 var COL={'NALCO':'#db2777','GUJRAT POWER':'#ea580c','JHABUA':'#0891b2','BALCO':'#4338ca','HZL':'#65a30d'};
 var SERIES=[{k:'up',n:'Underload',c:'var(--under)'},{k:'op',n:'Overload',c:'var(--over)'},{k:'en',n:'ENCH',c:'var(--ench)'}];
-var KPI_ICON={'Total penalty':'fa-indian-rupee-sign','Underload penalty':'fa-arrow-trend-down','Overload penalty':'fa-arrow-trend-up','ENCH penalty':'fa-bolt','Rakes loaded':'fa-train','Pending receive':'fa-hourglass-half','Pending recv':'fa-hourglass-half','Recv qty':'fa-box-open','Penalty / MT':'fa-scale-balanced','Rakes':'fa-train','Underload':'fa-arrow-trend-down','Overload':'fa-arrow-trend-up'};
+var KPI_ICON={'Quantity':'fa-box-open','Shortage':'fa-arrow-trend-down','Excess':'fa-arrow-trend-up','Total penalty':'fa-indian-rupee-sign','Underload penalty':'fa-arrow-trend-down','Overload penalty':'fa-arrow-trend-up','ENCH penalty':'fa-bolt','Rakes loaded':'fa-train','Pending receive':'fa-hourglass-half','Pending recv':'fa-hourglass-half','Recv qty':'fa-box-open','Penalty / MT':'fa-scale-balanced','Rakes':'fa-train','Underload':'fa-arrow-trend-down','Overload':'fa-arrow-trend-up'};
 var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var PLANT_COLS=['party','plant','power_plant','plant_name','consignee','destination','dest','to_plant'];
 
@@ -665,6 +667,123 @@ function rakeMismatches(){
 function updateRakeCheck(){var mm=rakeMismatches(),b=$('#rakeCheck');S.rakeIssues=mm||[];var dts={};S.rakeIssues.forEach(function(x){dts[x.date]=1});var n=Object.keys(dts).length;b.classList.toggle('has-issues',n>0);b.style.display=n?'inline-flex':'none';b.innerHTML='<i class="fas fa-triangle-exclamation"></i> Rake Check ('+n+(n===1?' date':' dates')+')';if(!n)$('#rakeCheckOverlay').classList.remove('on')}
 function openRakeCheck(){var rows=S.rakeIssues||[],h='';if(!rows.length){h='<p>No differences found.</p>'}else{h='<p>Summary rake totals and Daily Rake Loading totals differ for these date/party combinations.</p><table class="chk-table"><thead><tr><th>Date</th><th>Party</th><th>Summary rakes</th><th>Daily Loading rakes</th><th>Difference</th></tr></thead><tbody>';rows.forEach(function(x){h+='<tr><td>'+esc(x.date)+'</td><td>'+esc(x.party)+'</td><td>'+x.summary+'</td><td>'+(x.none?'No entry':x.daily)+'</td><td class="chk-diff">'+(x.diff>0?'+':'')+x.diff+'</td></tr>'});h+='</tbody></table>'}$('#rakeCheckBody').innerHTML=h;$('#rakeCheckOverlay').classList.add('on')}
 
+/* ============ QUALITY AND SHORTAGE PENALTY ============
+   Same formulas as each party dashboard, applied to the rakes in the selected dates.
+   Quality = GCV reco. GUJRAT POWER and HZL: saved bonus/penalty per rake (net).
+     NALCO: grade slippage per rake x GCV base rate, slippage tiers from the NALCO formulas.
+     JHABUA: per area and month, (loading-end GCV - plant-end GCV - 200) -> 20% per 100, max 75%, x rate per MT x RR weight.
+   Shortage: NALCO = -(service charges x shortage tier %), HZL = shortage-band rate x received weight.
+     GUJRAT POWER, JHABUA and BALCO have no shortage penalty. BALCO has no quality calculation in its dashboard.
+   NALCO rates are read per contract and HZL / JHABUA rates per quarter (their dashboard cycles). */
+var QS_CONTRACTS=[{key:'C-2026-10-10',start:'2026-10-10',end:'2026-12-18'},{key:'C-2026-12-19',start:'2026-12-19',end:'2027-01-18'}];
+var QS_NALCO_AREAS=['TALCHER','IB','CKP'],QS_NALCO_SVC_DEF=92.8,QS_NALCO_GCVBASE_DEF=30;
+var QS_NALCO_FORM_DEF={shortTiers:[[2.2,100],[2,75],[1.5,50],[1,25]],gcvSlip:[2,-5,-40,-60],gcvSlipAbove:-100};
+var QS_GRADE=[[7000,1],[6700,2],[6400,3],[6100,4],[5800,5],[5500,6],[5200,7],[4900,8],[4600,9],[4300,10],[4000,11],[3700,12],[3400,13],[3100,14],[2800,15],[2500,16],[2200,17]];
+var QS_HZL_BANDS_DEF=[[null,0.05,5],[0.05,0.3,0],[0.3,0.5,-1],[0.5,1,-2],[1,1.5,-3]],QS_HZL_ABOVE_DEF=-4;
+var QS_PJ_AREAS=['SECL','MCL','CCL','NCL'],QS_PJ_MCLN=['IB','CKP'],QS_PJ_MULT_DEF=4.73;
+
+function qsNum(v){var x=parseFloat(v);return isNaN(x)?0:x}
+function qsIsNum(v){return v!==null&&v!==undefined&&v!==''&&!isNaN(Number(v))}
+function qsPad(n){return n<10?'0'+n:''+n}
+/* HZL quarter key: Apr, Jul, Oct, Jan (the dashboard's period key) */
+function qsCycleHzl(d){var m=+d.slice(5,7),s=m>=10?10:m>=7?7:m>=4?4:1;return d.slice(0,4)+'-'+qsPad(s)}
+function qsContract(d){for(var i=0;i<QS_CONTRACTS.length;i++){var c=QS_CONTRACTS[i];if(d>=c.start&&d<=c.end)return c.key}return null}
+function qsGrade(g){if(!(g>0))return null;for(var i=0;i<QS_GRADE.length;i++){if(g>QS_GRADE[i][0])return QS_GRADE[i][1]}return null}
+/* PJPB area: IB and CKP belong to MCL (same as the PJPB dashboard) */
+function qsPjArea(r){var a=uc(r.area),x=uc(r.source);if(a==='MCL'||QS_PJ_MCLN.indexOf(a)>=0)return 'MCL';if(QS_PJ_AREAS.indexOf(a)<0&&QS_PJ_MCLN.indexOf(x)>=0)return 'MCL';return a}
+
+/* GUJRAT billing cycle: 4th of the month to 3rd of the next month (keyed by the starting month) */
+function qsShiftMonth(k,n){var p=k.split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1));return d.getUTCFullYear()+'-'+qsPad(d.getUTCMonth()+1)}
+function qsGCycle(d){var k=d.slice(0,7);return +d.slice(8,10)>=4?k:qsShiftMonth(k,-1)}
+
+function qsCompute(gj,hz,nl,pjRaw,nalcoVals,hzlVals,gTargets,gVals,gExt,from,to){
+  var out={},nv={},hv={};
+  (nalcoVals||[]).forEach(function(r){(nv[r.period_key]=nv[r.period_key]||{})[r.field_key]=r.field_value});
+  (hzlVals||[]).forEach(function(r){(hv[r.period_key]=hv[r.period_key]||{})[r.field_key]=r.field_value});
+
+  /* GUJRAT POWER: quality = saved GCV bonus/penalty per rake, net.
+     Shortage column = Quantity Reco, as the dashboard: per cycle, GETS and TPHS each get
+     RR weight x (quantity rate x materialisation tier %) / 100, where materialisation = loaded / target x 100
+     (targets summed over SECL, WCL, MCL). Loaded counts rakes of the cycle up to the report date and the To date. */
+  var gF={matTop:2,matTiers:[[85,0],[80,-5],[75,-7.5],[70,-10],[65,-20]],matBelow:-40},gSet={},gTg={};
+  (gVals||[]).forEach(function(r){
+    if(r.period_key==='global'){if(r.field_key==='formulas'){try{var j=JSON.parse(r.field_value)||{};
+      if(qsIsNum(j.matTop))gF.matTop=Number(j.matTop);if(qsIsNum(j.matBelow))gF.matBelow=Number(j.matBelow);
+      if(Array.isArray(j.matTiers)&&j.matTiers.length)gF.matTiers=j.matTiers.map(function(t){return [Number(t[0]),Number(t[1])]})}catch(e){}}}
+    else{(gSet[r.period_key]=gSet[r.period_key]||{})[r.field_key]=r.field_value}
+  });
+  (gTargets||[]).forEach(function(t){var c=String(t.period||''),p=uc(t.party),a=uc(t.area);(gTg[c]=gTg[c]||{});(gTg[c][p]=gTg[c][p]||{})[a]=qsNum(t.qtr_target)});
+  var gMat=function(m){if(m>100)return gF.matTop;for(var i=0;i<gF.matTiers.length;i++){if(m>=gF.matTiers[i][0])return gF.matTiers[i][1]}return gF.matBelow};
+  var gAreas=['SECL','WCL','MCL'],gParties=['GETS','TPHS'];
+  var gByCyc={};(gj||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(!d)return;(gByCyc[qsGCycle(d)]=gByCyc[qsGCycle(d)]||[]).push(r)});
+  var gQty=0;
+  Object.keys(gByCyc).forEach(function(c){
+    var st=gSet[c]||{},rate=qsIsNum(st.qtyRate)?Number(st.qtyRate):30,cycEnd=qsShiftMonth(c,1)+'-03';
+    var rep=(st.reportDate&&st.reportDate>=c+'-04'&&st.reportDate<=cycEnd)?st.reportDate:cycEnd;
+    if(to&&to<rep)rep=to;
+    gParties.forEach(function(p){
+      var target=0,loaded=0;
+      gAreas.forEach(function(a){target+=(((gTg[c]||{})[p])||{})[a]||0});
+      (gExt||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(d&&d<=rep&&qsGCycle(d)===c&&uc(r.dstn)===p&&gAreas.indexOf(uc(r.area))>=0)loaded++});
+      var pct=target>0?gMat(loaded/target*100):0,qty=0;
+      gByCyc[c].forEach(function(r){if(uc(r.dstn)===p)qty+=qsNum(r.rr_wt)});
+      gQty+=qty*rate*pct/100;
+    });
+  });
+  var gq=0;(gj||[]).forEach(function(r){gq+=qsNum(r.bonus_penalty_rs)});
+  out['GUJRAT POWER']={quality:gq,shortage:gQty};
+
+  /* HZL: quality = saved bonus_penalty per rake, net. Shortage = shortage-band rate x received weight, per quarter. */
+  var bands=QS_HZL_BANDS_DEF,above=QS_HZL_ABOVE_DEF;
+  if(hv.global&&hv.global.f_bands){try{var b=JSON.parse(hv.global.f_bands);if(Array.isArray(b)&&b.length&&b.every(function(x){return x.length>=3})){bands=b.map(function(x){return [x[0]==null?null:Number(x[0]),Number(x[1]),Number(x[2])]})}}catch(e){}}
+  if(hv.global&&qsIsNum(hv.global.f_above_rate))above=Number(hv.global.f_above_rate);
+  var hzlRate=function(s){for(var i=0;i<bands.length;i++){var lo=bands[i][0],hi=bands[i][1];if((lo==null||s>lo)&&s<=hi)return bands[i][2]}return above};
+  var hG={};(hz||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(!d)return;(hG[qsCycleHzl(d)]=hG[qsCycleHzl(d)]||[]).push(r)});
+  var hq=0,hs=0;
+  Object.keys(hG).forEach(function(k){var rr=0,rv=0;hG[k].forEach(function(r){rr+=qsNum(r.rr_wt);rv+=qsNum(r.recv_wt);hq+=qsNum(r.bonus_penalty)});
+    var norm=rr?(rv-rr)/rr*100:0;hs+=hzlRate(norm)*rv});
+  out['HZL']={quality:hq,shortage:hs};
+
+  /* NALCO: settings per contract, formulas global */
+  var F={shortTiers:QS_NALCO_FORM_DEF.shortTiers,gcvSlip:QS_NALCO_FORM_DEF.gcvSlip,gcvSlipAbove:QS_NALCO_FORM_DEF.gcvSlipAbove};
+  if(nv.global&&nv.global.formulas){try{var j=JSON.parse(nv.global.formulas);if(j){
+    if(Array.isArray(j.shortTiers)&&j.shortTiers.length)F.shortTiers=j.shortTiers.map(function(t){return [Number(t[0]),Number(t[1])]});
+    if(Array.isArray(j.gcvSlip)&&j.gcvSlip.length)F.gcvSlip=j.gcvSlip.map(Number);
+    if(qsIsNum(j.gcvSlipAbove))F.gcvSlipAbove=Number(j.gcvSlipAbove)}}catch(e){}}
+  var slipPct=function(s){if(s==null||s<0)return 0;if(s>3)return F.gcvSlipAbove;return F.gcvSlip[s]!=null?F.gcvSlip[s]:0};
+  var shortPct=function(s){if(!(s>0))return 0;for(var i=0;i<F.shortTiers.length;i++){if(s>F.shortTiers[i][0])return F.shortTiers[i][1]}return 0};
+  var nset=function(k){var s=nv[k]||{},o={gcvBase:QS_NALCO_GCVBASE_DEF,svc:{}};
+    if(qsIsNum(s.gcvBase))o.gcvBase=Number(s.gcvBase);
+    QS_NALCO_AREAS.forEach(function(a){o.svc[a]=qsIsNum(s['svc'+a])?Number(s['svc'+a]):QS_NALCO_SVC_DEF});return o};
+  var nG={};(nl||[]).forEach(function(r){var k=qsContract(String(r.date||'').slice(0,10));if(!k)return;(nG[k]=nG[k]||[]).push(r)});
+  var nq=0,ns=0;
+  Object.keys(nG).forEach(function(k){
+    var S2=nset(k),rs=nG[k];
+    rs.forEach(function(r){var l=qsGrade(qsNum(r.loading_gcv)),u=qsGrade(qsNum(r.unloading_gcv));if(l==null||u==null)return;var slip=u-l;if(slip<0)return;nq+=qsNum(r.rr_wt)*S2.gcvBase*slipPct(slip)/100});
+    var svcAll=0;QS_NALCO_AREAS.forEach(function(a){var rr=0;rs.forEach(function(r){if(uc(r.area)===a)rr+=qsNum(r.rr_wt)});svcAll+=rr*S2.svc[a]});
+    var rrR=0,rv=0;rs.forEach(function(r){if(qsNum(r.recv_wt)>0){rrR+=qsNum(r.rr_wt);rv+=qsNum(r.recv_wt)}});
+    var shRaw=rrR?(rv-rrR)*100/rrR:0;
+    ns+=-svcAll*shortPct(-shRaw)/100;
+  });
+  out['NALCO']={quality:nq,shortage:ns};
+
+  /* JHABUA: quality = GCV penalty per area and month (PJPB GCV rule). No shortage penalty. */
+  var mult=QS_PJ_MULT_DEF;
+  if(hv['pjpb:global']&&qsNum(hv['pjpb:global'].svcMult))mult=qsNum(hv['pjpb:global'].svcMult);
+  var pG={};(pjRaw||[]).forEach(function(r){var a=qsPjArea(r);if(QS_PJ_AREAS.indexOf(a)<0)return;var m=String(r.loading_date||'').slice(0,7);if(!m)return;(pG[a+'|'+m]=pG[a+'|'+m]||[]).push(r)});
+  var jq=0;
+  Object.keys(pG).forEach(function(k){var R=pG[k],dl=0,Lw=0,dp=0,Pw=0,rrw=0;
+    R.forEach(function(r){rrw+=qsNum(r.rr_weight);if(r.loading_end_gcv!=null){dl+=qsNum(r.rr_weight);Lw+=qsNum(r.loading_end_gcv)*qsNum(r.rr_weight)}if(r.plant_end_gcv!=null){dp+=qsNum(r.rr_weight);Pw+=qsNum(r.plant_end_gcv)*qsNum(r.rr_weight)}});
+    Lw=dl?Lw/dl:0;Pw=dp?Pw/dp:0;
+    var D=dl&&dp?Lw-Pw:0,pct=Math.min(Math.max(0,D-200)/100*0.2,0.75),rate=-pct*mult;
+    jq+=rate*rrw});
+  out['JHABUA']={quality:jq,shortage:null};
+
+  /* BALCO: no quality or shortage calculation in its dashboard */
+  out['BALCO']={quality:null,shortage:null};
+  return out;
+}
+
 function load(){
   var from=$('#from').value,to=$('#to').value;
   if(!from||!to||from>to){setStatus('Pick a valid date range','err');return}
@@ -693,12 +812,24 @@ function load(){
       return r.filter(function(x){return String(x.rr_number==null?'':x.rr_number).trim()!==''})
         .map(function(x){return {date:x.rake_date,rr_wt:x.rr_weight,recv_wt:x.received_wt,rr_no:x.rr_number,_raw:x}});
     }).catch(fail('BALCO MIS')),
-    sel(DSB,DKEY,'amm_daily_entries',q('report_date')+'&order=report_date.asc').catch(function(e){warn.push('Daily Rake Loading: '+e.message);return null})
+    sel(DSB,DKEY,'amm_daily_entries',q('report_date')+'&order=report_date.asc').catch(function(e){warn.push('Daily Rake Loading: '+e.message);return null}),
+    /* HZL formulas (global) and PJPB multiplier, from the HZL settings table */
+    sel(SB,KEY,'hzl_dashboard_values','select=period_key,field_key,field_value&period_key=in.(global,pjpb%3Aglobal)').catch(fail('Settings (HZL, JHABUA)')),
+    /* NALCO contract rates and formulas */
+    sel(NSB,NKEY,'nalco_dashboard_values','select=period_key,field_key,field_value&order=period_key.asc').catch(fail('Settings (NALCO)')),
+    /* JHABUA GCV inputs for the selected dates */
+    sel(SB,KEY,'pjpb_mis_rows','select=area,source,loading_date,rr_weight,loading_end_gcv,plant_end_gcv&loading_date=gte.'+from+'&loading_date=lte.'+to+'&order=loading_date.asc').catch(fail('PJPB GCV')),
+    /* GUJRAT quantity reco: targets, cycle settings and formulas */
+    sel(SB,KEY,'gujarat_rake_targets','select=period,party,area,qtr_target&order=period.asc').catch(fail('Gujarat targets')),
+    sel(SB,KEY,'gujarat_dashboard_values','select=period_key,field_key,field_value&field_key=in.(qtyRate,reportDate,formulas)&order=period_key.asc').catch(fail('Settings (Gujarat)')),
+    /* GUJRAT rakes for the whole billing cycles that the selected dates touch (loaded counts need the full cycle) */
+    sel(SB,KEY,'gujarat_rake_records','select=date,dstn,area&date=gte.'+qsGCycle(from)+'-04&date=lte.'+qsShiftMonth(qsGCycle(to),1)+'-03&order=date.asc').catch(fail('Gujarat cycle rakes'))
   ]).then(function(res){
     if(myId!==S.loadId)return;   /* a newer request has replaced this one */
     var ovMap={};res[4].forEach(function(o){ovMap[o.id]=o});
     S.groups=buildGroups(res[0],res[1],res[2],res[3],ovMap,res[5],res[6]);
     S.daily=res[7];updateRakeCheck();
+    try{S.qs=qsCompute(res[1],res[2],res[3],res[10],res[9],res[8],res[11],res[12],res[13],from,to)}catch(e){S.qs={};warn.push('Quality and shortage penalty: '+e.message)}
     S.warn=warn;
     setStatus(warn.length?'Loaded with warnings':'Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),warn.length?'err':'ok');
     render();
@@ -810,6 +941,15 @@ function partyRecs(party){
 }
 function gcvCell(party,which){return gcvCellRecs(partyRecs(party),party,which)}
 
+/* quality / shortage penalty cells: '—' where the party has no such calculation */
+function qsVal(p,k){var q=(S.qs||{})[p];return q?q[k]:null}
+/* per MT cells for the quality and shortage penalties, same sign as the penalty columns */
+function qsPm(p,k,rr){var v=qsVal(p,k);if(v==null)return '<td class="muted">—</td>';return '<td>'+(rr>0?fN(-v/rr,2):'—')+'</td>'}
+function qsPmTot(k,rr){var s=0,any=false;Object.keys(S.qs||{}).forEach(function(p){var v=qsVal(p,k);if(v!=null){s-=v;any=true}});if(!any)return '<td class="muted">—</td>';return '<td>'+(rr>0?fN(s/rr,2):'—')+'</td>'}
+/* shown as penalty amounts: the dashboard sign is flipped, so a deduction shows as a positive penalty */
+function qsCell(p,k){var v=qsVal(p,k);return v==null?'<td class="muted">—</td>':'<td class="tot">'+fN(-v,2)+'</td>'}
+function qsTot(k){var s=0,any=false;Object.keys(S.qs||{}).forEach(function(p){var v=qsVal(p,k);if(v!=null){s-=v;any=true}});return any?'<td class="tot">'+fN(s,2)+'</td>':'<td class="muted">—</td>'}
+
 function renderHome(G,parties,days){
   if(!S.groups.length){
     var msg=S.warn.length?esc(S.warn.join(' | ')):'Try a different date range, or check that the daily penalty sheet has entries for these days.';
@@ -818,44 +958,53 @@ function renderHome(G,parties,days){
   }
   var rows=parties.map(function(p){return {p:p,a:agg(S.groups.filter(function(g){return g.party===p}))}});
   var pendTot=G.pendN,nTot=G.n;
+  /* quality and shortage penalties are part of the total penalty (party totals, grand total and per MT) */
+  rows.forEach(function(r){var q=qsVal(r.p,'quality'),s=qsVal(r.p,'shortage');r.a.total+=(q==null?0:-q)+(s==null?0:-s)});
+  G.total=rows.reduce(function(t,r){return t+r.a.total},0);
+  rows.forEach(function(r){r.a.pm=r.a.rr>0?r.a.total/r.a.rr:null});
+  G.pm=G.rr>0?G.total/G.rr:null;
+  /* shortage = RR minus received, over rakes that have a received weight */
+  var shRr=0,shRv=0;S.groups.forEach(function(g){g.recs.forEach(function(x){if(x.recvDone){shRr+=x.rrw;shRv+=x.recvQty}})});
+  var shMt=shRr-shRv,shPct=shRr?shMt/shRr*100:0;
   var h='<div class="kpis">'+
     kpi('Total penalty',fRi(G.total),parties.length+' parties, '+days+' days','#d97706')+
     kpi('Underload penalty',fRi(G.up),'Shortfall charges','#ea580c')+
     kpi('Overload penalty',fRi(G.op),'Excess-load charges','#0891b2')+
     kpi('ENCH penalty',fRi(G.en),'ENCH charges','#7c3aed')+
     kpi('Rakes loaded',fN(G.rakes,0),fN(G.rr,0)+' MT RR qty','#4338ca')+
-    kpi('Pending receive',pendTot+'/'+nTot,fN(G.recvQty,1)+' MT received so far','#e11d48')+
+    kpi('Quantity',fN(G.recvQty,1)+' MT',fN(G.rr,1)+' MT RR qty · received','#059669')+
+    kpi(shMt<0?'Excess':'Shortage',fN(Math.abs(shMt),1)+' MT',fN(Math.abs(shPct),2)+'% of RR (received rakes)',shMt<0?'#059669':'#e11d48')+
     '</div>';
 
-  h+='<div class="panel" id="tblSummary"><div class="panel-head"><div><h3><i class="fas fa-table-list"></i>Party summary</h3><div class="hint">Pending recv / total rakes counts rakes with no received weight yet. Click a party to see its day-wise rakes.</div></div></div><table><thead><tr>'+
-    '<th>Party</th><th>Rakes</th><th>Pending recv / total</th><th>RR qty (MT)</th><th>Recv qty (MT)</th><th>Chargeable (MT)</th>'+
-    '<th>Underload ₹</th><th>Overload ₹</th><th>ENCH ₹</th><th>Total penalty ₹</th><th>Share</th><th>Penalty / MT ₹</th></tr></thead><tbody>';
+  h+='<div class="panel" id="tblSummary"><div class="panel-head"><div><h3><i class="fas fa-table-list"></i>Party summary</h3><div class="hint">No Recv counts rakes with no received weight yet. Quality and shortage penalties use each party dashboard formulas for the selected dates. Click a party to see its day-wise rakes.</div></div></div><table><thead><tr>'+
+    '<th>Party</th><th>Rakes</th><th>No Recv</th><th>RR qty (MT)</th><th>Recv qty (MT)</th><th>Chargeable (MT)</th>'+
+    '<th>Underload ₹</th><th>Overload ₹</th><th>ENCH ₹</th><th>Quality penalty ₹</th><th>Shortage penalty ₹</th><th>Total penalty ₹</th><th>Penalty / MT ₹</th></tr></thead><tbody>';
   rows.forEach(function(r){
-    var a=r.a,share=G.total>0?a.total/G.total*100:0;
+    var a=r.a;
     h+='<tr class="click" data-go="party" data-p="'+esc(r.p)+'">'+
       '<td class="pn" style="color:'+pcol(r.p)+'">'+esc(r.p)+'</td>'+
       '<td>'+fN(a.rakes,0)+'</td>'+pendCell(a)+
       '<td>'+fN(a.rr,1)+'</td>'+recvCell(a)+'<td>'+fN(a.ch,1)+'</td>'+
       '<td>'+fN(a.up,2)+'</td><td>'+fN(a.op,2)+'</td><td>'+fN(a.en,2)+'</td>'+
-      '<td class="tot">'+fN(a.total,2)+'</td><td class="muted">'+share.toFixed(1)+'%</td>'+
+      qsCell(r.p,'quality')+qsCell(r.p,'shortage')+'<td class="tot">'+fN(a.total,2)+'</td>'+
       '<td class="tot">'+(a.pm==null?'—':fN(a.pm,2))+'</td></tr>';
   });
   h+='<tr class="grand"><td>GRAND TOTAL</td><td>'+fN(G.rakes,0)+'</td><td>'+pendTot+'/'+nTot+'</td><td>'+fN(G.rr,1)+'</td><td>'+fN(G.recvQty,1)+'</td><td>'+fN(G.ch,1)+'</td>'+
-    '<td>'+fN(G.up,2)+'</td><td>'+fN(G.op,2)+'</td><td>'+fN(G.en,2)+'</td><td>'+fN(G.total,2)+'</td><td>100%</td><td>'+(G.pm==null?'—':fN(G.pm,2))+'</td></tr>';
+    '<td>'+fN(G.up,2)+'</td><td>'+fN(G.op,2)+'</td><td>'+fN(G.en,2)+'</td>'+qsTot('quality')+qsTot('shortage')+'<td>'+fN(G.total,2)+'</td><td>'+(G.pm==null?'—':fN(G.pm,2))+'</td></tr>';
   h+='</tbody></table></div>';
 
   h+='<div class="panel"><div class="panel-head"><div><h3><i class="fas fa-ruler-combined"></i>Penalty per MT of RR qty (₹ / MT)</h3></div></div><table><thead><tr>'+
-    '<th>Party</th><th>Loading GCV</th><th>GCV ARB</th><th>RR qty (MT)</th><th>Underload / MT</th><th>Overload / MT</th><th>ENCH / MT</th><th>Total / MT</th></tr></thead><tbody>';
+    '<th>Party</th><th>Loading GCV</th><th>GCV ARB</th><th>RR qty (MT)</th><th>Underload / MT</th><th>Overload / MT</th><th>ENCH / MT</th><th>Quality / MT</th><th>Shortage / MT</th><th>Total / MT</th></tr></thead><tbody>';
   rows.forEach(function(r){
     var a=r.a,q=a.rr;
     function pm(x){return q>0?fN(x/q,2):'—'}
     h+='<tr class="click" data-go="party" data-p="'+esc(r.p)+'"><td class="pn" style="color:'+pcol(r.p)+'">'+esc(r.p)+'</td><td>'+gcvCell(r.p,'loading')+'</td><td>'+gcvCell(r.p,'arb')+'</td><td>'+fN(q,1)+'</td>'+
       '<td style="color:var(--under)">'+pm(a.up)+'</td><td style="color:var(--over)">'+pm(a.op)+'</td>'+
-      '<td style="color:var(--ench)">'+pm(a.en)+'</td><td class="tot">'+pm(a.total)+'</td></tr>';
+      '<td style="color:var(--ench)">'+pm(a.en)+'</td>'+qsPm(r.p,'quality',q)+qsPm(r.p,'shortage',q)+'<td class="tot">'+pm(a.total)+'</td></tr>';
   });
   var gq=G.rr;
   function gpm(x){return gq>0?fN(x/gq,2):'—'}
-  h+='<tr class="grand"><td>GRAND TOTAL</td><td></td><td></td><td>'+fN(gq,1)+'</td><td>'+gpm(G.up)+'</td><td>'+gpm(G.op)+'</td><td>'+gpm(G.en)+'</td><td>'+gpm(G.total)+'</td></tr>';
+  h+='<tr class="grand"><td>GRAND TOTAL</td><td></td><td></td><td>'+fN(gq,1)+'</td><td>'+gpm(G.up)+'</td><td>'+gpm(G.op)+'</td><td>'+gpm(G.en)+'</td>'+qsPmTot('quality',gq)+qsPmTot('shortage',gq)+'<td>'+gpm(G.total)+'</td></tr>';
   h+='</tbody></table></div>';
 
   h+='<div class="charts">'+barsPanel(rows)+donutPanel(rows,G)+'</div>';
