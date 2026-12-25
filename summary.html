@@ -697,42 +697,45 @@ function qsShiftMonth(k,n){var p=k.split('-').map(Number),d=new Date(Date.UTC(p[
 function qsWin(from,to){var a=from,b=to;QS_CONTRACTS.forEach(function(c){if(from>=c.start&&from<=c.end)a=c.start;if(to>=c.start&&to<=c.end)b=c.end});return [a,b]}
 function qsGCycle(d){var k=d.slice(0,7);return +d.slice(8,10)>=4?k:qsShiftMonth(k,-1)}
 
-function qsCompute(gj,hz,nl,pjRaw,nalcoVals,hzlVals,gTargets,gVals,gExt,from,to,hzExt,nlExt,pjExt){
+function qsCompute(gj,hz,nl,pjRaw,nalcoVals,hzlVals,gVals,from,to,hzExt,nlExt,pjExt){
   var out={},nv={},hv={};
   (nalcoVals||[]).forEach(function(r){(nv[r.period_key]=nv[r.period_key]||{})[r.field_key]=r.field_value});
   (hzlVals||[]).forEach(function(r){(hv[r.period_key]=hv[r.period_key]||{})[r.field_key]=r.field_value});
 
   /* GUJRAT POWER: quality = saved GCV bonus/penalty per rake, net.
-     Shortage column = Quantity Reco, as the dashboard: per cycle, GETS and TPHS each get
-     RR weight x (quantity rate x materialisation tier %) / 100, where materialisation = loaded / target x 100
-     (targets summed over SECL, WCL, MCL). Loaded counts rakes of the cycle up to the report date and the To date. */
-  var gF={matTop:2,matTiers:[[85,0],[80,-5],[75,-7.5],[70,-10],[65,-20]],matBelow:-40},gSet={},gTg={};
+     Shortage = the Gujarat dashboard's shortage penalty, per billing cycle (4th to 3rd) and siding, for the selected dates:
+     siding shortage % = (RR - received) x 100 / RR, over rakes with RR and a received weight;
+     MT beyond the saved tolerance = max(0, % - tolerance) x RR / 100;
+     penalty = MT x the siding's saved landed cost per MT, else the RR-weighted average landed cost of its rakes. */
+  var gTol=0.4,gSet={};
   (gVals||[]).forEach(function(r){
-    if(r.period_key==='global'){if(r.field_key==='formulas'){try{var j=JSON.parse(r.field_value)||{};
-      if(qsIsNum(j.matTop))gF.matTop=Number(j.matTop);if(qsIsNum(j.matBelow))gF.matBelow=Number(j.matBelow);
-      if(Array.isArray(j.matTiers)&&j.matTiers.length)gF.matTiers=j.matTiers.map(function(t){return [Number(t[0]),Number(t[1])]})}catch(e){}}}
+    if(r.period_key==='global'){if(r.field_key==='shortage'){try{var sj=JSON.parse(r.field_value)||{};if(qsIsNum(sj.tol))gTol=Number(sj.tol)}catch(e){}}}
     else{(gSet[r.period_key]=gSet[r.period_key]||{})[r.field_key]=r.field_value}
   });
-  (gTargets||[]).forEach(function(t){var c=String(t.period||''),p=uc(t.party),a=uc(t.area);(gTg[c]=gTg[c]||{});(gTg[c][p]=gTg[c][p]||{})[a]=qsNum(t.qtr_target)});
-  var gMat=function(m){if(m>100)return gF.matTop;for(var i=0;i<gF.matTiers.length;i++){if(m>=gF.matTiers[i][0])return gF.matTiers[i][1]}return gF.matBelow};
-  var gAreas=['SECL','WCL','MCL'],gParties=['GETS','TPHS'];
-  var gByCyc={};(gj||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(!d)return;(gByCyc[qsGCycle(d)]=gByCyc[qsGCycle(d)]||[]).push(r)});
-  var gQty=0;
-  Object.keys(gByCyc).forEach(function(c){
-    var st=gSet[c]||{},rate=qsIsNum(st.qtyRate)?Number(st.qtyRate):30,cycEnd=qsShiftMonth(c,1)+'-03';
-    var rep=(st.reportDate&&st.reportDate>=c+'-04'&&st.reportDate<=cycEnd)?st.reportDate:cycEnd;
-    if(to&&to<rep)rep=to;
-    gParties.forEach(function(p){
-      var target=0,loaded=0;
-      gAreas.forEach(function(a){target+=(((gTg[c]||{})[p])||{})[a]||0});
-      (gExt||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(d&&d<=rep&&qsGCycle(d)===c&&uc(r.dstn)===p&&gAreas.indexOf(uc(r.area))>=0)loaded++});
-      var pct=target>0?gMat(loaded/target*100):0,qty=0;
-      gByCyc[c].forEach(function(r){if(uc(r.dstn)===p)qty+=qsNum(r.rr_wt)});
-      gQty+=qty*rate*pct/100;
-    });
+  var gLanded=function(c){try{return JSON.parse((gSet[c]||{}).landed)||{}}catch(e){return {}}};
+  var gSh={};
+  (gj||[]).forEach(function(r){
+    var d=String(r.date||'').slice(0,10);if(!d)return;
+    if(!(qsNum(r.rr_wt)>0)||!qsIsNum(r.recv_wt))return;
+    var c=qsGCycle(d),code=uc(r.siding)||'-',k=c+'|'+code;
+    (gSh[k]=gSh[k]||{cyc:c,code:code,list:[]}).list.push(r);
   });
-  var gq=0;(gj||[]).forEach(function(r){gq+=qsNum(r.bonus_penalty_rs)});
-  out['GUJRAT POWER']={quality:gq,shortage:gQty};
+  var gShort=0;
+  Object.keys(gSh).forEach(function(k){
+    var g=gSh[k],rr=0,recv=0;
+    g.list.forEach(function(r){rr+=qsNum(r.rr_wt);recv+=qsNum(r.recv_wt)});
+    var pct=(rr-recv)*100/rr,x=Math.max(0,pct-gTol)*rr/100;
+    if(!(x>0))return;
+    var L=gLanded(g.cyc),cost=null;
+    Object.keys(L).forEach(function(lk){if(uc(lk)===g.code&&qsIsNum(L[lk]))cost=Number(L[lk])});
+    if(cost==null){var f=g.list.filter(function(r){return qsIsNum(r.landed_cost)&&qsIsNum(r.rr_wt)}),den=0,num2=0;
+      f.forEach(function(r){den+=Number(r.rr_wt);num2+=Number(r.landed_cost)*Number(r.rr_wt)});
+      cost=den?num2/den:null}
+    if(cost!=null)gShort+=x*cost;
+  });
+  var gq=0;
+  (gj||[]).forEach(function(r){if(qsIsNum(r.bonus_penalty_rs))gq+=Number(r.bonus_penalty_rs)});
+  out['GUJRAT POWER']={quality:gq,shortage:-gShort};
 
   /* HZL: quality = saved bonus_penalty per rake, net. Shortage = shortage-band rate x received weight, per quarter. */
   var bands=QS_HZL_BANDS_DEF,above=QS_HZL_ABOVE_DEF;
@@ -827,11 +830,8 @@ function load(){
     sel(NSB,NKEY,'nalco_dashboard_values','select=period_key,field_key,field_value&order=period_key.asc').catch(fail('Settings (NALCO)')),
     /* JHABUA GCV inputs for the selected dates */
     sel(SB,KEY,'pjpb_mis_rows','select=area,source,loading_date,rr_weight,loading_end_gcv,plant_end_gcv&loading_date=gte.'+from+'&loading_date=lte.'+to+'&order=loading_date.asc').catch(fail('PJPB GCV')),
-    /* GUJRAT quantity reco: targets, cycle settings and formulas */
-    sel(SB,KEY,'gujarat_rake_targets','select=period,party,area,qtr_target&order=period.asc').catch(fail('Gujarat targets')),
-    sel(SB,KEY,'gujarat_dashboard_values','select=period_key,field_key,field_value&field_key=in.(qtyRate,reportDate,formulas)&order=period_key.asc').catch(fail('Settings (Gujarat)')),
-    /* GUJRAT rakes for the whole billing cycles that the selected dates touch (loaded counts need the full cycle) */
-    sel(SB,KEY,'gujarat_rake_records','select=date,dstn,area&date=gte.'+qsGCycle(from)+'-04&date=lte.'+qsShiftMonth(qsGCycle(to),1)+'-03&order=date.asc').catch(fail('Gujarat cycle rakes')),
+    /* GUJRAT: saved landed cost per siding (per cycle) and shortage tolerance */
+    sel(SB,KEY,'gujarat_dashboard_values','select=period_key,field_key,field_value&field_key=in.(landed,shortage)&order=period_key.asc').catch(fail('Settings (Gujarat)')),
     /* full cycles for the rates: HZL quarter, NALCO contract, JHABUA month */
     sel(SB,KEY,'hzl_rake_records','select=date,rr_wt,recv_wt&date=gte.'+qsCycleHzl(from)+'-01&date=lt.'+qsShiftMonth(qsCycleHzl(to),3)+'-01&order=date.asc').catch(fail('HZL quarter rakes')),
     sel(NSB,NKEY,'nalco_rake_records','select=date,area,rr_wt,recv_wt&date=gte.'+qsWin(from,to)[0]+'&date=lte.'+qsWin(from,to)[1]+'&order=date.asc').catch(fail('NALCO contract rakes')),
@@ -841,7 +841,7 @@ function load(){
     var ovMap={};res[4].forEach(function(o){ovMap[o.id]=o});
     S.groups=buildGroups(res[0],res[1],res[2],res[3],ovMap,res[5],res[6]);
     S.daily=res[7];updateRakeCheck();
-    try{S.qs=qsCompute(res[1],res[2],res[3],res[10],res[9],res[8],res[11],res[12],res[13],from,to,res[14],res[15],res[16])}catch(e){S.qs={};warn.push('Quality and shortage penalty: '+e.message)}
+    try{S.qs=qsCompute(res[1],res[2],res[3],res[10],res[9],res[8],res[11],from,to,res[12],res[13],res[14])}catch(e){S.qs={};warn.push('Quality and shortage penalty: '+e.message)}
     S.warn=warn;
     setStatus(warn.length?'Loaded with warnings':'Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),warn.length?'err':'ok');
     render();
