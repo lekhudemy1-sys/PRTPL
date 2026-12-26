@@ -140,6 +140,26 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--pr-a,#1d4ed8);outli
 .mini-status{min-height:1rem;margin-top:.5rem;font-size:.72rem;color:var(--mute)}
 .mini-status.ok{color:#15803d}
 .mini-status.err{color:#c0273f}
+.mini-foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.5rem}
+.mini-foot .mini-status{margin-top:0;min-height:0;flex:1}
+.mini-dl{
+  height:26px;padding:0 .65rem;border-radius:999px;cursor:pointer;white-space:nowrap;
+  background:var(--bg);border:1px solid var(--line);color:var(--ink2);font:600 .72rem var(--body);
+  transition:border-color .2s,color .2s;
+}
+.mini-dl:hover{border-color:var(--mute);color:var(--ink)}
+.mini-dl:disabled{opacity:.6;cursor:wait}
+.mini-add-row td{text-align:center;padding:.35rem 0 .2rem;border-top:1px dashed var(--line)}
+.mini:not(.editing) .mini-add-row{display:none}
+.mini-add{
+  width:28px;height:28px;border-radius:50%;cursor:pointer;display:inline-grid;place-items:center;
+  background:var(--bg);border:1px dashed var(--mute);color:var(--pr-a,#1d4ed8);font-size:.8rem;
+  transition:background .2s,color .2s,border-style .2s;
+}
+.mini-add:hover{background:var(--pr-a,#1d4ed8);color:#fff;border-style:solid}
+.mini-total th,.mini-total td{font-weight:700;color:var(--ink);text-align:center;border-top:2px solid var(--line)}
+.mini-total th{text-align:left}
+.mini-total td{font-variant-numeric:tabular-nums}
 
 /* ---------- Route: one station per group ---------- */
 .route{display:block;position:relative;padding-top:clamp(.75rem,2vh,1.25rem);overflow:clip}
@@ -1482,8 +1502,21 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
         <table class="mini-table">
           <thead><tr><th>Party</th><th>Target</th><th>Achieve</th></tr></thead>
           <tbody id="mini-body"></tbody>
+          <tfoot>
+            <tr class="mini-add-row">
+              <td colspan="3"><button type="button" class="mini-add" id="mini-add" aria-label="Add party" title="Add party"><i class="fas fa-plus" aria-hidden="true"></i></button></td>
+            </tr>
+            <tr class="mini-total">
+              <th scope="row">Total</th>
+              <td id="mini-tot-target">0</td>
+              <td id="mini-tot-achieve">0</td>
+            </tr>
+          </tfoot>
         </table>
-        <div class="mini-status" id="mini-status" aria-live="polite"></div>
+        <div class="mini-foot">
+          <div class="mini-status" id="mini-status" aria-live="polite"></div>
+          <button type="button" class="mini-dl" id="mini-dl" title="Download this table as a PNG image"><i class="fas fa-download" aria-hidden="true"></i> Download image</button>
+        </div>
       </section>
     </div>
   </section>
@@ -1812,34 +1845,46 @@ if (!S) {
 })();
 </script>
 <script id="mini-table-js">
-/* Daily target / achieve table on the home page. Stored in Supabase table homepage_table,
-   one row per (entry_date, party). Edit mode turns the inputs on; every change auto-saves. */
+/* Daily target / achieve table on the home page.
+   Supabase table homepage_table, one row per (entry_date, party).
+   The base parties always show. Parties added with + are saved for the date they were added on. */
 (function () {
   'use strict';
   var SB_URL = 'https://pycmkjrmdieaqsbgrher.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc';
   var TABLE = 'homepage_table';
-  var PARTIES = ['pjpb', 'hzl', 'nlod', 'tphs', 'gets'];
+  var BASE_PARTIES = ['pjpb', 'hzl', 'nlod', 'tphs', 'gets'];
   var DEBOUNCE_MS = 700;
+  /* The party list lives in homepage_table as rows dated MASTER_DATE (no values), so it is shared by every date. */
+  var MASTER_DATE = '1970-01-01';
 
   var box = document.getElementById('mini');
   var body = document.getElementById('mini-body');
   var dateEl = document.getElementById('mini-date');
   var editBtn = document.getElementById('mini-edit');
+  var addBtn = document.getElementById('mini-add');
+  var dlBtn = document.getElementById('mini-dl');
   var statusEl = document.getElementById('mini-status');
+  var totT = document.getElementById('mini-tot-target');
+  var totA = document.getElementById('mini-tot-achieve');
   if (!box || !body) return;
 
+  var parties = BASE_PARTIES.slice();  // parties shown for the selected date
   var editing = false;
   var timers = {};   // party -> timeout id
-  var pending = {};  // party -> date the edit belongs to
+  var pending = {};  // party -> date the unsaved edit belongs to
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function todayStr() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
+  function ddmmyyyy(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; }
   function nowStr() {
     return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+  function fmt(n) {
+    return n == null ? '-' : n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
   }
   function headers(extra) {
     var h = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
@@ -1869,40 +1914,65 @@ if (!S) {
     body.querySelectorAll('input').forEach(function (el) { el.readOnly = !editing; });
     box.classList.toggle('editing', editing);
   }
-
-  function build() {
-    body.innerHTML = '';
-    PARTIES.forEach(function (p) {
-      var tr = document.createElement('tr');
-      tr.setAttribute('data-party', p);
-      tr.innerHTML =
-        '<th scope="row"></th>' +
-        '<td><input type="number" step="any" inputmode="decimal" data-f="target" aria-label="' + p + ' target"></td>' +
-        '<td><input type="number" step="any" inputmode="decimal" data-f="achieve" aria-label="' + p + ' achieve"></td>';
-      tr.querySelector('th').textContent = p;
-      tr.querySelectorAll('input').forEach(function (el) {
-        el.addEventListener('input', function () { queue(p); });
-      });
-      body.appendChild(tr);
+  function updateTotal() {
+    var t = 0, a = 0;
+    parties.forEach(function (p) {
+      var r = readRow(p);
+      if (r.target != null) t += r.target;
+      if (r.achieve != null) a += r.achieve;
     });
+    totT.textContent = fmt(t);
+    totA.textContent = fmt(a);
+  }
+
+  function addRow(p) {
+    var tr = document.createElement('tr');
+    tr.setAttribute('data-party', p);
+    tr.innerHTML =
+      '<th scope="row"></th>' +
+      '<td><input type="number" step="any" inputmode="decimal" placeholder="-" data-f="target" aria-label="' + p + ' target"></td>' +
+      '<td><input type="number" step="any" inputmode="decimal" placeholder="-" data-f="achieve" aria-label="' + p + ' achieve"></td>';
+    tr.querySelector('th').textContent = p;
+    tr.querySelectorAll('input').forEach(function (el) {
+      el.addEventListener('input', function () { queue(p); });
+    });
+    body.appendChild(tr);
+  }
+  function renderRows() {
+    body.innerHTML = '';
+    parties.forEach(addRow);
     setReadOnly();
   }
 
   function load() {
     var d = dateEl.value;
     setStatus('Loading…');
-    return fetch(SB_URL + '/rest/v1/' + TABLE + '?entry_date=eq.' + encodeURIComponent(d) + '&select=party,target,achieve', {
-      headers: headers()
-    }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    }).then(function (rows) {
-      PARTIES.forEach(function (p) { writeRow(p, null); });
-      rows.forEach(function (r) { if (PARTIES.indexOf(r.party) > -1) writeRow(r.party, r); });
-      setStatus('');
-    }).catch(function () {
-      setStatus('Could not load the table. Check the connection.', 'err');
-    });
+    var filter = 'or=(entry_date.eq.' + d + ',entry_date.eq.' + MASTER_DATE + ')';
+    var base = SB_URL + '/rest/v1/' + TABLE;
+    return Promise.all([
+      fetch(base + '?' + filter + '&select=entry_date,party,target,achieve&order=id.asc', { headers: headers() }),
+      fetch(base + '?select=party&order=id.asc', { headers: headers() })
+    ]).then(function (res) {
+      if (!res[0].ok || !res[1].ok) throw new Error('HTTP');
+      return Promise.all([res[0].json(), res[1].json()]);
+    }).then(function (both) {
+      var rows = both[0];
+      var list = BASE_PARTIES.slice();
+      /* every party saved on any date stays in the list for all dates */
+      both[1].forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
+        rows.filter(function (r) { return r.entry_date === MASTER_DATE; })
+          .forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
+        var dayRows = rows.filter(function (r) { return r.entry_date === d; });
+        dayRows.forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
+        parties = list;
+        renderRows();
+        dayRows.forEach(function (r) { writeRow(r.party, r); });
+        updateTotal();
+        setStatus('');
+      })
+      .catch(function () {
+        setStatus('Could not load the table. Check the connection.', 'err');
+      });
   }
 
   function save(p) {
@@ -1923,8 +1993,23 @@ if (!S) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       if (!Object.keys(pending).length) setStatus('Saved ' + nowStr(), 'ok');
     }).catch(function () {
-      pending[p] = d; // keep it so the next change or Give retries
+      pending[p] = d; // keep it so the next change or Save retries
       setStatus('Save failed. It will retry on the next change.', 'err');
+    });
+  }
+
+  function saveMaster(p) {
+    return fetch(SB_URL + '/rest/v1/' + TABLE + '?on_conflict=entry_date,party', {
+      method: 'POST',
+      headers: headers({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([{
+        entry_date: MASTER_DATE, party: p, target: null, achieve: null,
+        updated_at: new Date().toISOString()
+      }])
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    }).catch(function () {
+      setStatus('Could not save the new party. Try again.', 'err');
     });
   }
 
@@ -1935,10 +2020,38 @@ if (!S) {
   function queue(p) {
     if (!editing) return;
     pending[p] = dateEl.value;
+    updateTotal();
     clearTimeout(timers[p]);
     setStatus('Unsaved changes…');
     timers[p] = setTimeout(function () { save(p); }, DEBOUNCE_MS);
   }
+
+  function askName() {
+    if (window.PRTPL && PRTPL.prompt) {
+      return PRTPL.prompt('Party name', { title: 'Add party', placeholder: 'e.g. abcd', okLabel: 'Add' });
+    }
+    return Promise.resolve(window.prompt('Party name'));
+  }
+
+  addBtn.addEventListener('click', function () {
+    askName().then(function (raw) {
+      if (raw == null) return;
+      var name = String(raw).trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9 _-]{0,19}$/.test(name)) {
+        setStatus('Use 1 to 20 letters, numbers, spaces, - or _.', 'err');
+        return;
+      }
+      if (parties.indexOf(name) > -1) {
+        setStatus(name.toUpperCase() + ' is already in the table.', 'err');
+        return;
+      }
+      parties.push(name);
+      addRow(name);
+      setReadOnly();
+      updateTotal();
+      saveMaster(name);
+    });
+  });
 
   editBtn.addEventListener('click', function () {
     if (!editing) {
@@ -1949,8 +2062,8 @@ if (!S) {
     } else {
       editing = false;
       editBtn.textContent = 'Edit';
-      setStatus('');
       setReadOnly();
+      setStatus('');
       flush().then(function () {
         if (!Object.keys(pending).length) setStatus('All changes saved ' + nowStr(), 'ok');
       });
@@ -1961,8 +2074,142 @@ if (!S) {
     flush().then(load);
   });
 
+  /* ---------- download the table as a PNG (drawn on a canvas, so only the table is in the image) ---------- */
+  function rr(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+  function drawTable() {
+    var W = 520, pad = 20, titleH = 48, headH = 38, rowH = 38, totH = 42;
+    var n = parties.length;
+    var H = pad * 2 + titleH + headH + n * rowH + totH;
+    var dpr = 2;
+    var c = document.createElement('canvas');
+    c.width = W * dpr;
+    c.height = H * dpr;
+    var g = c.getContext('2d');
+    g.scale(dpr, dpr);
+
+    var accent = (getComputedStyle(document.documentElement).getPropertyValue('--pr-a') || '').trim() || '#1d4ed8';
+    var ink = '#0f2142', mute = '#66748f', line = '#dfe5ef', zebra = '#f6f8fc', totalBg = '#eef3fc';
+    var F = "'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+    var tx = pad, ty = pad, tw = W - pad * 2, th = H - pad * 2;
+    var colT = tx + tw * 0.505, colA = tx + tw * 0.835;
+    var mid = function (y, h) { return y + h / 2; };
+
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, W, H);
+
+    /* card, clipped so the header and total bands follow the rounded corners */
+    rr(g, tx, ty, tw, th, 14);
+    g.save();
+    g.clip();
+    g.fillStyle = '#ffffff';
+    g.fillRect(tx, ty, tw, th);
+    g.textBaseline = 'middle';
+
+    /* title and date */
+    g.textAlign = 'left';
+    g.fillStyle = ink;
+    g.font = '700 16px ' + F;
+    g.fillText('Target & Achieve', tx + 18, mid(ty, titleH));
+    g.textAlign = 'right';
+    g.fillStyle = mute;
+    g.font = '600 13px ' + F;
+    g.fillText(ddmmyyyy(dateEl.value), tx + tw - 18, mid(ty, titleH));
+
+    /* column header band */
+    var hy = ty + titleH;
+    g.fillStyle = accent;
+    g.fillRect(tx, hy, tw, headH);
+    g.fillStyle = '#ffffff';
+    g.font = '700 11px ' + F;
+    g.textAlign = 'left';
+    g.fillText('PARTY', tx + 18, mid(hy, headH));
+    g.textAlign = 'center';
+    g.fillText('TARGET', colT, mid(hy, headH));
+    g.fillText('ACHIEVE', colA, mid(hy, headH));
+
+    /* party rows */
+    var sumT = 0, sumA = 0;
+    parties.forEach(function (p, i) {
+      var r = readRow(p);
+      if (r.target != null) sumT += r.target;
+      if (r.achieve != null) sumA += r.achieve;
+      var y = hy + headH + i * rowH;
+      if (i % 2 === 1) {
+        g.fillStyle = zebra;
+        g.fillRect(tx, y, tw, rowH);
+      }
+      g.fillStyle = line;
+      g.fillRect(tx, y + rowH - 1, tw, 1);
+
+      g.textAlign = 'left';
+      g.font = '700 14px ' + F;
+      g.fillStyle = ink;
+      g.fillText(p.toUpperCase(), tx + 18, mid(y, rowH));
+      g.textAlign = 'center';
+      g.font = '600 14px ' + F;
+      g.fillStyle = r.target == null ? mute : ink;
+      g.fillText(fmt(r.target), colT, mid(y, rowH));
+      g.fillStyle = r.achieve == null ? mute : ink;
+      g.fillText(fmt(r.achieve), colA, mid(y, rowH));
+    });
+
+    /* total band */
+    var ty2 = hy + headH + n * rowH;
+    g.fillStyle = totalBg;
+    g.fillRect(tx, ty2, tw, totH);
+    g.fillStyle = accent;
+    g.fillRect(tx, ty2, tw, 2);
+    g.font = '700 14px ' + F;
+    g.fillStyle = ink;
+    g.textAlign = 'left';
+    g.fillText('TOTAL', tx + 18, mid(ty2, totH));
+    g.textAlign = 'center';
+    g.fillText(fmt(sumT), colT, mid(ty2, totH));
+    g.fillText(fmt(sumA), colA, mid(ty2, totH));
+    g.restore();
+
+    /* card outline */
+    g.strokeStyle = line;
+    g.lineWidth = 1;
+    rr(g, tx + 0.5, ty + 0.5, tw - 1, th - 1, 14);
+    g.stroke();
+    return c;
+  }
+
+  dlBtn.addEventListener('click', function () {
+    dlBtn.disabled = true;
+    var fonts = document.fonts && document.fonts.load
+      ? Promise.all([
+          document.fonts.load("700 14px 'Instrument Sans'"),
+          document.fonts.load("600 14px 'Instrument Sans'")
+        ]).catch(function () {})
+      : Promise.resolve();
+    fonts.then(function () {
+      var canvas = drawTable();
+      canvas.toBlob(function (blob) {
+        dlBtn.disabled = false;
+        if (!blob) { setStatus('Could not create the image.', 'err'); return; }
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'target-achieve-' + ddmmyyyy(dateEl.value) + '.png';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      }, 'image/png');
+    });
+  });
+
   dateEl.value = todayStr();
-  build();
+  renderRows();
+  updateTotal();
   load();
 })();
 </script>
