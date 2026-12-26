@@ -104,6 +104,43 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--pr-a,#1d4ed8);outli
   letter-spacing:-.015em;color:#5a4012;
 }
 
+/* ---------- Daily target table (under the inspiration card) ---------- */
+.hero-side{position:relative;display:flex;flex-direction:column;align-items:flex-end;justify-self:end}
+.mini{
+  position:absolute;top:calc(100% + .9rem);right:0;z-index:2;
+  width:300px;padding:.75rem .85rem .8rem;border-radius:16px;
+  background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 24px -20px rgba(15,33,66,.35);
+}
+.mini-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.55rem}
+.mini-date{display:inline-flex;align-items:center;gap:.4rem;color:var(--ink2);font:600 .8rem var(--body)}
+.mini-date input{
+  font:600 .8rem var(--body);color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-radius:8px;padding:.2rem .4rem;height:28px;
+}
+.mini-btn{
+  height:28px;padding:0 .8rem;border-radius:999px;cursor:pointer;
+  background:var(--bg);border:1px solid var(--line);color:var(--ink);font:600 .78rem var(--body);
+  transition:border-color .2s,background .2s,color .2s;
+}
+.mini-btn:hover{border-color:var(--mute)}
+.mini.editing .mini-btn{background:var(--pr-a,#1d4ed8);border-color:var(--pr-a,#1d4ed8);color:#fff}
+.mini-table{width:100%;border-collapse:collapse;font:500 .84rem var(--body)}
+.mini-table th,.mini-table td{padding:.25rem .3rem;border-top:1px solid var(--line);text-align:left}
+.mini-table thead th{border-top:0;font:600 .68rem var(--body);color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.mini-table thead th:not(:first-child){text-align:center}
+.mini-table tbody th{font-weight:600;color:var(--ink);text-align:left;text-transform:uppercase}
+.mini-table td{width:34%}
+.mini-table input{
+  width:100%;height:30px;padding:0 .45rem;border-radius:8px;border:1px solid transparent;
+  background:transparent;color:var(--ink);font:inherit;text-align:center;font-variant-numeric:tabular-nums;
+}
+.mini.editing .mini-table input{background:var(--bg);border-color:var(--line)}
+.mini.editing .mini-table input:focus{outline:none;border-color:var(--pr-b,#3b82f6);box-shadow:0 0 0 3px color-mix(in srgb,var(--pr-b,#3b82f6) 22%,transparent)}
+.mini-table input:read-only{cursor:default}
+.mini-status{min-height:1rem;margin-top:.5rem;font-size:.72rem;color:var(--mute)}
+.mini-status.ok{color:#15803d}
+.mini-status.err{color:#c0273f}
+
 /* ---------- Route: one station per group ---------- */
 .route{display:block;position:relative;padding-top:clamp(.75rem,2vh,1.25rem);overflow:clip}
 
@@ -251,6 +288,8 @@ html[data-motion="full"] .group::after{animation:pop .45s var(--ease) both;anima
 @media (max-width:860px){
   .hero{grid-template-columns:1fr;align-items:start}
   .inspire{justify-self:start}
+  .hero-side{justify-self:start;align-items:flex-start}
+  .mini{position:static;width:100%;margin-top:.9rem}
 }
 @media (max-width:760px){
   .group{grid-template-columns:1fr;padding-left:46px}
@@ -1429,10 +1468,24 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
       <h1 class="greet type" id="title" aria-live="polite"></h1>
       <p class="sub">Choose a dashboard to open</p>
     </div>
-    <aside class="inspire">
-      <img class="inspire-img" src="inspiration.jpg" alt="Inspiration" />
-      <p class="inspire-title">Our Inspiration</p>
-    </aside>
+    <div class="hero-side">
+      <aside class="inspire">
+        <img class="inspire-img" src="inspiration.jpg" alt="Inspiration" />
+        <p class="inspire-title">Our Inspiration</p>
+      </aside>
+
+      <section class="mini" id="mini" aria-label="Daily target and achievement">
+        <div class="mini-head">
+          <label class="mini-date"><i class="fas fa-calendar-day" aria-hidden="true"></i><input type="date" id="mini-date" aria-label="Date" /></label>
+          <button type="button" class="mini-btn" id="mini-edit">Edit</button>
+        </div>
+        <table class="mini-table">
+          <thead><tr><th>Party</th><th>Target</th><th>Achieve</th></tr></thead>
+          <tbody id="mini-body"></tbody>
+        </table>
+        <div class="mini-status" id="mini-status" aria-live="polite"></div>
+      </section>
+    </div>
   </section>
 
   <nav class="grid route" aria-label="Dashboards">
@@ -1756,6 +1809,161 @@ if (!S) {
   window.addEventListener('message', function (e) {
     if (e.origin === location.origin && e.data && e.data.type === 'pending-close') close();
   });
+})();
+</script>
+<script id="mini-table-js">
+/* Daily target / achieve table on the home page. Stored in Supabase table homepage_table,
+   one row per (entry_date, party). Edit mode turns the inputs on; every change auto-saves. */
+(function () {
+  'use strict';
+  var SB_URL = 'https://pycmkjrmdieaqsbgrher.supabase.co';
+  var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc';
+  var TABLE = 'homepage_table';
+  var PARTIES = ['pjpb', 'hzl', 'nlod', 'tphs', 'gets'];
+  var DEBOUNCE_MS = 700;
+
+  var box = document.getElementById('mini');
+  var body = document.getElementById('mini-body');
+  var dateEl = document.getElementById('mini-date');
+  var editBtn = document.getElementById('mini-edit');
+  var statusEl = document.getElementById('mini-status');
+  if (!box || !body) return;
+
+  var editing = false;
+  var timers = {};   // party -> timeout id
+  var pending = {};  // party -> date the edit belongs to
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function nowStr() {
+    return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+  function headers(extra) {
+    var h = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+    for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  function setStatus(msg, cls) {
+    statusEl.textContent = msg;
+    statusEl.className = 'mini-status' + (cls ? ' ' + cls : '');
+  }
+  function rowEl(p) { return body.querySelector('tr[data-party="' + p + '"]'); }
+  function inputs(p) {
+    var tr = rowEl(p);
+    return { target: tr.querySelector('[data-f="target"]'), achieve: tr.querySelector('[data-f="achieve"]') };
+  }
+  function readRow(p) {
+    var i = inputs(p);
+    var t = i.target.value, a = i.achieve.value;
+    return { target: t === '' ? null : Number(t), achieve: a === '' ? null : Number(a) };
+  }
+  function writeRow(p, rec) {
+    var i = inputs(p);
+    i.target.value = rec && rec.target != null ? rec.target : '';
+    i.achieve.value = rec && rec.achieve != null ? rec.achieve : '';
+  }
+  function setReadOnly() {
+    body.querySelectorAll('input').forEach(function (el) { el.readOnly = !editing; });
+    box.classList.toggle('editing', editing);
+  }
+
+  function build() {
+    body.innerHTML = '';
+    PARTIES.forEach(function (p) {
+      var tr = document.createElement('tr');
+      tr.setAttribute('data-party', p);
+      tr.innerHTML =
+        '<th scope="row"></th>' +
+        '<td><input type="number" step="any" inputmode="decimal" data-f="target" aria-label="' + p + ' target"></td>' +
+        '<td><input type="number" step="any" inputmode="decimal" data-f="achieve" aria-label="' + p + ' achieve"></td>';
+      tr.querySelector('th').textContent = p;
+      tr.querySelectorAll('input').forEach(function (el) {
+        el.addEventListener('input', function () { queue(p); });
+      });
+      body.appendChild(tr);
+    });
+    setReadOnly();
+  }
+
+  function load() {
+    var d = dateEl.value;
+    setStatus('Loading…');
+    return fetch(SB_URL + '/rest/v1/' + TABLE + '?entry_date=eq.' + encodeURIComponent(d) + '&select=party,target,achieve', {
+      headers: headers()
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (rows) {
+      PARTIES.forEach(function (p) { writeRow(p, null); });
+      rows.forEach(function (r) { if (PARTIES.indexOf(r.party) > -1) writeRow(r.party, r); });
+      setStatus('');
+    }).catch(function () {
+      setStatus('Could not load the table. Check the connection.', 'err');
+    });
+  }
+
+  function save(p) {
+    clearTimeout(timers[p]);
+    var d = pending[p];
+    if (!d) return Promise.resolve();
+    delete pending[p];
+    var rec = readRow(p);
+    setStatus('Saving…');
+    return fetch(SB_URL + '/rest/v1/' + TABLE + '?on_conflict=entry_date,party', {
+      method: 'POST',
+      headers: headers({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([{
+        entry_date: d, party: p, target: rec.target, achieve: rec.achieve,
+        updated_at: new Date().toISOString()
+      }])
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!Object.keys(pending).length) setStatus('Saved ' + nowStr(), 'ok');
+    }).catch(function () {
+      pending[p] = d; // keep it so the next change or Give retries
+      setStatus('Save failed. It will retry on the next change.', 'err');
+    });
+  }
+
+  function flush() {
+    return Promise.all(Object.keys(pending).map(save));
+  }
+
+  function queue(p) {
+    if (!editing) return;
+    pending[p] = dateEl.value;
+    clearTimeout(timers[p]);
+    setStatus('Unsaved changes…');
+    timers[p] = setTimeout(function () { save(p); }, DEBOUNCE_MS);
+  }
+
+  editBtn.addEventListener('click', function () {
+    if (!editing) {
+      editing = true;
+      editBtn.textContent = 'Save';
+      setReadOnly();
+      setStatus('');
+    } else {
+      editing = false;
+      editBtn.textContent = 'Edit';
+      setStatus('');
+      setReadOnly();
+      flush().then(function () {
+        if (!Object.keys(pending).length) setStatus('All changes saved ' + nowStr(), 'ok');
+      });
+    }
+  });
+
+  dateEl.addEventListener('change', function () {
+    flush().then(load);
+  });
+
+  dateEl.value = todayStr();
+  build();
+  load();
 })();
 </script>
 </body>
