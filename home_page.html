@@ -117,6 +117,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--pr-a,#1d4ed8);outli
   font:600 .8rem var(--body);color:var(--ink);background:var(--bg);
   border:1px solid var(--line);border-radius:8px;padding:.2rem .4rem;height:28px;
 }
+.mini-time{font:600 .8rem var(--body);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mini-btn{
   height:28px;padding:0 .8rem;border-radius:999px;cursor:pointer;
   background:var(--bg);border:1px solid var(--line);color:var(--ink);font:600 .78rem var(--body);
@@ -1506,7 +1507,7 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
 
       <section class="mini" id="mini" aria-label="Daily target and achievement">
         <div class="mini-head">
-          <label class="mini-date"><i class="fas fa-calendar-day" aria-hidden="true"></i><input type="date" id="mini-date" aria-label="Date" /></label>
+          <label class="mini-date"><i class="fas fa-calendar-day" aria-hidden="true"></i><input type="date" id="mini-date" aria-label="Date" /><span class="mini-time" id="mini-time" aria-live="polite"></span></label>
           <button type="button" class="mini-btn" id="mini-edit">Edit</button>
         </div>
         <table class="mini-table">
@@ -1874,6 +1875,7 @@ if (!S) {
   var addBtn = document.getElementById('mini-add');
   var dlBtn = document.getElementById('mini-dl');
   var statusEl = document.getElementById('mini-status');
+  var timeEl = document.getElementById('mini-time');
   var totT = document.getElementById('mini-tot-target');
   var totA = document.getElementById('mini-tot-achieve');
   if (!box || !body) return;
@@ -1882,6 +1884,7 @@ if (!S) {
   var editing = false;
   var timers = {};   // party -> timeout id
   var pending = {};  // party -> date the unsaved edit belongs to
+  var lastAt = null; // Date of the latest saved change on the selected date
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function todayStr() {
@@ -1889,8 +1892,24 @@ if (!S) {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
   function ddmmyyyy(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; }
+  function hhmm(d) {
+    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
   function nowStr() {
-    return new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    return hhmm(new Date());
+  }
+  function dayOf(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  /* "13:51" when the change is on the selected date, otherwise "25-12-2026 13:51" */
+  function changedText(d) {
+    if (!d) return '';
+    var t = hhmm(d);
+    return dayOf(d) === dateEl.value ? t : ddmmyyyy(dayOf(d)) + ' ' + t;
+  }
+  function showTime() {
+    timeEl.textContent = changedText(lastAt);
+    timeEl.title = lastAt ? 'Last changed ' + dayOf(lastAt) + ' ' + hhmm(lastAt) : '';
   }
   function fmt(n) {
     return n == null ? '-' : n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -1956,35 +1975,65 @@ if (!S) {
     setReadOnly();
   }
 
-  function load() {
+  var snapshot = '';  // last data seen from the server; unchanged data leaves the table untouched
+  var seq = 0;        // newest request wins, so a slow reply never overwrites a newer one
+  function load(silent) {
     var d = dateEl.value;
-    setStatus('Loading…');
+    var my = ++seq;
+    if (!silent) setStatus('Loading…');
     var filter = 'or=(entry_date.eq.' + d + ',entry_date.eq.' + MASTER_DATE + ')';
     var base = SB_URL + '/rest/v1/' + TABLE;
     return Promise.all([
-      fetch(base + '?' + filter + '&select=entry_date,party,target,achieve&order=id.asc', { headers: headers() }),
+      fetch(base + '?' + filter + '&select=entry_date,party,target,achieve,updated_at&order=id.asc', { headers: headers() }),
       fetch(base + '?select=party&order=id.asc', { headers: headers() })
     ]).then(function (res) {
       if (!res[0].ok || !res[1].ok) throw new Error('HTTP');
       return Promise.all([res[0].json(), res[1].json()]);
     }).then(function (both) {
+      if (my !== seq) return;
       var rows = both[0];
       var list = [];
-      /* every party saved on any date stays in the list for all dates */
       both[1].forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
-        rows.filter(function (r) { return r.entry_date === MASTER_DATE; })
-          .forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
-        var dayRows = rows.filter(function (r) { return r.entry_date === d; });
-        dayRows.forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
+      rows.filter(function (r) { return r.entry_date === MASTER_DATE; })
+        .forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
+      var dayRows = rows.filter(function (r) { return r.entry_date === d; });
+      dayRows.forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
+
+      var sig = JSON.stringify([d, list, dayRows.map(function (r) { return [r.party, r.target, r.achieve, r.updated_at]; })]);
+      if (silent && sig === snapshot) return;   /* nothing changed: the table stays exactly as it is */
+      if (d !== dateEl.value) return;
+
+      var byParty = {};
+      dayRows.forEach(function (r) { byParty[r.party] = r; });
+      if (list.join('|') !== parties.join('|') || !body.children.length) {
         parties = list;
-        renderRows();
-        dayRows.forEach(function (r) { writeRow(r.party, r); });
-        updateTotal();
-        setStatus('');
-      })
-      .catch(function () {
-        setStatus('Could not load the table. Check the connection.', 'err');
+        renderRows();                            /* party list changed: rebuild rows */
+      }
+      var skipped = false;
+      parties.forEach(function (p) {
+        var tr = rowEl(p);
+        /* never overwrite a cell the user is typing in or has unsaved edits in */
+        if (pending[p] || (tr && tr.contains(document.activeElement))) { skipped = true; return; }
+        var rec = byParty[p] || null;
+        var i = inputs(p);
+        var t = rec && rec.target != null ? String(rec.target) : '';
+        var a = rec && rec.achieve != null ? String(rec.achieve) : '';
+        if (i.target.value !== t) i.target.value = t;   /* only touch cells whose value really changed */
+        if (i.achieve.value !== a) i.achieve.value = a;
       });
+      snapshot = skipped ? '' : sig;             /* retry the skipped cells on the next poll */
+
+      lastAt = null;
+      dayRows.forEach(function (r) {
+        var t = r.updated_at ? new Date(r.updated_at) : null;
+        if (t && (!lastAt || t > lastAt)) lastAt = t;
+      });
+      showTime();
+      updateTotal();
+      if (!silent) setStatus('');
+    }).catch(function () {
+      if (!silent && my === seq) setStatus('Could not load the table. Check the connection.', 'err');
+    });
   }
 
   function save(p) {
@@ -1993,16 +2042,18 @@ if (!S) {
     if (!d) return Promise.resolve();
     delete pending[p];
     var rec = readRow(p);
+    var stamp = new Date();
     setStatus('Saving…');
     return fetch(SB_URL + '/rest/v1/' + TABLE + '?on_conflict=entry_date,party', {
       method: 'POST',
       headers: headers({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
       body: JSON.stringify([{
         entry_date: d, party: p, target: rec.target, achieve: rec.achieve,
-        updated_at: new Date().toISOString()
+        updated_at: stamp.toISOString()
       }])
     }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (d === dateEl.value) { lastAt = stamp; showTime(); }
       if (!Object.keys(pending).length) setStatus('Saved ' + nowStr(), 'ok');
     }).catch(function () {
       pending[p] = d; // keep it so the next change or Save retries
@@ -2155,7 +2206,7 @@ if (!S) {
   });
 
   dateEl.addEventListener('change', function () {
-    flush().then(load);
+    flush().then(function () { return load(false); });
   });
 
   /* ---------- download the table as a PNG (drawn on a canvas, so only the table is in the image) ---------- */
@@ -2205,7 +2256,8 @@ if (!S) {
     g.textAlign = 'right';
     g.fillStyle = mute;
     g.font = '600 13px ' + F;
-    g.fillText(ddmmyyyy(dateEl.value), tx + tw - 18, mid(ty, titleH));
+    var stampTxt = changedText(lastAt);
+    g.fillText(ddmmyyyy(dateEl.value) + (stampTxt ? '  ·  last changed ' + stampTxt : ''), tx + tw - 18, mid(ty, titleH));
 
     /* column header band */
     var hy = ty + titleH;
@@ -2294,7 +2346,9 @@ if (!S) {
   dateEl.value = todayStr();
   renderRows();
   updateTotal();
-  load();
+  load(false);
+  /* live refresh every 5 s; skipped while the tab is hidden */
+  setInterval(function () { if (!document.hidden) load(true); }, 5000);
 })();
 </script>
 </body>
