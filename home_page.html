@@ -160,6 +160,16 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--pr-a,#1d4ed8);outli
 .mini-total th,.mini-total td{font-weight:700;color:var(--ink);text-align:center;border-top:2px solid var(--line)}
 .mini-total th{text-align:left}
 .mini-total td{font-variant-numeric:tabular-nums}
+.mini-name{vertical-align:middle}
+.mini-acts{display:none;margin-left:.3rem;white-space:nowrap;vertical-align:middle}
+.mini.editing .mini-acts{display:inline-flex;gap:.15rem}
+.mini-ic{
+  width:22px;height:22px;border-radius:6px;border:0;background:none;cursor:pointer;
+  color:var(--mute);font-size:.68rem;display:inline-grid;place-items:center;
+  transition:background .2s,color .2s;
+}
+.mini-ic:hover{background:color-mix(in srgb,var(--pr-a,#1d4ed8) 12%,transparent);color:var(--pr-a,#1d4ed8)}
+.mini-ic.del:hover{background:color-mix(in srgb,#d1344a 12%,transparent);color:#d1344a}
 
 /* ---------- Route: one station per group ---------- */
 .route{display:block;position:relative;padding-top:clamp(.75rem,2vh,1.25rem);overflow:clip}
@@ -1577,6 +1587,11 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
           <div class="txt"><span class="name">AMM Penalty Sheet</span><span class="desc">Daily penalty check by party and siding</span></div>
           <span class="go"><i class="fas fa-arrow-right"></i></span>
         </a>
+        <a class="tile" href="checkbox.html" data-access="amm" style="--c:#0f8a6a">
+          <div class="ico"><i class="fas fa-square-check"></i></div>
+          <div class="txt"><span class="name">Checkbox</span><span class="desc">Daily MIS report checklist</span></div>
+          <span class="go"><i class="fas fa-arrow-right"></i></span>
+        </a>
       </div>
     </section>
 
@@ -1599,11 +1614,6 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
         <a class="tile" href="billing.html" data-access="amm" style="--c:#c2410c">
           <div class="ico"><i class="fas fa-file-invoice-dollar"></i></div>
           <div class="txt"><span class="name">Billing</span><span class="desc">Bills and billing records</span></div>
-          <span class="go"><i class="fas fa-arrow-right"></i></span>
-        </a>
-        <a class="tile" href="checkbox.html" data-access="amm" style="--c:#c2410c">
-          <div class="ico"><i class="fas fa-square-check"></i></div>
-          <div class="txt"><span class="name">Checkbox</span><span class="desc">Daily MIS report checklist</span></div>
           <span class="go"><i class="fas fa-arrow-right"></i></span>
         </a>
       </div>
@@ -1847,13 +1857,12 @@ if (!S) {
 <script id="mini-table-js">
 /* Daily target / achieve table on the home page.
    Supabase table homepage_table, one row per (entry_date, party).
-   The base parties always show. Parties added with + are saved for the date they were added on. */
+   The party list comes from the saved rows. Edit mode can add, rename and delete parties on every date. */
 (function () {
   'use strict';
   var SB_URL = 'https://pycmkjrmdieaqsbgrher.supabase.co';
   var SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc';
   var TABLE = 'homepage_table';
-  var BASE_PARTIES = ['pjpb', 'hzl', 'nlod', 'tphs', 'gets'];
   var DEBOUNCE_MS = 700;
   /* The party list lives in homepage_table as rows dated MASTER_DATE (no values), so it is shared by every date. */
   var MASTER_DATE = '1970-01-01';
@@ -1869,7 +1878,7 @@ if (!S) {
   var totA = document.getElementById('mini-tot-achieve');
   if (!box || !body) return;
 
-  var parties = BASE_PARTIES.slice();  // parties shown for the selected date
+  var parties = [];  // parties shown for the selected date
   var editing = false;
   var timers = {};   // party -> timeout id
   var pending = {};  // party -> date the unsaved edit belongs to
@@ -1929,10 +1938,13 @@ if (!S) {
     var tr = document.createElement('tr');
     tr.setAttribute('data-party', p);
     tr.innerHTML =
-      '<th scope="row"></th>' +
+      '<th scope="row"><span class="mini-name"></span><span class="mini-acts">' +
+      '<button type="button" class="mini-ic" data-act="rename" title="Rename" aria-label="Rename"><i class="fas fa-pen" aria-hidden="true"></i></button>' +
+      '<button type="button" class="mini-ic del" data-act="delete" title="Delete" aria-label="Delete"><i class="fas fa-trash" aria-hidden="true"></i></button>' +
+      '</span></th>' +
       '<td><input type="number" step="any" inputmode="decimal" placeholder="-" data-f="target" aria-label="' + p + ' target"></td>' +
       '<td><input type="number" step="any" inputmode="decimal" placeholder="-" data-f="achieve" aria-label="' + p + ' achieve"></td>';
-    tr.querySelector('th').textContent = p;
+    tr.querySelector('.mini-name').textContent = p;
     tr.querySelectorAll('input').forEach(function (el) {
       el.addEventListener('input', function () { queue(p); });
     });
@@ -1957,7 +1969,7 @@ if (!S) {
       return Promise.all([res[0].json(), res[1].json()]);
     }).then(function (both) {
       var rows = both[0];
-      var list = BASE_PARTIES.slice();
+      var list = [];
       /* every party saved on any date stays in the list for all dates */
       both[1].forEach(function (r) { if (list.indexOf(r.party) < 0) list.push(r.party); });
         rows.filter(function (r) { return r.entry_date === MASTER_DATE; })
@@ -2025,6 +2037,78 @@ if (!S) {
     setStatus('Unsaved changes…');
     timers[p] = setTimeout(function () { save(p); }, DEBOUNCE_MS);
   }
+
+  function cleanName(raw) {
+    var name = String(raw == null ? '' : raw).trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9 _-]{0,19}$/.test(name)) {
+      setStatus('Use 1 to 20 letters, numbers, spaces, - or _.', 'err');
+      return null;
+    }
+    return name;
+  }
+  function askText(message, opt) {
+    if (window.PRTPL && PRTPL.prompt) return PRTPL.prompt(message, opt);
+    return Promise.resolve(window.prompt(message, opt && opt.value || ''));
+  }
+  function askDelete(message) {
+    if (window.PRTPL && PRTPL.confirm) {
+      return PRTPL.confirm(message, { title: 'Delete party?', okLabel: 'Delete', danger: true });
+    }
+    return Promise.resolve(window.confirm(message));
+  }
+  function api(method, query, payload) {
+    return fetch(SB_URL + '/rest/v1/' + TABLE + '?' + query, {
+      method: method,
+      headers: headers({ Prefer: 'return=minimal' }),
+      body: payload ? JSON.stringify(payload) : undefined
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    });
+  }
+
+  function renameParty(oldName) {
+    askText('New name for ' + oldName.toUpperCase(), {
+      title: 'Rename party', value: oldName, placeholder: 'new name', okLabel: 'Rename'
+    }).then(function (raw) {
+      if (raw == null) return;
+      var name = cleanName(raw);
+      if (!name || name === oldName) return;
+      if (parties.indexOf(name) > -1) {
+        setStatus(name.toUpperCase() + ' is already in the table.', 'err');
+        return;
+      }
+      flush().then(function () {
+        setStatus('Renaming…');
+        return api('PATCH', 'party=eq.' + encodeURIComponent(oldName), { party: name })
+          .then(function () { return load(); })
+          .then(function () { setStatus('Renamed to ' + name.toUpperCase(), 'ok'); })
+          .catch(function () { setStatus('Could not rename. Try again.', 'err'); });
+      });
+    });
+  }
+
+  function deleteParty(name) {
+    askDelete('Delete ' + name.toUpperCase() + ' and all its saved values on every date?').then(function (ok) {
+      if (!ok) return;
+      clearTimeout(timers[name]);
+      delete pending[name];
+      setStatus('Deleting…');
+      return api('DELETE', 'party=eq.' + encodeURIComponent(name))
+        .then(function () { return load(); })
+        .then(function () { setStatus('Deleted ' + name.toUpperCase(), 'ok'); })
+        .catch(function () { setStatus('Could not delete. Try again.', 'err'); });
+    });
+  }
+
+  body.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    var tr = btn.closest('tr[data-party]');
+    if (!tr) return;
+    var p = tr.getAttribute('data-party');
+    if (btn.getAttribute('data-act') === 'rename') renameParty(p);
+    else deleteParty(p);
+  });
 
   function askName() {
     if (window.PRTPL && PRTPL.prompt) {
