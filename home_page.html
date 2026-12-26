@@ -112,12 +112,12 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--pr-a,#1d4ed8);outli
   background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 24px -20px rgba(15,33,66,.35);
 }
 .mini-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.55rem}
-.mini-date{display:inline-flex;align-items:center;gap:.4rem;color:var(--ink2);font:600 .8rem var(--body)}
+.mini-date{display:grid;grid-template-columns:auto auto;align-items:center;gap:.3rem .45rem;justify-items:start;color:var(--ink2);font:600 .8rem var(--body)}
 .mini-date input{
   font:600 .8rem var(--body);color:var(--ink);background:var(--bg);
   border:1px solid var(--line);border-radius:8px;padding:.2rem .4rem;height:28px;
 }
-.mini-time{font:600 .8rem var(--body);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mini-time{grid-column:2;padding-left:.1rem;font:600 .72rem var(--body);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mini-btn{
   height:28px;padding:0 .8rem;border-radius:999px;cursor:pointer;
   background:var(--bg);border:1px solid var(--line);color:var(--ink);font:600 .78rem var(--body);
@@ -1908,8 +1908,8 @@ if (!S) {
     return dayOf(d) === dateEl.value ? t : ddmmyyyy(dayOf(d)) + ' ' + t;
   }
   function showTime() {
-    timeEl.textContent = changedText(lastAt);
-    timeEl.title = lastAt ? 'Last changed ' + dayOf(lastAt) + ' ' + hhmm(lastAt) : '';
+    timeEl.textContent = lastAt ? 'Last updated at ' + changedText(lastAt) : '';
+    timeEl.title = lastAt ? 'Last updated ' + dayOf(lastAt) + ' ' + hhmm(lastAt) : '';
   }
   function fmt(n) {
     return n == null ? '-' : n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
