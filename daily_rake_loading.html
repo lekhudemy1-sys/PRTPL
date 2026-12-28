@@ -185,6 +185,16 @@
     .chip.sm { font-size:.8rem; padding:.06rem .3rem 0; }
   }
   @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .wagon .fill, td.prog .bar i, .toast, .mini { transition:none; } tbody:target .sec th { animation:none; } }
+  .period { margin-top:1.4rem; }
+  .periodbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.7rem 1rem; padding:.9rem 1.1rem; border-bottom:1px solid var(--rule); }
+  .periodbar .ctl input[type=date] { height:2.4rem; padding:0 .6rem; border:1px solid var(--rule-strong); border-radius:.3rem; font:600 1rem var(--display); color:var(--navy); background:#fff; }
+  .pnote { font-size:.9rem; color:var(--muted); }
+  .pwrap { position:relative; align-self:flex-end; }
+  .ppop { position:absolute; right:0; top:calc(100% + .5rem); z-index:40; display:flex; gap:.6rem; align-items:flex-end; padding:.7rem; background:#fff; border:1px solid var(--rule-strong); border-radius:.5rem; box-shadow:0 10px 24px rgba(23,40,58,.15); }
+  .ppop[hidden] { display:none; }
+  .ppop input[type=date] { height:2.4rem; padding:0 .6rem; border:1px solid var(--rule-strong); border-radius:.3rem; font:600 1rem var(--display); color:var(--navy); background:#fff; }
+  @media (min-width:1501px) { body.scrolled .pwrap { display:none; } }
+  @media (min-width:1501px) { .mini { display:none; } body.scrolled .mini { display:flex; } }
 </style>
 <meta name="pr-access" content="amm" />
 <meta name="description" content="AMM Daily Rake Loading Status – Prithvi Realcon logistics and performance portal." />
@@ -1336,6 +1346,15 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
       </div>
       <label class="ctl"><span>Days in month</span><div class="box"><input type="number" id="daysIn" min="1" max="31" aria-label="Days in month"></div></label>
       <div class="left-days" title="Days in month minus the day of the report date"><b id="daysLeft">0</b> days left</div>
+      <div class="pwrap">
+        <button type="button" class="btn" id="pToggle" aria-expanded="false" aria-controls="pPop">Period</button>
+        <div class="ppop" id="pPop" hidden>
+          <label class="ctl"><span>From</span><input type="date" id="pFrom" aria-label="Period from date"></label>
+          <label class="ctl"><span>To</span><input type="date" id="pTo" aria-label="Period to date"></label>
+          <button type="button" class="btn primary" id="pGo">Show</button>
+          <button type="button" class="btn" id="pDay">Day view</button>
+        </div>
+      </div>
       <div class="btns">
         <button type="button" class="btn" id="btnImg">Download image</button>
         <button type="button" class="btn primary" id="btnSave">Save entry</button>
@@ -1486,7 +1505,7 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
     }
   }
   function recalc() {
-    daysLeftN = num($('daysIn').value) - reportDate.getDate();
+    daysLeftN = periodMode ? periodLeft : num($('daysIn').value) - reportDate.getDate();
     $('daysLeft').textContent = daysLeftN;
     ALL.forEach(function (id) { var a = agg([id]); put(id, a, 2); $(id + '-l').classList.toggle('over', a.l > a.t); });
     SUBS.forEach(function (s) {
@@ -1567,6 +1586,7 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
   }
 
   function openDate(d) {
+    setPeriodUI(false);
     reportDate = d; $('dateIn').value = toISO(d); $('dateText').textContent = nice(d);
     var iso = toISO(d), first = iso.slice(0, 8) + '01';
     status('Loading ' + nice(d) + '…');
@@ -1618,6 +1638,7 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
 
   /* ---- save ---- */
   function saveEntry() {
+    if (periodMode) { status('Period view is read-only. Open a day to save entries.', 'bad'); return Promise.resolve(); }
     if (!reportDate) return Promise.resolve();
     var b = $('btnSave'), iso = toISO(reportDate), entries = collect(), days = num($('daysIn').value);
     if (!Object.keys(entries).length) { status('Nothing to save. Enter at least one target or loading value.', 'bad'); return Promise.resolve(); }
@@ -1770,8 +1791,100 @@ html[data-motion=lite] :where(.pr-dlg-box,#pr-menu){transition-duration:.12s!imp
   window.addEventListener('scroll', function () { document.body.classList.toggle('scrolled', window.scrollY > 180); }, { passive: true });
   $('dateIn').addEventListener('click', function () { try { $('dateIn').showPicker(); } catch (e) {} });
 
+  /* ---- period view ----
+     Target and loaded rakes are running monthly figures, so they are read from the last saved day
+     on or before the To date (never summed across days). Period loaded = sum of Today loading in the range. */
+  var pFromIn = $('pFrom'), pToIn = $('pTo');
+  function cellS(v, neg) { return '<td class="num' + (neg ? ' neg' : '') + '">' + v + '</td>'; }
+  /* months touched by a range, each with its first and last day */
+  function monthRange(from, to) {
+    var out = [], cur = parseISO(from), last = parseISO(to);
+    cur = new Date(cur.getFullYear(), cur.getMonth(), 1);
+    while (cur <= last) {
+      out.push({ start: toISO(cur), end: toISO(new Date(cur.getFullYear(), cur.getMonth() + 1, 0)), name: MONTHS[cur.getMonth()] + ' ' + cur.getFullYear() });
+      cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+    }
+    return out;
+  }
+  /* period mode: the main and summary tables show the period figures, read-only */
+  var periodMode = false, periodLeft = 0;
+  function setPeriodUI(on) {
+    periodMode = on;
+    ALL.forEach(function (id) { inp[id + '-t'].disabled = on; inp[id + '-d'].disabled = on; });
+    $('daysIn').disabled = on;
+    $('btnSave').disabled = on;
+    $('mainGrid').tHead.rows[0].cells[2].textContent = on ? 'Period loaded' : 'Today loading';
+  }
+  function showPeriod() {
+    var from = pFromIn.value, to = pToIn.value;
+    if (!from || !to) { say('Pick both dates.'); return; }
+    if (from > to) { say('The From date is after the To date.'); return; }
+    status('Loading period…');
+    var months = monthRange(from, to);
+    var reqs = [api(TABLE + '?report_date=gte.' + from + '&report_date=lte.' + to + '&select=report_date,entries')];
+    months.forEach(function (m) {
+      var cap = m.end < to ? m.end : to;   /* last saved day of the month, up to the To date */
+      reqs.push(api(TABLE + '?report_date=lte.' + cap + '&report_date=gte.' + m.start + '&order=report_date.desc&limit=1&select=report_date,entries'));
+    });
+    return Promise.all(reqs).then(function (res) {
+      var days = res[0], mEnt = res.slice(1);
+      /* every month in the range needs its own target */
+      for (var k = 0; k < months.length; k++) {
+        var row = mEnt[k][0];
+        var ok = row && row.entries && ALL.some(function (id) { return row.entries[id] && has(row.entries[id].t); });
+        if (!ok) {
+          status('Target not set for ' + months[k].name + '.', 'warn');
+          if (window.PRTPL) PRTPL.notice('Target not set for ' + months[k].name, 'No target is saved for ' + months[k].name + ' yet, so the period view cannot show a target or balance. Enter the month target on a day in ' + months[k].name + ' and save.', { icon: 'fa-triangle-exclamation' });
+          return;
+        }
+      }
+      /* targets are added across months; loaded = cumulative of each month's latest saved day */
+      var tgt = {}, loaded = {}, sumD = {};
+      months.forEach(function (m, k) {
+        var e = mEnt[k][0].entries;
+        ALL.forEach(function (id) {
+          var x = e[id] || {};
+          tgt[id] = (tgt[id] || 0) + num(x.t);
+          loaded[id] = (loaded[id] || 0) + num(x.l);
+        });
+      });
+      days.forEach(function (r) {
+        var e = r.entries || {};
+        ALL.forEach(function (id) { if (e[id] && has(e[id].d)) sumD[id] = (sumD[id] || 0) + num(e[id].d); });
+      });
+      var asOf = parseISO(mEnt[months.length - 1][0].report_date);
+      /* fill the existing boxes with period figures: Loaded = base + Today, so base = loaded - period loaded */
+      ALL.forEach(function (id) {
+        inp[id + '-t'].value = g(tgt[id] || 0);
+        inp[id + '-d'].value = g(sumD[id] || 0);
+        base[id] = (loaded[id] || 0) - (sumD[id] || 0);
+      });
+      periodLeft = dim(asOf) - asOf.getDate();
+      setPeriodUI(true);
+      dirty = false;
+      recalc();
+      var names = months.map(function (m) { return m.name; }).join(' + ');
+      status('Period ' + nice(parseISO(from)) + ' to ' + nice(parseISO(to)) + '. Target = ' + names + ' targets added together. Loaded to date up to ' + nice(asOf) + '. Asking per day = Balance ÷ ' + periodLeft + ' days left.', 'ok');
+    }).catch(function (e) { console.error('[AMM period]', e); status(dbError(e), 'bad'); });
+  }
+  var pPop = $('pPop');
+  function closePeriod() { pPop.hidden = true; $('pToggle').setAttribute('aria-expanded', 'false'); }
+  $('pToggle').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var opening = pPop.hidden;
+    pPop.hidden = !opening;
+    this.setAttribute('aria-expanded', String(opening));
+  });
+  document.addEventListener('click', function (e) {
+    if (!pPop.hidden && !pPop.contains(e.target) && e.target !== $('pToggle')) closePeriod();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePeriod(); });
+  $('pGo').addEventListener('click', function () { showPeriod(); closePeriod(); });
+  $('pDay').addEventListener('click', function () { closePeriod(); go(reportDate); });
+
   /* ---- start ---- */
   reportDate = yesterday(); $('dateText').textContent = nice(reportDate); $('dateIn').value = toISO(reportDate); $('daysIn').value = dim(reportDate); fill(null, 'carry'); recalc();
+  pFromIn.value = toISO(reportDate).slice(0, 8) + '01'; pToIn.value = toISO(reportDate);
   loadSaved().then(function () { openDate(reportDate); });
 })();
 </script>
