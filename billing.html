@@ -436,26 +436,57 @@ table:not(.editing) .period input::-webkit-calendar-picker-indicator{display:non
 @keyframes flicker{0%,100%{opacity:1}45%{opacity:.75}50%{opacity:1}70%{opacity:.85}}
 @keyframes shimmer{to{background-position:-200% 0}}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
-/* mining scene – driven mostly by JS for reliable SVG pivots; CSS helpers below */
-@keyframes wheelSpin{to{transform:rotate(360deg)}}
-@keyframes puffSmoke{
-  0%{transform:translate(0,0) scale(.4);opacity:0}
-  20%{opacity:.55}
-  100%{transform:translate(-12px,-36px) scale(1.8);opacity:0}
-}
-@keyframes coalDrop{
-  0%{transform:translate(0,0) scale(1);opacity:.85}
-  100%{transform:translate(0,48px) scale(.35);opacity:0}
-}
-.truck .wh{transform-box:fill-box;transform-origin:center;animation:wheelSpin 1.35s linear infinite}
-.puff{transform-box:fill-box;transform-origin:center;opacity:0;animation:puffSmoke 2.8s ease-out infinite}
-.puff.p2{animation-delay:1.4s}
-.cfx .cl,.lp{transform-box:fill-box;transform-origin:center;animation:coalDrop 2s ease-in infinite}
-.cfx .cl:nth-child(2),.lp:nth-child(2){animation-delay:.5s}
-.cfx .cl:nth-child(3),.lp:nth-child(3){animation-delay:1s}
-.lp:nth-child(4){animation-delay:1.4s}.lp:nth-child(5){animation-delay:1.8s}
-.lp:nth-child(6){animation-delay:2.1s}.lp:nth-child(7){animation-delay:2.4s}
-.lp:nth-child(8){animation-delay:2.7s}
+/* ---------- the loading story plays inside the hero scene (8 s loop) ---------- */
+.scene .arm{transform-origin:140px 240px}
+.scene .bucket{transform-origin:140px 140px}
+.scene .bed{transform-origin:8px 168px}
+.scene .heap{transform-origin:66px 138px;transform:scaleY(0)}
+.scene .wh{transform-box:fill-box;transform-origin:center}
+.scene .lp,.scene .bl,.scene .cfx{opacity:0}
+.scene .lvl,.scene .wh2{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0)}
+.scene .puff{opacity:0;transform-box:fill-box;transform-origin:center}
+.scene .arm{animation:Larm 45s ease-in-out infinite}
+.scene .bucket{animation:Lbucket 45s ease-in-out infinite}
+.scene .bl{animation:Lbl 45s linear infinite}
+.scene .heap{animation:Lheap 45s ease-in-out infinite}
+.scene .bed{animation:Lbed 45s ease-in-out infinite}
+.scene .truck{animation:Ltruck 45s ease-in-out infinite}
+.scene .wh{animation:Lwheel 45s ease-in-out infinite}
+.scene .puff{animation:Lpuff 45s ease-out infinite}
+.scene .lp{animation:Llump 45s linear infinite both}
+.scene .lvl{animation:Llvl 45s ease-in-out infinite}
+.scene .cfx{animation:Lcfx 45s linear infinite}
+.scene .cl{animation:Lcl .4s linear infinite}
+.scene .wh2{animation:Lwh2 45s ease-in-out infinite}
+.scene .rk{animation:Lrk 45s cubic-bezier(.4,0,.2,1) infinite}
+.scene .lp:nth-child(2){animation-delay:.14s}.scene .lp:nth-child(3){animation-delay:.28s}
+.scene .lp:nth-child(4){animation-delay:.42s}.scene .lp:nth-child(5){animation-delay:.56s}
+.scene .lp:nth-child(6){animation-delay:.7s}.scene .lp:nth-child(7){animation-delay:.84s}
+.scene .lp:nth-child(8){animation-delay:.98s}
+.scene .cl:nth-child(2){animation-delay:.13s}.scene .cl:nth-child(3){animation-delay:.27s}
+.scene .puff.p2{animation-delay:.25s}
+
+
+/* loader story: percentages of an 8 s loop */
+@keyframes Larm{0%,1.4%{transform:rotate(-112deg)}3%,4.8%{transform:rotate(62deg)}6.3%,7.7%{transform:rotate(-112deg)}9.3%,11.1%{transform:rotate(62deg)}12.6%,14%{transform:rotate(-112deg)}15.6%,17.4%{transform:rotate(62deg)}18.9%,100%{transform:rotate(-112deg)}}
+@keyframes Lbucket{0%{transform:rotate(-60deg)}1.4%,3%{transform:rotate(-110deg)}3.8%,4.8%{transform:rotate(20deg)}6.3%{transform:rotate(-60deg)}7.7%,9.3%{transform:rotate(-110deg)}10.1%,11.1%{transform:rotate(20deg)}12.6%{transform:rotate(-60deg)}14%,15.6%{transform:rotate(-110deg)}16.4%,17.4%{transform:rotate(20deg)}18.9%,100%{transform:rotate(-60deg)}}
+@keyframes Lbl{0%,1.3%{opacity:0}1.4%,3.8%{opacity:1}3.9%,7.6%{opacity:0}7.7%,10.1%{opacity:1}10.2%,13.9%{opacity:0}14%,16.4%{opacity:1}16.5%,100%{opacity:0}}
+@keyframes Lheap{0%,3.9%{transform:scaleY(0)}4.8%,10.2%{transform:scaleY(.34)}11.1%,16.5%{transform:scaleY(.67)}17.4%,48%{transform:scaleY(1)}56%,100%{transform:scaleY(0)}}
+@keyframes Lbed{0%,44%{transform:rotate(0)}48%,58%{transform:rotate(-32deg)}62%,100%{transform:rotate(0)}}
+@keyframes Ltruck{0%,25%{transform:translateX(0)}38%,40%{transform:translateX(330px)}44%,62%{transform:translateX(277px)}72%{transform:translateX(1000px)}72.01%,86%{transform:translateX(-340px)}99%,100%{transform:translateX(0)}}
+@keyframes Lwheel{0%,25%{transform:rotate(0)}38%,40%{transform:rotate(1477deg)}44%,62%{transform:rotate(1240deg)}72%,72.01%,86%{transform:rotate(4477deg)}99%,100%{transform:rotate(6120deg)}}
+@keyframes Lpuff{0%,21%{opacity:0;transform:translate(0,0) scale(.5)}23%{opacity:.6}28%,100%{opacity:0;transform:translate(-16px,-28px) scale(1.9)}}
+@keyframes Llump{0%,47.9%{opacity:0;transform:translate(478px,262px)}48%{opacity:1;transform:translate(478px,262px)}49.5%{opacity:1;transform:translate(480px,308px)}56%{opacity:1;transform:translate(412px,146px)}68%{opacity:1;transform:translate(745px,112px)}68.6%,100%{opacity:0;transform:translate(745px,112px)}}
+@keyframes Llvl{0%,68%{transform:scaleY(0)}80%{transform:scaleY(.8)}95%,100%{transform:scaleY(0)}}
+@keyframes Lcfx{0%,73.9%{opacity:0}74%,93.9%{opacity:1}94%,100%{opacity:0}}
+@keyframes Lcl{0%{transform:translateY(0);opacity:1}100%{transform:translateY(20px);opacity:.2}}
+@keyframes Lwh2{0%,74%{transform:scaleY(0)}94%,100%{transform:scaleY(1)}}
+@keyframes Lrk{0%,94%{transform:translateX(0)}100%{transform:translateX(120px)}}
+@keyframes Lp1{0%,22%{opacity:1}24%,98%{opacity:0}100%{opacity:1}}
+@keyframes Lp2{0%,22%{opacity:0}24%,42%{opacity:1}44%,100%{opacity:0}}
+@keyframes Lp3{0%,42%{opacity:0}44%,54%{opacity:1}56%,100%{opacity:0}}
+@keyframes Lp4{0%,54%{opacity:0}56%,71%{opacity:1}73%,100%{opacity:0}}
+@keyframes Lp5{0%,71%{opacity:0}73%,96%{opacity:1}98%,100%{opacity:0}}
 .chip.load{display:none;border-color:var(--accent);color:var(--accent-text)}
 .chip.load i{background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .chip.load span::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4,end) infinite}
@@ -1714,80 +1745,6 @@ $("imgCopy").addEventListener("click", async () => {
   });
   heroEl.addEventListener("mouseleave", () => scene.style.setProperty("--mx", 0));
 
-  /* --- mining scene elements (arm, bucket, truck, hopper, rake) --- */
-  const arm = scene.querySelector(".arm");
-  const bucket = scene.querySelector(".bucket");
-  const truck = scene.querySelector(".truck");
-  const heap = scene.querySelector(".heap");
-  const lvl = scene.querySelector(".lvl");
-  const rk = scene.querySelector(".rk");
-  const lpNodes = [...scene.querySelectorAll(".lp")];
-  /* place the floating coal lumps near the chute / wagon area */
-  const lpHome = [
-    [780, 255], [800, 248], [820, 260], [760, 262],
-    [790, 270], [810, 252], [770, 245], [830, 268]
-  ];
-  lpNodes.forEach((n, i) => {
-    const [x, y] = lpHome[i] || [800, 260];
-    n.setAttribute("cx", x);
-    n.setAttribute("cy", y);
-  });
-
-  const easeInOut = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-  function sceneFrame(t) {
-    /* cycle lengths in seconds */
-    const Tarm = 6.5, Ttruck = 9, Trake = 16, Tlvl = 7;
-    const ta = (t / 1000) % Tarm / Tarm;          /* 0..1 arm cycle */
-    const tt = (t / 1000) % Ttruck / Ttruck;
-    const tr = (t / 1000) % Trake / Trake;
-    const tl = (t / 1000) % Tlvl / Tlvl;
-
-    /* arm: swing from -14° (up) to +30° (down over wagon) */
-    let armDeg;
-    if (ta < .38) armDeg = -14 + 44 * easeInOut(ta / .38);       /* swing down */
-    else if (ta < .55) armDeg = 30;                               /* hold */
-    else armDeg = 30 - 44 * easeInOut((ta - .55) / .45);          /* swing up */
-
-    if (arm) arm.setAttribute("transform", `rotate(${armDeg.toFixed(2)} 140 240)`);
-
-    /* bucket: tip while arm is low */
-    let bktDeg = 0;
-    if (ta > .32 && ta < .58) {
-      const p = (ta - .32) / .26;
-      bktDeg = p < .5 ? 70 * easeInOut(p * 2) : 70 * (1 - easeInOut((p - .5) * 2));
-    }
-    if (bucket) bucket.setAttribute("transform", `rotate(${bktDeg.toFixed(2)} 140 142)`);
-
-    /* truck: slow roll + slight bounce of the bed */
-    const truckX = 12 * Math.sin(tt * Math.PI * 2);
-    if (truck) truck.setAttribute("transform", `translate(${truckX.toFixed(2)} 0)`);
-
-    /* coal heap in truck bed shrinks when dumping (scale around bed floor) */
-    if (heap) {
-      const scale = (ta > .35 && ta < .55)
-        ? 0.4 + 0.6 * Math.min(1, Math.abs(ta - .45) / .08)
-        : 1;
-      /* path sits roughly at y=118–138; scale toward the floor (y≈138) */
-      heap.setAttribute("transform", `translate(0 138) scale(1 ${scale.toFixed(3)}) translate(0 -138)`);
-    }
-
-    /* hopper level rises and drops as wagons fill */
-    if (lvl) {
-      const fill = tl < .45 ? easeInOut(tl / .45) : 1 - easeInOut((tl - .45) / .55);
-      const h = 6 + fill * 32;
-      lvl.setAttribute("height", h.toFixed(1));
-      lvl.setAttribute("y", (164 - h).toFixed(1));
-    }
-
-    /* rake of wagons slides slowly under the chute */
-    if (rk) {
-      const rx = - (tr * 240);
-      rk.setAttribute("transform", `translate(${rx.toFixed(1)} 0)`);
-    }
-  }
-
   const cv = $("fx"), ctx = cv.getContext("2d");
   let W = 0, H = 0, ps = [];
   function size() {
@@ -1806,7 +1763,6 @@ $("imgCopy").addEventListener("click", async () => {
     };
   }
   function frame(t) {
-    sceneFrame(t || performance.now());
     ctx.clearRect(0, 0, W, H);
     const light = document.documentElement.dataset.theme === "light";
     for (const p of ps) {
