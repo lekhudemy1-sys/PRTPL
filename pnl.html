@@ -32,7 +32,13 @@ input.name{width:170px}
 .status.ok{color:var(--green)}
 .status.err{color:var(--red)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-.tabs button.on{background:var(--onbg);color:var(--onink);border-color:var(--onbg);font-weight:700}
+.tabs button.on,.tabbar button.on{background:var(--onbg);color:var(--onink);border-color:var(--onbg);font-weight:700}
+.tabbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-bottom:14px}
+.tabbar .center{justify-self:center}
+.tabbar .right{justify-self:end;display:flex;gap:8px;flex-wrap:wrap}
+.linkbtn{display:inline-flex;align-items:center;min-height:40px;padding:6px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;font-size:14px}
+.linkbtn:hover{border-color:var(--accent)}
+#dash{max-width:1400px;margin:0 auto}
 .wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;white-space:nowrap}
@@ -99,19 +105,23 @@ body.shot{width:max-content;min-width:100vw}
     <span id="status" class="status" role="status"></span>
   </div>
   <div class="group">
+    <a class="linkbtn" href="home_page.html">← Back</a>
     <button id="theme" type="button">Light mode</button>
   </div>
 </div>
 
 <h1 id="title">Active Mines Management: Projected P&amp;L</h1>
 
-<nav class="tabs no-print">
-  <button data-tab="entry" class="on" type="button">Data entry</button>
-  <button data-tab="dash" type="button">Dashboard</button>
-  <button data-tab="daily" type="button">Daily progress</button>
+<nav class="tabbar no-print">
+  <div></div>
+  <div class="center"><button data-tab="dash" class="on" type="button">Dashboard</button></div>
+  <div class="right">
+    <button data-tab="entry" type="button">Data entry 🔒</button>
+    <button data-tab="daily" type="button">Daily progress 🔒</button>
+  </div>
 </nav>
 
-<section id="entry">
+<section id="entry" hidden>
   <p class="note">Targets come from the database. Leave a target box blank to use the database value (shown greyed). Penalty, direct-expense and bonus boxes take a ₹/MT rate, multiplied by RR quantity. Blank RR = target quantity. Data is saved in this browser.</p>
   <div class="wrap"><table id="pl"></table></div>
   <div class="bar" style="margin-top:14px">
@@ -120,7 +130,7 @@ body.shot{width:max-content;min-width:100vw}
   <h2 id="net"></h2>
 </section>
 
-<section id="dash" hidden></section>
+<section id="dash"></section>
 
 <section id="daily" hidden>
   <div class="bar">
@@ -240,7 +250,7 @@ async function loadTargets(){
     const unknown=mine.map(r=>r[DB.cols.party]).filter(p=>!clients.some(c=>norm(c)==norm(p)));
     let msg;
     if(!all.length)msg=`${DB.table} returned no rows (check its read policy)`;
-    else if(!mine.length)msg=`No ${DB.table} rows for ${period}`;
+    else if(!mine.length)msg="No data available for this month";
     else msg=`Targets loaded: ${matched} of ${clients.length} parties for ${period}`+(unknown.length?` · not in party list: ${unknown.join(", ")}`:"");
     setStatus(msg,matched?"ok":"err");
   }catch(e){
@@ -517,12 +527,22 @@ pl.addEventListener("click",e=>{
     save();build();calc();return;
   }
 });
-document.querySelector(".tabs").addEventListener("click",e=>{
+// Data entry and Daily progress are locked behind a password (unlocked for this browser session)
+const PASS="1234";
+function askPass(){
+  try{if(sessionStorage.getItem("amm-unlock")==="1")return true}catch(e){}
+  const p=prompt("Enter password to open this section");
+  if(p===PASS){try{sessionStorage.setItem("amm-unlock","1")}catch(e){}return true}
+  if(p!==null)alert("Wrong password");
+  return false;
+}
+document.querySelector(".tabbar").addEventListener("click",e=>{
   const b=e.target.closest("button[data-tab]");if(!b)return;
   const id=b.dataset.tab;
+  if((id=="entry"||id=="daily")&&!askPass())return;
   if(id=="daily")daily();
   ["entry","dash","daily"].forEach(x=>document.getElementById(x).hidden=x!=id);
-  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".tabbar button[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
 });
 document.getElementById("restore").onclick=()=>{data.hidden=[];save();build();calc()};
 document.getElementById("reload").onclick=loadTargets;
