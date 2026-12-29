@@ -7,7 +7,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
 <style>
 :root{--bg:#07162E;--panel:#0E2245;--line:#27457A;--field:#091A37;--ink:#F4F7FF;--mute:#B4C4E6;--accent:#FFC400;--onbg:#FFC400;--onink:#111;--head:#0B3D7A;--sec:#8E1B1B;--stripe:#B71C1C;--green:#4ADE80;--red:#FF7A7A;color-scheme:dark}
-[data-theme="light"]{--bg:#EEF2F8;--panel:#FFFFFF;--line:#C3CFE4;--field:#F1F5FC;--ink:#0B1B36;--mute:#43557A;--accent:#9B1C1C;--onbg:#9B1C1C;--onink:#FFFFFF;--green:#0B6B3A;--red:#B91C1C;color-scheme:light}
+[data-theme="light"]{--bg:#FAF6EF;--panel:#FFFDF8;--line:#E6DCCB;--field:#F5EFE3;--ink:#2B2118;--mute:#7D6B56;--accent:#8E1B1B;--onbg:#8E1B1B;--onink:#FFFDF8;--head:#2E3A52;--green:#2D7A4E;--red:#B3382C;color-scheme:light}
+[data-theme="light"] body{background:radial-gradient(1100px 560px at 12% -12%,#FFFBF2 0%,transparent 70%),radial-gradient(900px 500px at 105% 0%,#F7EEDD 0%,transparent 70%),var(--bg)}
+[data-theme="light"] .card{box-shadow:0 1px 2px rgba(70,50,25,.06),0 10px 28px -14px rgba(70,50,25,.22);transition:transform .25s ease,box-shadow .25s ease}
+[data-theme="light"] .card:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(70,50,25,.08),0 16px 34px -14px rgba(70,50,25,.26)}
+[data-theme="light"] .wrap{box-shadow:0 1px 2px rgba(70,50,25,.05),0 8px 22px -16px rgba(70,50,25,.2)}
+[data-theme="light"] button{background:#FFFDF8;box-shadow:0 1px 1px rgba(70,50,25,.06)}
+[data-theme="light"] h1{box-shadow:0 10px 26px -16px rgba(70,50,25,.35)}
+[data-theme="light"] th{color:#FFFDF8}
+[data-theme="light"] .kpi .big{color:#2B2118}
 [hidden]{display:none!important}
 *{box-sizing:border-box}
 body{margin:0;padding:20px;font:15px/1.5 'Space Grotesk',system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh}
@@ -80,6 +88,21 @@ tr.addrow td{text-align:left;padding:6px 10px;background:var(--panel)}
 .shot .wrap{overflow:visible}
 body.shot{width:max-content;min-width:100vw}
 .shot th:first-child,.shot td:first-child{position:static}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes settle{from{opacity:0;transform:scale(.92) rotate(-12deg)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.card{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.grid2>.card:nth-child(2){animation-delay:.05s}
+.grid2>.card:nth-child(3){animation-delay:.1s}
+.grid2>.card:nth-child(4){animation-delay:.15s}
+.grid2>.card:nth-child(5){animation-delay:.2s}
+.grid2>.card:nth-child(6){animation-delay:.25s}
+.kpis>.card:nth-child(n){animation-delay:.04s}
+.track i{transform-origin:left center;animation:grow .8s cubic-bezier(.2,.7,.2,1) both}
+.donut{animation:settle .8s cubic-bezier(.2,.7,.2,1) both}
+.kpi .big{animation:fade .6s ease both}
+.tabbar button,.tabs button{transition:background .25s ease,color .25s ease,border-color .25s ease,transform .15s ease}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{
   :root,[data-theme="light"]{--bg:#fff;--panel:#fff;--line:#bbb;--ink:#111;--mute:#444;--field:#f2f2f2;--green:#0B6B3A;--red:#B91C1C;--accent:#9B1C1C}
