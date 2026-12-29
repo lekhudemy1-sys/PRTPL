@@ -9,107 +9,227 @@
 :root{--bg:#eef1f4;--card:#fff;--ink:#17222d;--mute:#64727f;--line:#dbe2e8;--amber:#f2b300;--ok:#15875a;--bad:#c0392b;--sky:linear-gradient(#8cc8f2,#e8f5ff);color-scheme:light}
 :root[data-theme="dark"]{--bg:#10161c;--card:#1a232c;--ink:#e9eff4;--mute:#93a3b1;--line:#2c3945;--ok:#52c995;--bad:#ff8a7d;--sky:linear-gradient(#0b1026,#2b3a67);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
-main{max-width:820px;margin:auto;padding:24px 16px 48px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
-h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.02em;line-height:1.2}
-header p{margin:4px 0 0;color:var(--mute)}
-h2{font-size:1.05rem;font-weight:700;margin:22px 0 8px}
-input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0;transition:border-color .2s,background .2s,transform .15s}
-button{cursor:pointer;font-weight:700}
-button:hover{border-color:var(--amber)}
-button:active{transform:scale(.96)}
-:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-header{flex-wrap:wrap}
-header>div:last-child{margin-left:auto}
-.back{display:inline-block;margin-left:4px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:700;text-decoration:none}
-#save{font-size:.85rem;color:var(--ok);font-weight:700;margin-right:8px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 14px/1.4 "Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+main{max-width:1180px;margin:auto;padding:14px 18px 40px}
+input,select,button,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-height:34px;min-width:0;text-decoration:none;display:inline-flex;align-items:center}
+input[type=checkbox]{appearance:none;flex:none;width:22px;height:22px;min-width:22px;min-height:22px;margin:0;padding:0;border-radius:50%;border:2px solid var(--mute);cursor:pointer;display:grid;place-content:center}
+input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok)}
+input[type=checkbox]:checked::after{content:"✓";color:#fff;font-size:.8rem;font-weight:800;line-height:1}
+button,.btn{cursor:pointer;font-weight:700;border-radius:999px}
+button:hover,.btn:hover{border-color:var(--amber)}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.35rem;font-weight:800;letter-spacing:-.01em}
+h2{display:flex;align-items:center;gap:6px;font-size:.95rem;margin:0 0 8px}
+.hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#save{font-size:.82rem;color:var(--ok);font-weight:700;margin-right:4px}
 #save.bad{color:var(--bad)}
-.road{position:relative;height:120px;border-radius:16px;overflow:hidden;margin-bottom:12px;background:var(--sky)}
-.road::after{content:"";position:absolute;inset:auto 0 0;height:26px;background:repeating-linear-gradient(90deg,#f2b300 0 24px,transparent 24px 48px) 0 12px/100% 3px no-repeat,#262b30}
-.truck{position:absolute;z-index:1;bottom:12px;left:8px;width:130px;transition:left 1.1s cubic-bezier(.3,.9,.3,1)}
-.truck svg{display:block;width:100%;animation:bob .5s ease-in-out infinite alternate}
-.wheel{animation:spin 1s linear infinite;transform-box:fill-box;transform-origin:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.row-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar input{flex:1 1 220px}
+.controls{margin:10px 0;padding:8px 12px}
+.controls #shown{color:var(--mute);font-variant-numeric:tabular-nums}
+.push{margin-left:auto}
+.road{position:relative;height:72px;border-radius:16px;overflow:hidden;margin-bottom:10px;background:var(--sky)}
+.road::before{content:"";position:absolute;top:8px;left:55%;width:20px;height:20px;border-radius:50%;background:#ffd23f;box-shadow:0 0 16px #ffd23f}
+:root[data-theme="dark"] .road::before{background:transparent;box-shadow:inset -7px 4px 0 #f4f1d0}
+.road::after{content:"";position:absolute;inset:auto 0 0;height:14px;background:repeating-linear-gradient(90deg,#f2b300 0 16px,transparent 16px 32px) 0 6px/100% 2px no-repeat,#262b30}
 .road.moving::after{animation:road .5s linear 3}
-.road::before{content:"";position:absolute;top:14px;left:55%;width:34px;height:34px;border-radius:50%;background:#ffd23f;box-shadow:0 0 24px #ffd23f}
-:root[data-theme="dark"] .road::before{background:transparent;box-shadow:inset -10px 6px 0 #f4f1d0}
-@keyframes road{to{background-position:-48px 12px,0 0}}
-@keyframes bob{to{transform:translateY(-2px)}}
+@keyframes road{to{background-position:-32px 6px,0 0}}
+.truck{position:absolute;z-index:1;bottom:6px;left:6px;width:84px;transition:left 1.1s cubic-bezier(.3,.9,.3,1)}
+.truck svg{display:block;width:100%;animation:bob .5s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-1px)}}
+.wheel{animation:spin 1s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes spin{to{transform:rotate(360deg)}}
 #coal{transform-box:fill-box;transform-origin:bottom;transition:transform .8s}
-#pct{position:absolute;top:8px;right:16px;color:#fff;font-size:2rem;font-weight:800;text-shadow:0 1px 6px #0008}
-#stamp{position:absolute;top:20px;left:18px;border:3px solid #fff;color:#fff;background:#15875a;padding:3px 14px;font-weight:800;border-radius:8px;opacity:0;transform:rotate(-8deg) scale(2.5);transition:.4s cubic-bezier(.3,1.5,.5,1)}
+#pct{position:absolute;top:4px;right:12px;color:#fff;font-size:1.2rem;font-weight:800;text-shadow:0 1px 6px #0008}
+#stamp{position:absolute;top:10px;left:12px;border:2px solid #fff;color:#fff;background:var(--ok);padding:1px 10px;font-size:.8rem;font-weight:800;border-radius:6px;opacity:0;transform:rotate(-8deg) scale(2.5);transition:.4s cubic-bezier(.3,1.5,.5,1)}
 .done #stamp{opacity:1;transform:rotate(-8deg)}
-.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.kpi{background:var(--card);border-radius:12px;padding:12px 16px;color:var(--mute);border-bottom:4px solid var(--c)}
-.kpi b{display:block;font-size:1.9rem;font-weight:800;color:var(--ink);line-height:1.2;font-variant-numeric:tabular-nums}
-.row{display:grid;grid-template-columns:minmax(0,1.3fr) auto auto minmax(0,1.3fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;transition:opacity .3s,background .3s}
-.row input[type=checkbox]{appearance:none;width:26px;height:26px;border-radius:50%;padding:0;border:2px solid var(--mute);cursor:pointer;display:grid;place-content:center}
-.row input:checked[type=checkbox]{background:var(--ok);border-color:var(--ok)}
-.row input:checked[type=checkbox]::after{content:"✓";color:#fff;font-weight:800}
-.name{font-weight:700;overflow-wrap:anywhere}
-.remark{background:transparent;border-color:transparent}
-.remark:hover,.remark:focus{border-color:var(--line)}
-.del{border:0;background:transparent;color:var(--mute)}
-.row label{display:flex;gap:6px;align-items:center;cursor:pointer}
-.row.ok{border-left:5px solid var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card))}
-.row.bad{border-left:5px solid var(--bad)}
-select.Correct{color:var(--ok)}
-select.Error{color:var(--bad)}
-.empty:empty::before{content:attr(data-empty);display:block;color:var(--mute);padding:4px 2px}
-.chunk{position:fixed;top:-20px;width:11px;height:11px;border-radius:3px;pointer-events:none;animation:fall 2s ease-in forwards}
+.chunk{position:fixed;top:-20px;width:10px;height:10px;border-radius:3px;pointer-events:none;animation:fall 2s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
-@media (max-width:640px){.row{grid-template-columns:auto 1fr auto}.name{grid-column:1/3}.del{grid-column:3;grid-row:1}.row select{grid-column:2/-1}.remark{grid-column:1/-1}}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-bottom:3px solid var(--c);border-radius:12px;padding:6px 12px;color:var(--mute);font-size:.78rem;font-weight:600}
+.kpi b{display:block;font-size:1.35rem;font-weight:800;color:var(--ink);line-height:1.2;font-variant-numeric:tabular-nums}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.split section{min-width:0}
+.count{display:inline-grid;place-items:center;min-width:24px;height:20px;padding:0 7px;border-radius:999px;background:var(--line);font-size:.75rem;font-weight:800;font-variant-numeric:tabular-nums}
+#pendSearch{width:100%;margin-bottom:8px}
+.empty:empty{border:1px dashed var(--line);border-radius:12px;padding:14px}
+.empty:empty::before{content:attr(data-empty);display:block;text-align:center;color:var(--mute)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:3px 8px;align-items:center;padding:7px 10px;margin-bottom:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.row.ok{border-left:4px solid var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card))}
+.row.bad{border-left:4px solid var(--bad)}
+.row .tick{grid-column:1;grid-row:1/3;align-self:center;display:grid}
+.row .name{grid-column:2;grid-row:1;font-weight:700;overflow-wrap:anywhere;font-size:.92rem}
+.name small{color:var(--mute);font-weight:600;font-size:.8rem;margin-left:4px}
+.row .acc{grid-column:3;grid-row:1}
+.row .del{grid-column:4;grid-row:1}
+.row .remark{grid-column:2/5;grid-row:2;min-height:28px;padding:3px 10px;font-size:.84rem;background:transparent;border-color:transparent}
+.row .remark:hover,.row .remark:focus{border-color:var(--line);background:var(--card)}
+select.acc{font-size:.84rem;padding:4px 10px;min-height:30px;border-radius:999px;font-weight:700}
+select[data-v="Correct"]{color:var(--ok)}
+select[data-v="Error"]{color:var(--bad)}
+.del{min-height:28px;padding:0 8px;border:0;background:transparent;color:var(--mute);font-size:.8rem}
+.del:hover{color:var(--bad)}
+.assigned .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.assigned h2{margin:0}
+.seg{display:inline-flex;gap:3px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:999px}
+.seg button{border:0;background:transparent;min-height:30px;padding:4px 14px;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{min-height:30px;padding:3px 12px;font-size:.84rem}
+.chip.on{background:var(--amber);border-color:var(--amber);color:#17222d}
+.gsec{margin-bottom:10px}
+.gsec h3{margin:0 0 6px;font-size:.76rem;color:var(--mute);font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.task{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px;margin-bottom:6px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.task.ok{border-left:4px solid var(--ok)}
+.tname{overflow-wrap:anywhere;font-weight:600}
+.pill{font-size:.74rem;font-weight:800;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.pill.Done{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.Pending{background:color-mix(in srgb,var(--amber) 24%,transparent)}
+.note{margin:0;color:var(--mute);text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px}
+dialog{width:min(560px,92vw);padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 20px 50px #0006}
+dialog::backdrop{background:#0008}
+.dlg{padding:16px 18px}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dlg-head h2{margin:0;font-size:1.05rem}
+.hint{margin:0 0 10px;color:var(--mute);font-size:.84rem}
+#assignList{max-height:55vh;overflow:auto}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,160px) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.aname{font-weight:600;overflow-wrap:anywhere;width:100%}
+.assignee{width:100%}
+.adel{min-height:28px;padding:0 10px;border:0;background:transparent;color:var(--mute);font-size:.8rem;cursor:pointer}
+.adel:hover{color:var(--bad)}
+body[data-view="assign"] #trackerOnly{display:none}
+body[data-view="tracker"] #assigned{display:none}
+@media (max-width:760px){
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .split{grid-template-columns:1fr}
+  .push{margin-left:0;width:100%;justify-content:center}
+  .arow{grid-template-columns:1fr}
+  .task{grid-template-columns:auto minmax(0,1fr) auto}
+  .task .pill{grid-column:2/4;justify-self:start}
+}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}.chunk{display:none}}
-@media print{.bar,.del,.road,#save,#theme,.back{display:none}}
+.sky{position:absolute;inset:0;pointer-events:none}
+.sky::before{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(1.5px 1.5px at 12% 22%,#fff,transparent),radial-gradient(1px 1px at 30% 62%,#fff,transparent),radial-gradient(1.5px 1.5px at 47% 16%,#fff,transparent),radial-gradient(1px 1px at 63% 46%,#fff,transparent),radial-gradient(1.5px 1.5px at 78% 24%,#fff,transparent),radial-gradient(1px 1px at 92% 60%,#fff,transparent)}
+:root[data-theme="dark"] .sky::before{opacity:1;animation:twinkle 2.6s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.3}to{opacity:1}}
+.cloud{position:absolute;top:var(--t);left:-90px;width:58px;height:16px;border-radius:99px;background:#fff;opacity:.92;animation:drift var(--d) linear infinite;animation-delay:var(--dl,0s)}
+.cloud::before{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;left:10px;top:-11px}
+.cloud::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;left:28px;top:-7px}
+.c1{--t:12px;--d:26s}
+.c2{--t:34px;--d:34s;--dl:-14s;transform:scale(.7)}
+.c3{--t:4px;--d:42s;--dl:-24s;transform:scale(.55)}
+@keyframes drift{from{left:-90px}to{left:calc(100% + 90px)}}
+:root[data-theme="dark"] .cloud{opacity:0}
+.puff{fill:#cfd6dd;opacity:0;animation:puff 1.8s ease-out infinite}
+.p2{animation-delay:.6s}.p3{animation-delay:1.2s}
+:root[data-theme="dark"] .puff{fill:#8795a3}
+@keyframes puff{0%{opacity:.85;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(-16px,-18px) scale(1.7)}}
+.lamp{animation:lamp 1.2s ease-in-out infinite alternate}
+@keyframes lamp{to{opacity:.35}}
+.truck.hop{animation:hop .6s ease}
+@keyframes hop{30%{transform:translateY(-7px)}60%{transform:translateY(-2px)}}
+.row:hover,.task:hover{border-color:color-mix(in srgb,var(--amber) 55%,var(--line))}
+.kpi{transition:transform .2s}
+.kpi:hover{transform:translateY(-2px)}
+.seg button{transition:background .2s,color .2s}
+@media print{.toolbar,.controls,.road,.hd,.assigned,dialog{display:none}}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div><h1>MIS Report Tracker</h1></div>
-    <div style="white-space:nowrap"><span id="save" role="status"></span> <button id="theme"></button> <a class="back" href="home_page.html">← Back</a></div>
+    <h1>MIS Report Tracker</h1>
+    <div class="hd">
+      <span id="save" role="status"></span>
+      <button id="settingsBtn" type="button">⚙ Settings</button>
+      <button id="theme" type="button"></button>
+      <a class="btn" href="home_page.html">← Back</a>
+    </div>
   </header>
-  <div class="bar">
-    <select id="period" aria-label="Period"><option value="R">From – To</option><option value="D">Daily</option><option value="W">Weekly</option><option value="M">Monthly</option></select>
-    <input type="date" id="date" aria-label="Date">
-    <span id="toBox">to <input type="date" id="to" aria-label="To date"></span>
-    <strong id="shown"></strong>
+
+  <div id="trackerOnly">
+    <section class="card row-bar toolbar">
+      <input id="newName" placeholder="New task name" aria-label="New task name">
+      <button id="add" type="button">Add task</button>
+      <button id="csv" type="button">Download CSV</button>
+      <button id="img" type="button">Generate image</button>
+      <button id="reset" type="button">Clear this period</button>
+    </section>
+
+    <div class="card row-bar controls">
+      <select id="period" aria-label="Period"><option value="R">From – To</option><option value="D">Daily</option><option value="W">Weekly</option><option value="M">Monthly</option></select>
+      <input type="date" id="date" aria-label="Date">
+      <span id="toBox">to <input type="date" id="to" aria-label="To date"></span>
+      <strong id="shown"></strong>
+      <a class="btn push" href="#assign">Assigned view →</a>
+    </div>
+
+    <div class="road" id="road" aria-hidden="true">
+    <div class="sky"><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i></div>
+      <div id="stamp">ALL VERIFIED</div><div id="pct">0%</div>
+      <div class="truck" id="truck"><svg viewBox="0 0 130 68">
+        <g><circle class="puff" cx="100" cy="14" r="3.5"/><circle class="puff p2" cx="100" cy="14" r="3.5"/><circle class="puff p3" cx="100" cy="14" r="3.5"/></g>
+        <path id="coal" d="M8 24L20 10L32 16L46 4L60 15L72 8L82 24Z" fill="#111"/>
+        <path d="M4 22H86L80 48H10Z" fill="#f2b300"/>
+        <text x="45" y="41" text-anchor="middle" font-size="17" font-weight="800" fill="#17222d">KCPL</text>
+        <path d="M90 18h22l14 20v12H90Z" fill="#e4572e"/><path d="M96 23h13l10 14H96Z" fill="#bfe3ff"/>
+        <circle class="lamp" cx="124" cy="42" r="3" fill="#fff7b0"/>
+        <rect x="6" y="47" width="120" height="7" fill="#444"/>
+        <g class="wheel"><circle cx="24" cy="56" r="10" fill="#111"/><path d="M18 56h12M24 50v12" stroke="#ccc" stroke-width="2"/></g><g class="wheel"><circle cx="48" cy="56" r="10" fill="#111"/><path d="M42 56h12M48 50v12" stroke="#ccc" stroke-width="2"/></g><g class="wheel"><circle cx="108" cy="56" r="10" fill="#111"/><path d="M102 56h12M108 50v12" stroke="#ccc" stroke-width="2"/></g>
+      </svg></div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi" style="--c:#4a7fb5">Total reports<b id="kTotal">0</b></div>
+      <div class="kpi" style="--c:#2a9d63">Posted<b id="kPosted">0</b></div>
+      <div class="kpi" style="--c:var(--amber)">Not posted<b id="kNot">0</b></div>
+      <div class="kpi" style="--c:#1f9e9e">Correct<b id="kCorrect">0</b></div>
+      <div class="kpi" style="--c:#d6453a">Errors found<b id="kErrors">0</b></div>
+      <div class="kpi" style="--c:#8a63c9">Pending<b id="kAcc">0</b></div>
+    </div>
+
+    <div class="split">
+      <section class="card">
+        <h2>Pending <span class="count" id="cPend">0</span></h2>
+        <input id="pendSearch" type="search" placeholder="Search pending reports" aria-label="Search pending reports">
+        <div id="pending" class="empty" data-empty="Nothing pending."></div>
+      </section>
+      <section class="card">
+        <h2>Done <span class="count" id="cDone">0</span></h2>
+        <div id="done" class="empty" data-empty="Posted and correct reports move here."></div>
+      </section>
+    </div>
   </div>
-  <div class="road" id="road" aria-hidden="true">
-    <div id="stamp">ALL VERIFIED</div><div id="pct">0%</div>
-    <div class="truck" id="truck"><svg viewBox="0 0 130 68">
-      <path id="coal" d="M8 24L20 10L32 16L46 4L60 15L72 8L82 24Z" fill="#111"/>
-      <path d="M4 22H86L80 48H10Z" fill="#f2b300"/>
-      <text x="45" y="41" text-anchor="middle" font-size="17" font-weight="800" fill="#17222d">KCPL</text>
-      <path d="M90 18h22l14 20v12H90Z" fill="#e4572e"/><path d="M96 23h13l10 14H96Z" fill="#bfe3ff"/>
-      <rect x="6" y="47" width="120" height="7" fill="#444"/>
-      <g class="wheel"><circle cx="24" cy="56" r="10" fill="#111"/><path d="M18 56h12M24 50v12" stroke="#ccc" stroke-width="2"/></g><g class="wheel"><circle cx="48" cy="56" r="10" fill="#111"/><path d="M42 56h12M48 50v12" stroke="#ccc" stroke-width="2"/></g><g class="wheel"><circle cx="108" cy="56" r="10" fill="#111"/><path d="M102 56h12M108 50v12" stroke="#ccc" stroke-width="2"/></g>
-    </svg></div>
-  </div>
-  <div class="kpis">
-    <div class="kpi" style="--c:#4a7fb5">Total reports<b id="kTotal">0</b></div>
-    <div class="kpi" style="--c:#2a9d63">Posted<b id="kPosted">0</b></div>
-    <div class="kpi" style="--c:var(--amber)">Not posted<b id="kNot">0</b></div>
-    <div class="kpi" style="--c:#1f9e9e">Correct<b id="kCorrect">0</b></div>
-    <div class="kpi" style="--c:#d6453a">Errors found<b id="kErrors">0</b></div>
-    <div class="kpi" style="--c:#8a63c9">Pending<b id="kAcc">0</b></div>
-  </div>
-  <h2>Pending</h2>
-  <div id="pending" class="empty" data-empty="Nothing pending."></div>
-  <h2>Done</h2>
-  <div id="done" class="empty" data-empty="Posted and correct reports move here."></div>
-  <div class="bar" style="margin-top:18px">
-    <input id="newName" placeholder="New report name" aria-label="New report name" style="flex:1">
-    <button id="add">Add report</button>
-  </div>
-  <div class="bar">
-    <button id="csv">Download CSV</button>
-    <button id="img">Generate image</button>
-    <button id="reset">Clear this period</button>
-  </div>
+
+  <section class="card assigned" id="assigned">
+    <div class="head">
+      <a class="btn" href="#tracker">← Tracker</a>
+      <h2>Assigned <span class="count" id="cAssign">0</span></h2>
+      <div class="seg" role="group" aria-label="Group tasks by">
+        <button type="button" data-group="person" class="on">By person</button>
+        <button type="button" data-group="status">By status</button>
+        <button type="button" data-group="none">Not assigned</button>
+      </div>
+    </div>
+    <div id="groupChips" class="chips"></div>
+    <div id="groupList"></div>
+  </section>
 </main>
+
+<dialog id="settings">
+  <div class="dlg">
+    <div class="dlg-head"><h2>Settings</h2><button id="closeSet" type="button">Close</button></div>
+    <p class="hint">Rename, delete or assign a person to each report. Type a new name and press Enter / blur to rename.</p>
+    <div id="assignList"></div>
+  </div>
+</dialog>
+<datalist id="assignees"></datalist>
+
 <script>
 const DB = "https://pycmkjrmdieaqsbgrher.supabase.co/rest/v1/";
 const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc";
@@ -118,10 +238,12 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e)
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const enc = encodeURIComponent;
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const OPTS = '<option value="Not checked">Pending</option><option value="Correct">Correct</option><option value="Error">Error found</option>';
 
-let data = read("misCache") || {reports:["DO lifting report","Dispatch report","Trip report","Vehicle status report","Diesel report"], days:{}};
-let queue = read("misQueue") || {};
-const persist = () => { write("misCache", data); write("misQueue", queue); };
+const DEFAULTS = ["DO lifting report","Dispatch report","Trip report","Vehicle status report","Diesel report"];
+let seeded = false;
+let data = {reports:[], days:{}, assign:{}};
+let queue = {};
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 $("date").value = $("to").value = today();
 
@@ -159,14 +281,13 @@ function flush(){
         const op = queue[k];
         await api(...op);
         if (queue[k] === op) delete queue[k];
-        persist();
       }
       note("Saved ✓");
     } catch(s) { note(why(s), true); retry = setTimeout(flush, 5000); }
   });
 }
 function put(key, op, wait){
-  delete queue[key]; queue[key] = op; persist(); note("Saving…");
+  delete queue[key]; queue[key] = op; note("Saving…");
   clearTimeout(timer); timer = setTimeout(flush, wait || 0);
 }
 function saveCheck(n){
@@ -174,7 +295,7 @@ function saveCheck(n){
   return ["c|" + p + "|" + n, ["POST", "mis_checks?on_conflict=period,report", {period:p, report:n, done:x.done, acc:x.acc, remark:x.remark}]];
 }
 const saveReport = n => ["r|" + n, ["POST", "mis_reports?on_conflict=name", {name:n}]];
-const typing = () => document.activeElement.classList.contains("remark");
+const typing = () => document.activeElement.matches(".remark, .assignee, select.acc, .aname");
 
 async function load(){
   if (typing()) return;
@@ -182,29 +303,77 @@ async function load(){
   await flush();
   if (Object.keys(queue).length) return;
   try {
-    const [r, c] = await Promise.all([api("GET", "mis_reports?select=name&order=id"), api("GET", "mis_checks?select=report,done,acc,remark&period=eq." + enc(p))]);
+    let [r, c] = await Promise.all([api("GET", "mis_reports?select=name,assignee&order=id"), api("GET", "mis_checks?select=report,done,acc,remark&period=eq." + enc(p))]);
+    if (!r.length && !seeded) {
+      await api("POST", "mis_reports?on_conflict=name", DEFAULTS.map(name => ({name})));
+      r = DEFAULTS.map(name => ({name, assignee:null}));
+    }
+    seeded = true;
     if (p !== periodKey() || Object.keys(queue).length || typing()) return;
     data.reports = r.map(x => x.name);
+    data.assign = Object.fromEntries(r.filter(x => x.assignee).map(x => [x.name, x.assignee]));
     data.days[p] = Object.fromEntries(c.map(x => [x.report, {done:x.done, acc:x.acc, remark:x.remark}]));
-    persist(); render();
+    lastF = -1; // force road animation on period load
+    render();
   } catch(s) { note(why(s), true); }
 }
 
-/* screen */
+/* state shared by the tracker and the Assigned view */
 const rows = new Map();
+let wasDone = false, shownPeriod, lastF = -1;
+let group = "person", pick = null;
+function setAssign(n, v){
+  if (v) data.assign[n] = v; else delete data.assign[n];
+  put("a|" + n, ["PATCH", "mis_reports?name=eq." + enc(n), {assignee: v || null}]);
+}
+const setDone = (n, v) => { get(n).done = v; put(...saveCheck(n)); update(); };
+const setAcc = (n, v) => { get(n).acc = v; put(...saveCheck(n)); update(); };
+
+function renameReport(oldN, newN){
+  newN = (newN || "").trim();
+  if (!newN || newN === oldN || data.reports.includes(newN)) return false;
+  // local data
+  data.reports = data.reports.map(r => r === oldN ? newN : r);
+  if (data.assign[oldN]) { data.assign[newN] = data.assign[oldN]; delete data.assign[oldN]; }
+  Object.keys(data.days).forEach(p => {
+    if (data.days[p][oldN]) {
+      data.days[p][newN] = data.days[p][oldN];
+      delete data.days[p][oldN];
+    }
+  });
+  // DB: remove old report, upsert new, move current-period check
+  put("r|" + oldN, ["DELETE", "mis_reports?name=eq." + enc(oldN)]);
+  put(...saveReport(newN));
+  const p = periodKey();
+  if (data.days[p] && data.days[p][newN]) {
+    put("c|" + p + "|" + oldN, ["DELETE", "mis_checks?period=eq." + enc(p) + "&report=eq." + enc(oldN)]);
+    put(...saveCheck(newN));
+  }
+  return true;
+}
+
+function deleteReport(n){
+  data.reports = data.reports.filter(r => r !== n);
+  delete data.assign[n];
+  Object.keys(data.days).forEach(p => { if (data.days[p]) delete data.days[p][n]; });
+  put("r|" + n, ["DELETE", "mis_reports?name=eq." + enc(n)]);
+  // also clear any queued checks for this report
+  Object.keys(queue).forEach(k => { if (k.includes("|" + n)) delete queue[k]; });
+  render();
+}
+
+/* tracker rows */
 function makeRow(n){
   const row = document.createElement("div");
   row.className = "row";
-  row.innerHTML = `<span class="name"></span><label><input type="checkbox">Posted</label><select aria-label="Accuracy check"><option value="Not checked">Pending</option><option>Correct</option><option value="Error">Error found</option></select><input class="remark" placeholder="Remark / error details" aria-label="Remark"><button class="del" aria-label="Remove report">✕</button>`;
-  const [name, box, sel, remark, del] = [".name", "[type=checkbox]", "select", ".remark", ".del"].map(q => row.querySelector(q));
-  name.textContent = n;
-  box.onchange = () => { get(n).done = box.checked; if (!calm) box.animate([{transform:"scale(1.5)"}, {transform:"none"}], 350); put(...saveCheck(n)); update(); };
-  sel.onchange = () => { get(n).acc = sel.value; put(...saveCheck(n)); update(); if (sel.value === "Error" && !calm) row.animate([{translate:"0"}, {translate:"-8px"}, {translate:"8px"}, {translate:"0"}], 400); };
+  row.innerHTML = `<label class="tick" title="Posted"><input type="checkbox" aria-label="Posted"></label><span class="name"></span><select class="acc" aria-label="Accuracy check">${OPTS}</select><button class="del" type="button" aria-label="Remove report">✕</button><input class="remark" placeholder="Remark / error details" aria-label="Remark">`;
+  const box = row.querySelector("[type=checkbox]"), sel = row.querySelector("select"), remark = row.querySelector(".remark"), del = row.querySelector(".del");
+  box.onchange = () => { if (!calm) box.animate([{transform:"scale(1.4)"}, {transform:"none"}], 300); setDone(n, box.checked); };
+  sel.onchange = () => { setAcc(n, sel.value); if (sel.value === "Error" && !calm) row.animate([{translate:"0"}, {translate:"-6px"}, {translate:"6px"}, {translate:"0"}], 400); };
   remark.oninput = () => { get(n).remark = remark.value; put(...saveCheck(n), 700); };
   del.onclick = () => {
     if (del.textContent === "✕") { del.textContent = "Remove?"; setTimeout(() => del.textContent = "✕", 3000); return; }
-    data.reports = data.reports.filter(r => r !== n);
-    put("r|" + n, ["DELETE", "mis_reports?name=eq." + enc(n)]); render();
+    deleteReport(n);
   };
   return row;
 }
@@ -212,48 +381,205 @@ function render(){
   rows.forEach((row, n) => { if (!data.reports.includes(n)) { row.remove(); rows.delete(n); } });
   data.reports.forEach(n => {
     if (!rows.has(n)) rows.set(n, makeRow(n));
-    const row = rows.get(n);
-    row.querySelector("[type=checkbox]").checked = get(n).done;
-    row.querySelector(".remark").value = get(n).remark;
+    const row = rows.get(n), x = get(n), nm = row.querySelector(".name");
+    row.querySelector("[type=checkbox]").checked = x.done;
+    row.querySelector(".remark").value = x.remark;
+    nm.replaceChildren(n);
+    if (data.assign[n]) { const s = document.createElement("small"); s.textContent = "· " + data.assign[n]; nm.append(s); }
   });
   update();
 }
-let wasDone = false, shownPeriod, lastF = 0;
+
 function update(){
   const before = new Map();
   rows.forEach(r => { if (r.isConnected) before.set(r, r.getBoundingClientRect().top); });
   data.reports.forEach(n => $(ok(n) ? "done" : "pending").append(rows.get(n)));
   if (!calm) before.forEach((top, r) => {
     const d = top - r.getBoundingClientRect().top;
-    if (d) r.animate([{transform:`translateY(${d}px)`}, {transform:"none"}], {duration:450, easing:"cubic-bezier(.2,.8,.2,1)"});
+    if (d) r.animate([{transform: `translateY(${d}px)`}, {transform:"none"}], {duration:400, easing:"cubic-bezier(.2,.8,.2,1)"});
   });
   rows.forEach((r, n) => {
     const v = get(n).acc, sel = r.querySelector("select");
-    sel.value = v; sel.className = v.split(" ")[0];
+    sel.value = v; sel.dataset.v = v;
     r.classList.toggle("ok", ok(n)); r.classList.toggle("bad", v === "Error");
   });
   const total = data.reports.length, count = test => data.reports.filter(n => test(n)).length;
   const posted = count(n => get(n).done), good = count(n => get(n).acc === "Correct"), wrong = count(n => get(n).acc === "Error");
   const f = total ? (posted + good) / (2 * total) : 0, all = total > 0 && count(ok) === total;
   $("kTotal").textContent = total; $("kPosted").textContent = posted; $("kNot").textContent = total - posted;
-  $("kCorrect").textContent = good; $("kErrors").textContent = wrong;
-  $("kAcc").textContent = total - good - wrong;
-  if (f !== lastF) { const road = $("road"); road.classList.remove("moving"); void road.offsetWidth; road.classList.add("moving"); }
+  $("kCorrect").textContent = good; $("kErrors").textContent = wrong; $("kAcc").textContent = total - good - wrong;
+  $("cPend").textContent = count(n => !ok(n)); $("cDone").textContent = count(ok);
+  refreshAssignees();
+  renderAssigned();
+
+  // Road animation – always trigger when progress changes
+  if (f !== lastF) {
+    const road = $("road"), tr = $("truck");
+    road.classList.remove("moving");
+    void road.offsetWidth;
+    road.classList.add("moving");
+    tr.classList.remove("hop");
+    void tr.offsetWidth;
+    tr.classList.add("hop");
+  }
   lastF = f;
-  $("truck").style.left = `calc(8px + (100% - 146px) * ${f})`;
-  $("coal").style.transform = `scaleY(${f})`;
+  $("truck").style.left = `calc(6px + (100% - 90px) * ${f})`;
+  $("coal").style.transform = `scaleY(${Math.max(0.08, f)})`;
   $("pct").textContent = Math.round(f * 100) + "%";
   $("road").classList.toggle("done", all);
   $("toBox").hidden = $("period").value !== "R";
   $("shown").textContent = dmy(periodKey());
-  if (all && !wasDone && shownPeriod === periodKey()) for (let i = 0; i < 60; i++) {
+  if (all && !wasDone && shownPeriod === periodKey() && !calm) confetti();
+  applyFilter();
+  wasDone = all; shownPeriod = periodKey();
+}
+function confetti(){
+  for (let i = 0; i < 50; i++) {
     const c = document.createElement("i");
     c.className = "chunk";
     c.style.cssText = `left:${Math.random()*100}vw;background:${["#f2b300","#15875a","#e4572e","#4a7fb5"][i%4]};animation-delay:${Math.random()*.8}s`;
     document.body.append(c);
     setTimeout(() => c.remove(), 3000);
   }
-  wasDone = all; shownPeriod = periodKey();
+}
+function applyFilter(){
+  const q = $("pendSearch").value.trim().toLowerCase();
+  rows.forEach((r, n) => { r.hidden = !ok(n) && !!q && !n.toLowerCase().includes(q); });
+}
+$("pendSearch").oninput = applyFilter;
+
+/* Assigned view: By person, By status, or Not assigned */
+function refreshAssignees(){
+  const names = [...new Set(Object.values(data.assign).map(v => (v || "").trim()).filter(Boolean))].sort();
+  $("assignees").replaceChildren(...names.map(v => { const o = document.createElement("option"); o.value = v; return o; }));
+}
+document.querySelectorAll("[data-group]").forEach(b => b.onclick = () => { group = b.dataset.group; pick = null; renderAssigned(); });
+function renderAssigned(){
+  const all = data.reports.map(n => ({n, who: (data.assign[n] || "").trim(), st: ok(n) ? "Done" : "Pending"}));
+  const list = group === "person" ? all.filter(t => t.who) : group === "status" ? all : all.filter(t => !t.who);
+  list.sort((a, b) => (a.st === "Done") - (b.st === "Done"));
+  const keyOf = t => group === "status" ? t.st : t.who;
+  const keys = group === "none" ? [] : [...new Set(list.map(keyOf))].sort((a, b) => a.localeCompare(b));
+  if (!keys.includes(pick)) pick = keys[0] ?? null;
+  $("cAssign").textContent = all.length;
+  document.querySelectorAll("[data-group]").forEach(b => b.classList.toggle("on", b.dataset.group === group));
+  $("groupChips").replaceChildren(...keys.map(k => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (pick === k ? " on" : "");
+    b.textContent = `${k} · ${list.filter(t => keyOf(t) === k).length}`;
+    b.onclick = () => { pick = k; renderAssigned(); };
+    return b;
+  }));
+  const box = $("groupList");
+  box.replaceChildren();
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "note";
+    p.textContent = group === "none" ? "Every report has someone assigned." : "No tasks here yet. Assign reports in Settings.";
+    box.append(p);
+    return;
+  }
+  const sections = group === "none" ? [["Not assigned", list]] : [[pick, list.filter(t => keyOf(t) === pick)]];
+  sections.forEach(([k, items]) => {
+    const sec = document.createElement("div");
+    sec.className = "gsec";
+    const h = document.createElement("h3");
+    h.textContent = `${k} (${items.length})`;
+    sec.append(h, ...items.map(taskRow));
+    box.append(sec);
+  });
+}
+function taskRow(t){
+  const x = get(t.n);
+  const r = document.createElement("div");
+  r.className = "task" + (ok(t.n) ? " ok" : "");
+  const tick = document.createElement("input");
+  tick.type = "checkbox";
+  tick.checked = x.done;
+  tick.title = "Posted";
+  tick.setAttribute("aria-label", "Posted: " + t.n);
+  tick.onchange = () => setDone(t.n, tick.checked);
+  const name = document.createElement("span");
+  name.className = "tname";
+  name.textContent = t.n;
+  const sel = document.createElement("select");
+  sel.className = "acc";
+  sel.innerHTML = OPTS;
+  sel.value = x.acc;
+  sel.dataset.v = x.acc;
+  sel.setAttribute("aria-label", "Accuracy: " + t.n);
+  sel.onchange = () => setAcc(t.n, sel.value);
+  const pill = document.createElement("span");
+  pill.className = "pill " + t.st;
+  pill.textContent = t.st;
+  r.append(tick, name, sel, pill);
+  return r;
+}
+
+/* Settings: rename, delete, assign */
+const dlg = $("settings");
+$("settingsBtn").onclick = () => { buildSettings(); dlg.showModal(); };
+$("closeSet").onclick = () => dlg.close();
+function buildSettings(){
+  if (!data.reports.length) { $("assignList").textContent = "No reports yet."; return; }
+  $("assignList").replaceChildren(...data.reports.map(n => {
+    const r = document.createElement("div");
+    r.className = "arow";
+
+    // editable name
+    const nameInp = document.createElement("input");
+    nameInp.className = "aname";
+    nameInp.value = n;
+    nameInp.setAttribute("aria-label", "Rename " + n);
+    nameInp.title = "Edit name and press Enter or click away to rename";
+    let original = n;
+    const doRename = () => {
+      const newN = nameInp.value.trim();
+      if (newN && newN !== original) {
+        if (renameReport(original, newN)) {
+          original = newN;
+          nameInp.value = newN;
+          render();
+          buildSettings(); // refresh list so delete button has correct name
+        } else {
+          nameInp.value = original; // revert
+        }
+      } else {
+        nameInp.value = original;
+      }
+    };
+    nameInp.onchange = doRename;
+    nameInp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); nameInp.blur(); } };
+
+    // assignee
+    const i = document.createElement("input");
+    i.className = "assignee";
+    i.setAttribute("list", "assignees");
+    i.placeholder = "Not assigned";
+    i.setAttribute("aria-label", "Assign " + n);
+    i.value = data.assign[n] || "";
+    i.onchange = () => { setAssign(original, i.value.trim()); render(); };
+
+    // delete
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "adel";
+    del.textContent = "✕";
+    del.title = "Delete report";
+    del.onclick = () => {
+      if (del.textContent === "✕") {
+        del.textContent = "Delete?";
+        setTimeout(() => { if (del.textContent === "Delete?") del.textContent = "✕"; }, 3000);
+        return;
+      }
+      deleteReport(original);
+      buildSettings();
+    };
+
+    r.append(nameInp, i, del);
+    return r;
+  }));
 }
 
 function add(){
@@ -266,6 +592,7 @@ $("add").onclick = add;
 $("newName").onkeydown = e => { if (e.key === "Enter") add(); };
 $("date").onchange = $("period").onchange = $("to").onchange = () => {
   if (!$("to").value || $("to").value < $("date").value) $("to").value = $("date").value;
+  lastF = -1; // force road animation
   render(); load();
 };
 $("reset").onclick = e => {
@@ -275,7 +602,7 @@ $("reset").onclick = e => {
   Object.keys(queue).forEach(k => { if (k.startsWith("c|" + p + "|")) delete queue[k]; });
   delete data.days[p];
   put("x|" + p, ["DELETE", "mis_checks?period=eq." + enc(p)]);
-  b.textContent = "Clear this period"; render();
+  b.textContent = "Clear this period"; lastF = -1; render();
 };
 
 function setTheme(t){
@@ -297,32 +624,144 @@ $("csv").onclick = () => {
   const out = [["Date","Report","Posted","Accuracy","Remark"], ...sorted().map(n => [dmy(periodKey()), n, get(n).done ? "Yes" : "No", get(n).acc.replace("Not checked","Pending"), get(n).remark])];
   download(URL.createObjectURL(new Blob(["\ufeff" + out.map(r => r.map(cell).join(",")).join("\r\n")], {type:"text/csv"})), "csv");
 };
+
+/* Improved image export – clean professional layout */
 $("img").onclick = () => {
-  const c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = 1000; c.height = 190 + data.reports.length * 70;
-  const text = (t, x, y, color, size, w, weight = 500) => {
-    g.fillStyle = color; g.font = `${weight} ${size}px "Plus Jakarta Sans", sans-serif`; g.fillText(t, x, y, w);
-  };
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = "#17222d"; g.fillRect(0, 0, c.width, 110);
-  g.fillStyle = "#f2b300"; g.fillRect(0, 110, c.width, 8);
-  text("MIS Report Tracker", 30, 55, "#fff", 36, 940, 800);
-  text(dmy(periodKey()), 30, 92, "#f2b300", 23, 940);
-  text(`Posted ${$("kPosted").textContent} of ${data.reports.length}, correct ${$("kCorrect").textContent}, errors ${$("kErrors").textContent}`, 30, 158, "#17222d", 24, 940, 700);
-  sorted().forEach((n, i) => {
-    const x = get(n), y = 205 + i * 70;
-    text(n, 30, y, "#17222d", 23, 430);
-    text(x.done ? "✔ Posted" : "✖ Not posted", 490, y, x.done ? "#15875a" : "#c0392b", 22, 200, 700);
-    text(x.acc === "Error" ? "Error found" : x.acc.replace("Not checked","Pending"), 740, y, x.acc === "Correct" ? "#15875a" : x.acc === "Error" ? "#c0392b" : "#64727f", 22, 220, 700);
-    if (x.remark) text(x.remark, 30, y + 27, "#64727f", 18, 940);
+  const assign = document.body.dataset.view === "assign";
+  const stat = n => ({n, done: get(n).done, acc: get(n).acc, remark: get(n).remark, who: (data.assign[n] || "").trim()});
+  const blocks = assign
+    ? Object.entries(data.reports.reduce((m, n) => { const k = (data.assign[n] || "").trim() || "Not assigned"; (m[k] ||= []).push(stat(n)); return m; }, {}))
+        .sort(([a], [b]) => (a === "Not assigned") - (b === "Not assigned") || a.localeCompare(b))
+        .map(([k, items]) => ({head: k, items}))
+    : [
+        {head: "Pending", items: data.reports.filter(n => !ok(n)).map(stat)},
+        {head: "Done", items: data.reports.filter(ok).map(stat)}
+      ];
+  blocks.forEach(bl => bl.items.sort((a, b) => ok(a.n) - ok(b.n)));
+
+  // measure content height
+  const rowH = 36, remarkH = 18, headH = 42, pad = 20;
+  const colW = 460, gap = 24;
+  let maxH = 0;
+  const colHeights = [0, 0];
+  const cols = [[], []];
+  blocks.forEach(bl => {
+    const h = headH + bl.items.reduce((s, t) => s + rowH + (t.remark ? remarkH : 0), 0) + 12;
+    const i = colHeights[1] < colHeights[0] ? 1 : 0;
+    cols[i].push(bl);
+    colHeights[i] += h;
   });
+  maxH = Math.max(...colHeights, 80);
+
+  const c = document.createElement("canvas");
+  const g = c.getContext("2d");
+  const W = 1000, headerH = 130, footerH = 40;
+  c.width = W;
+  c.height = headerH + maxH + footerH + 30;
+
+  // helpers
+  const roundRect = (x, y, w, h, r) => {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  };
+  const text = (str, x, y, color, size, maxW, weight = "600") => {
+    g.fillStyle = color;
+    g.font = `${weight} ${size}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    g.fillText(str, x, y, maxW);
+  };
+
+  // background
+  g.fillStyle = "#f7f9fb";
+  g.fillRect(0, 0, W, c.height);
+
+  // header bar
+  g.fillStyle = "#17222d";
+  g.fillRect(0, 0, W, headerH - 8);
+  g.fillStyle = "#f2b300";
+  g.fillRect(0, headerH - 8, W, 8);
+
+  text(assign ? "MIS Report Tracker  ·  By Person" : "MIS Report Tracker", 32, 48, "#ffffff", 28, 700, "800");
+  text(dmy(periodKey()), 32, 82, "#f2b300", 18, 400, "700");
+
+  // KPI strip
+  const kpis = [
+    {label: "Total", val: data.reports.length, color: "#4a7fb5"},
+    {label: "Posted", val: $("kPosted").textContent, color: "#2a9d63"},
+    {label: "Correct", val: $("kCorrect").textContent, color: "#1f9e9e"},
+    {label: "Errors", val: $("kErrors").textContent, color: "#d6453a"}
+  ];
+  kpis.forEach((k, i) => {
+    const x = 620 + i * 90;
+    text(String(k.val), x, 48, k.color, 22, 80, "800");
+    text(k.label, x, 70, "#a0aec0", 13, 80, "600");
+  });
+
+  // content columns
+  cols.forEach((col, ci) => {
+    const x0 = ci === 0 ? 28 : 520;
+    let y = headerH + 20;
+
+    col.forEach(bl => {
+      // section header
+      g.fillStyle = "#e8eef4";
+      roundRect(x0, y, colW, 34, 8);
+      g.fill();
+      text(`${bl.head}  ·  ${bl.items.length}`, x0 + 14, y + 23, "#17222d", 15, colW - 28, "800");
+      y += 42;
+
+      bl.items.forEach((t, idx) => {
+        // alternating row background
+        if (idx % 2 === 0) {
+          g.fillStyle = "#ffffff";
+          roundRect(x0, y - 4, colW, rowH + (t.remark ? remarkH : 0) - 2, 6);
+          g.fill();
+        }
+
+        // status indicator bar
+        const barColor = t.acc === "Correct" && t.done ? "#15875a" : t.acc === "Error" ? "#c0392b" : "#f2b300";
+        g.fillStyle = barColor;
+        g.fillRect(x0, y - 4, 4, rowH + (t.remark ? remarkH : 0) - 2);
+
+        // report name
+        text(t.n, x0 + 16, y + 18, "#17222d", 14, 230, "600");
+
+        // posted status
+        const postedTxt = t.done ? "Posted" : "Not posted";
+        const postedCol = t.done ? "#15875a" : "#c0392b";
+        text(postedTxt, x0 + 255, y + 18, postedCol, 13, 90, "700");
+
+        // accuracy
+        const accTxt = t.acc === "Error" ? "Error" : t.acc === "Correct" ? "Correct" : "Pending";
+        const accCol = t.acc === "Correct" ? "#15875a" : t.acc === "Error" ? "#c0392b" : "#64727f";
+        text(accTxt, x0 + 355, y + 18, accCol, 13, 90, "700");
+
+        if (t.remark) {
+          text(t.remark, x0 + 16, y + 36, "#64727f", 12, colW - 30, "500");
+        }
+        y += rowH + (t.remark ? remarkH : 0);
+      });
+      y += 14;
+    });
+  });
+
+  // footer
+  g.fillStyle = "#e2e8f0";
+  g.fillRect(0, c.height - footerH, W, footerH);
+  text("Generated by MIS Report Tracker", 32, c.height - 16, "#64727f", 12, 400, "500");
+  text(new Date().toLocaleString(), W - 220, c.height - 16, "#64727f", 12, 200, "500");
+
   download(c.toDataURL("image/png"), "png");
 };
 
 /* one-time copy of anything saved by the old version in this browser */
 const old = read("misChecklist");
 if (old && !read("misMoved")) {
-  data = {reports: old.reports, days:{}};
+  data = {reports: old.reports, days:{}, assign:{}};
   old.reports.forEach(n => put(...saveReport(n)));
   Object.entries(old.days).forEach(([p, day]) => {
     data.days[p] = {};
@@ -332,9 +771,16 @@ if (old && !read("misMoved")) {
       put("c|" + p + "|" + n, ["POST", "mis_checks?on_conflict=period,report", {period:p, report:n, done:x.posted, acc:x.acc, remark:x.remark}]);
     });
   });
-  write("misMoved", true); persist();
+  
 }
 
+["misCache", "misQueue", "misChecklist", "misMoved"].forEach(k => localStorage.removeItem(k));
+function showView(){
+  document.body.dataset.view = location.hash === "#assign" ? "assign" : "tracker";
+  window.scrollTo(0, 0);
+}
+addEventListener("hashchange", showView);
+showView();
 render(); load();
 addEventListener("focus", load);
 addEventListener("online", load);
