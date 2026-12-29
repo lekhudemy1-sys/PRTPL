@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMM Projected P&amp;L</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#07162E;--panel:#0E2245;--line:#27457A;--field:#091A37;--ink:#F4F7FF;--mute:#B4C4E6;--accent:#FFC400;--onbg:#FFC400;--onink:#111;--head:#0B3D7A;--sec:#8E1B1B;--stripe:#B71C1C;--green:#4ADE80;--red:#FF7A7A;color-scheme:dark}
+[data-theme="light"]{--bg:#EEF2F8;--panel:#FFFFFF;--line:#C3CFE4;--field:#F1F5FC;--ink:#0B1B36;--mute:#43557A;--accent:#9B1C1C;--onbg:#9B1C1C;--onink:#FFFFFF;--green:#0B6B3A;--red:#B91C1C;color-scheme:light}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font:15px/1.5 'Space Grotesk',system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh}
+h1{position:relative;margin:0 0 16px;padding:20px 24px 30px 80px;font-size:clamp(16px,2.2vw,22px);line-height:1.25;text-transform:uppercase;letter-spacing:.04em;color:#111;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%23111'%3E%3Crect x='10' y='4' width='28' height='32' rx='7'/%3E%3Cpath fill='%23FFC400' d='M15 10h18v10H15z'/%3E%3Ccircle fill='%23fff' cx='17' cy='28' r='3'/%3E%3Ccircle fill='%23fff' cx='31' cy='28' r='3'/%3E%3Cpath d='M15 36l-6 9h5l5-9zM33 36l6 9h-5l-5-9z'/%3E%3C/svg%3E") 18px 16px/44px no-repeat,#FFC400;border:3px solid #111;border-radius:12px;overflow:hidden}
+h1::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:#111}
+h2{margin:14px 0 0;font-size:18px;color:var(--accent)}
+p{margin:8px 0}
+label{color:var(--mute);font-size:14px}
+.note{color:var(--mute);font-size:13px}
+button{min-height:40px;padding:6px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;transition:border-color .15s,transform .15s}
+button:hover{border-color:var(--accent);transform:translateY(-1px)}
+button.ed{min-height:28px;padding:0 10px;font-size:13px}
+input,select{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+input[type=number]{width:100%;min-width:90px;max-width:130px;height:38px;text-align:center;font-size:15px;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input.name{width:170px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:13px;color:var(--mute)}
+.status.ok{color:var(--green)}
+.status.err{color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tabs button.on{background:var(--onbg);color:var(--onink);border-color:var(--onbg);font-weight:700}
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;white-space:nowrap}
+th{background:var(--head);color:#fff;font-size:14px;font-weight:700}
+th:first-child,td:first-child{position:sticky;left:0;z-index:1;text-align:left;background:var(--panel);min-width:230px}
+th:first-child{background:var(--head);z-index:2}
+tr.sec td{background:var(--sec);color:#fff;font-weight:700;letter-spacing:.08em;text-align:left;font-size:13px}
+tr.calc td{font-weight:700;color:var(--green)}
+tr.addrow td{text-align:left;padding:6px 10px;background:var(--panel)}
+.box{font-weight:700;color:var(--green)}
+.unit{color:var(--mute);font-size:12px;display:block;margin-top:3px}
+#pl th:not(:first-child){min-width:120px}
+#pl td input[type=number]{display:block;margin:0 auto}
+.partybox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:400;text-align:left;white-space:normal}
+.net{font-size:18px;color:var(--accent);margin:14px 0 0}
+.kpis{display:grid;gap:14px;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--stripe);border-radius:14px;padding:16px;min-width:0}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.kpi .big{display:block;font-size:clamp(17px,1.9vw,24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.kpi .slash{color:var(--mute);margin:0 6px;font-weight:400}
+.kpi .sub{color:var(--mute);font-size:12px;margin-top:4px}
+.kpi.hero{border:2px solid var(--accent);border-top-width:8px}
+.ptable tbody tr:last-child td{font-weight:700;border-top:2px solid var(--accent)}
+.pos{color:var(--green)}
+.neg{color:var(--red)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:14px}
+.row{display:grid;grid-template-columns:120px 1fr 120px;gap:8px;align-items:center;margin:8px 0;font-size:13px}
+.row>span:last-child,.row>div:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.track{position:relative;display:block;height:12px;background:var(--field);border-radius:9px;overflow:hidden}
+.track i{position:absolute;top:0;bottom:0;border-radius:9px}
+.donut{width:170px;height:170px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center}
+.donut>div{width:118px;height:118px;border-radius:50%;background:var(--panel);display:grid;place-content:center;text-align:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.legend>div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.bridge-head{margin:16px 0 4px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.shot .wrap{overflow:visible}
+body.shot{width:max-content;min-width:100vw}
+.shot th:first-child,.shot td:first-child{position:static}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{
+  :root,[data-theme="light"]{--bg:#fff;--panel:#fff;--line:#bbb;--ink:#111;--mute:#444;--field:#f2f2f2;--green:#0B6B3A;--red:#B91C1C;--accent:#9B1C1C}
+  body{background:#fff;padding:0;zoom:.75}
+  .no-print,button,.bar,.tabs{display:none!important}
+  .wrap{overflow:visible}
+  th:first-child,td:first-child{position:static}
+  .card,.wrap{break-inside:avoid}
+  h1{color:#111}
+  @page{size:landscape;margin:10mm}
+}
+</style>
+</head>
+<body>
+
+<div class="bar no-print">
+  <div class="group">
+    <label>Period <input type="month" id="period" style="width:180px"></label>
+    <button id="reload" type="button">↻ Reload targets</button>
+    <span id="status" class="status" role="status"></span>
+  </div>
+  <div class="group">
+    <button id="theme" type="button">Light mode</button>
+  </div>
+</div>
+
+<h1 id="title">Active Mines Management: Projected P&amp;L</h1>
+
+<nav class="tabs no-print">
+  <button data-tab="entry" class="on" type="button">Data entry</button>
+  <button data-tab="dash" type="button">Dashboard</button>
+  <button data-tab="daily" type="button">Daily progress</button>
+</nav>
+
+<section id="entry">
+  <p class="note">Targets come from the database. Leave a target box blank to use the database value (shown greyed). Penalty and direct-expense boxes take a ₹/MT rate, multiplied by RR quantity. Blank RR = target quantity. Data is saved in this browser.</p>
+  <div class="wrap"><table id="pl"></table></div>
+  <div class="bar" style="margin-top:14px">
+    <label>Common overheads ₹ <input type="number" id="oh" style="width:160px"></label>
+  </div>
+  <h2 id="net"></h2>
+</section>
+
+<section id="dash" hidden></section>
+
+<section id="daily" hidden>
+  <p><label>Date <input type="date" id="day" style="width:180px"></label></p>
+  <div id="dayin"></div>
+  <div id="dayout"></div>
+</section>
+
+<div class="bar no-print" style="margin-top:18px">
+  <div class="group">
+    <button id="restore" type="button">Restore deleted rows</button>
+    <button id="csv" type="button">Download CSV</button>
+    <button id="img" type="button">Generate image</button>
+    <button type="button" onclick="print()">Print / PDF</button>
+  </div>
+  <span id="imgmsg" class="status" role="status"></span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script>
+// ---------- Database: read-only targets from Supabase ----------
+const DB={
+  url:"https://pycmkjrmdieaqsbgrher.supabase.co",
+  key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc",
+  table:"pnl_target",
+  // Column names in pnl_target. Change these if the table uses other names.
+  cols:{period:"period",party:"party",rakes:"target_rakes",mt:"qty_per_rake",rate:"billing_rate"}
+};
+
+// ---------- Model ----------
+const clients=["BALCO","HZL","Jhabua Power","Gujarat Power","KSK RCR","HZL RCR","Jhabua Power RCR"];
+// [key, label, formula]  no formula = input; key null = section heading
+const rows=[[null,"TARGET"],["rk","Target rakes"],["mt","Quantity per rake (MT)"],["qty","Target quantity (MT)",v=>v.rk*v.mt],
+["rr","RR quantity (MT)"],[null,"BILLING"],["rate","Billing rate (₹/MT)"],["bill","Billing amount",v=>v.rr*v.rate],["bonus","Bonus / incentive"],["rev","Total revenue",v=>v.bill+v.bonus+v.xB],
+[null,"PENALTY / DEDUCTIONS"],["gcv","GCV / quality penalty"],["short","Shortage / materialisation"],["dem","Demurrage"],["dead","Dead freight"],["oth","Other penalty"],["pen","Total penalty",v=>v.gcv+v.short+v.dem+v.dead+v.oth+v.xP],
+[null,"DIRECT EXPENSES"],["sal","Staff salary"],["trv","Travel & vehicle"],["smp","Sampling & testing"],["site","Site & other"],["exp","Total direct expenses",v=>v.sal+v.trv+v.smp+v.site+v.xE],
+["profit","CLIENT PROFIT / (LOSS)",v=>v.rev-v.pen-v.exp]];
+const RATE=["gcv","short","dem","dead","oth","sal","trv","smp","site"];
+const END={rev:"B",pen:"P",exp:"E"};
+const DBKEYS={rk:"rakes",mt:"mt",rate:"rate"};      // row key -> database field
+const COL=["#FFC400","#34D399","#60A5FA","#F472B6","#A78BFA","#22D3EE","#FB7185"];
+
+const fmt=n=>Math.round(+n||0).toLocaleString("en-IN");
+const f1=n=>(+n||0).toLocaleString("en-IN",{maximumFractionDigits:1});
+const pct=(a,b)=>b?(a/b*100).toFixed(1)+"%":"—";
+const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+const norm=s=>String(s??"").trim().toLowerCase();
+const numOrNull=x=>x===null||x===undefined||x===""||isNaN(+x)?null:+x;
+const isPMT=(k,x)=>RATE.includes(k)||(!!x&&(x.sec=="P"||x.sec=="E"));
+
+// ---------- State ----------
+const pl=document.getElementById("pl"),oh=document.getElementById("oh"),statusEl=document.getElementById("status");
+let period="2027-01";try{period=localStorage.getItem("amm-period")||period}catch(e){}
+const keyFor=m=>m=="2027-01"?"amm-pl-jan27":"amm-pl-"+m;   // keeps existing saved data
+const KEY=keyFor(period);
+let data={};try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+data.extra=data.extra||[];data.daily=data.daily||{};data.hidden=data.hidden||[];
+if(data.cl&&data.cl.length)clients.splice(0,clients.length,...data.cl);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+if(!data.pmt){                                        // one-time migration from the old layout
+  const old=[...RATE,...data.extra.filter(x=>x.sec=="P"||x.sec=="E").map(x=>x.id)];
+  old.forEach(k=>{for(let i=0;i<7;i++)delete data[k+"-"+i]});
+  data.pmt=1;save();
+}
+
+// ---------- Values: typed value, else database target, else default ----------
+let dbByParty={};
+const inp=(k,i)=>{const x=data[k+"-"+i];return x===undefined||x===""?null:+x};
+const dbFor=i=>dbByParty[norm(clients[i])]||null;
+const dbVal=(k,i)=>{const t=dbFor(i);return t&&DBKEYS[k]?(t[DBKEYS[k]]??null):null};
+const val=(k,i)=>{
+  if(!DBKEYS[k])return inp(k,i)??0;
+  const a=inp(k,i);if(a!==null)return a;
+  const b=dbVal(k,i);if(b!==null)return b;
+  return k=="mt"?3900:0;
+};
+
+// ---------- Database load ----------
+const setStatus=(msg,cls="")=>{statusEl.textContent=msg;statusEl.className="status "+cls};
+async function loadTargets(){
+  setStatus("Loading targets from database…");
+  try{
+    const res=await fetch(`${DB.url}/rest/v1/${DB.table}?select=*`,{headers:{apikey:DB.key,Authorization:"Bearer "+DB.key}});
+    if(!res.ok)throw new Error(`HTTP ${res.status}`);
+    const all=await res.json();
+    const found=Object.keys(all[0]||{});
+    const missing=Object.values(DB.cols).filter(c=>all.length&&!found.includes(c));
+    if(missing.length)throw new Error(`column(s) missing in ${DB.table}: ${missing.join(", ")} (found: ${found.join(", ")})`);
+    const mine=all.filter(r=>String(r[DB.cols.period]??"").slice(0,7)===period);
+    dbByParty={};
+    mine.forEach(r=>{dbByParty[norm(r[DB.cols.party])]={rakes:numOrNull(r[DB.cols.rakes]),mt:numOrNull(r[DB.cols.mt]),rate:numOrNull(r[DB.cols.rate])}});
+    const matched=clients.filter((c,i)=>dbFor(i)).length;
+    const unknown=mine.map(r=>r[DB.cols.party]).filter(p=>!clients.some(c=>norm(c)==norm(p)));
+    let msg;
+    if(!all.length)msg=`${DB.table} returned no rows (check its read policy)`;
+    else if(!mine.length)msg=`No ${DB.table} rows for ${period}`;
+    else msg=`Targets loaded: ${matched} of ${clients.length} parties for ${period}`+(unknown.length?` · not in party list: ${unknown.join(", ")}`:"");
+    setStatus(msg,matched?"ok":"err");
+  }catch(e){
+    dbByParty={};
+    setStatus("Database not connected: "+e.message+" · using values saved in this browser","err");
+  }
+  build();calc();
+}
+
+// ---------- Entry table ----------
+let list=[];
+const cell=(k,i)=>{
+  const ex=data.extra.find(x=>x.id==k);
+  const v=data[k+"-"+i]??"";
+  const dv=dbVal(k,i);
+  const ph=dv!==null?dv:(k=="mt"?3900:"");
+  return `<td><input type="number" min="0" step="any" data-k="${k}-${i}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(clients[i])}: ${esc(k)}">${isPMT(k,ex)?`<small class="unit" id="pmt-${k}-${i}"></small>`:""}</td>`;
+};
+function build(){
+  list=[];
+  const add=s=>{data.extra.filter(x=>x.sec==s).forEach(x=>list.push([x.id,x.name,null,x]));list.push(["add",s])};
+  rows.forEach(r=>{
+    if(END[r[0]])add(END[r[0]]);
+    if(r[1]=="BILLING"&&!r[0])add("T");
+    if(!data.hidden.includes(r[0]))list.push(r);
+  });
+  const head=`<tr><th><span>Particulars</span>
+    <div style="margin-top:6px"><button class="ed" data-party="1" type="button">+ / − Party</button></div>
+    <div id="party" class="partybox" hidden>
+      <input id="newcl" placeholder="New party name" aria-label="New party name" style="width:170px">
+      <button class="ed" data-addcl="1" type="button">Add</button>
+      <select id="rmcl" aria-label="Party to remove">${clients.map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join("")}</select>
+      <button class="ed" data-rm="1" type="button">Remove</button>
+    </div></th>`+clients.map(c=>`<th>${esc(c)}</th>`).join("")+`<th>TOTAL</th></tr>`;
+  const body=list.map(([k,l,f,x])=>{
+    if(!k)return `<tr class="sec"><td colspan="${clients.length+2}">${esc(l)}</td></tr>`;
+    if(k=="add")return `<tr class="addrow"><td colspan="${clients.length+2}"><button data-add="${esc(l)}" type="button">+ Add row</button></td></tr>`;
+    const label=x
+      ?`<input class="name" data-n="${esc(x.id)}" value="${esc(l)}" placeholder="Row name" aria-label="Row name"> <button class="ed" data-del="${esc(x.id)}" title="Delete row" aria-label="Delete row" type="button">×</button>`
+      :`<span>${esc((data.names||{})[k]??l)}</span> <button class="ed" data-edit="${k}" title="Rename row" aria-label="Rename row" type="button">✎</button>`+(f||["rk","mt","rr","rate"].includes(k)?"":` <button class="ed" data-del="${k}" title="Delete row" aria-label="Delete row" type="button">×</button>`);
+    return `<tr class="${f?"calc":""}"><td>${label}${isPMT(k,x)?` <small class="unit">₹/MT</small>`:""}</td>`+clients.map((c,i)=>f?`<td id="c-${k}-${i}"></td>`:cell(k,i)).join("")+`<td id="t-${k}"></td></tr>`;
+  }).join("");
+  pl.innerHTML=head+body;
+}
+
+// ---------- Calculation ----------
+function vals(i){
+  const v={xB:0,xP:0,xE:0};
+  data.hidden.forEach(k=>v[k]=0);
+  list.forEach(([k,l,f,x])=>{
+    if(!k||k=="add")return;
+    if(f)v[k]=f(v);
+    else if(k=="rr")v.rr=inp("rr",i)??v.qty;   // blank RR = target quantity
+    else v[k]=val(k,i);
+    if(isPMT(k,x))v[k]*=v.rr;
+    if(x&&x.sec!="T")v["x"+x.sec]+=v[k];
+  });
+  return v;
+}
+let lastAll=[];
+function calc(){
+  const all=[],total={};
+  clients.forEach((c,i)=>{
+    const v=vals(i);all.push(v);
+    list.forEach(([k,l,f,x])=>{
+      if(!k||k=="add")return;
+      total[k]=(total[k]||0)+(+v[k]||0);
+      if(f){const el=document.getElementById(`c-${k}-${i}`);if(el)el.innerHTML=`<b class="box">${fmt(v[k])}</b>`}
+      if(isPMT(k,x)){const el=document.getElementById(`pmt-${k}-${i}`);if(el)el.textContent="= ₹"+fmt(v[k])}
+    });
+    const rr=document.querySelector(`[data-k="rr-${i}"]`);if(rr)rr.placeholder=fmt(v.qty);
+  });
+  list.forEach(([k])=>{
+    if(!k||k=="add")return;
+    const el=document.getElementById("t-"+k);
+    if(el)el.innerHTML=(k=="mt"||k=="rate")?"":`<b class="box">${fmt(total[k])}</b>`;
+  });
+  lastAll=all;
+  const net=(total.profit||0)-(+oh.value||0);
+  document.getElementById("net").textContent=`Net profit / (loss) before tax: ₹ ${fmt(net)} · Margin ${total.rev?(net/total.rev*100).toFixed(1):0}%`;
+  dash(all,total,net);
+}
+
+// ---------- Dashboard ----------
+const actRk=i=>Object.values(data.daily).reduce((s,day)=>s+(+(day[i]||{}).rk||0),0);
+const donut=(items,center,sub)=>{
+  const tot=items.reduce((s,x)=>s+Math.max(0,x.v),0);let a=0;
+  const stops=items.map((x,i)=>{const s=a;a+=tot?Math.max(0,x.v)/tot*100:0;return `${COL[i%7]} ${s}% ${a}%`}).join(",");
+  return `<div class="donut" style="background:${tot?`conic-gradient(${stops})`:"var(--field)"}"><div><b style="font-size:22px">${center}</b><span class="note">${sub}</span></div></div>`+
+    `<div class="legend">${items.map((x,i)=>`<div><span><span class="dot" style="background:${COL[i%7]}"></span>${esc(x.name)}</span><b>${fmt(x.v)} (${pct(x.v,tot)})</b></div>`).join("")}</div>`;
+};
+const bar=(name,left,width,color,val)=>`<div class="row"><span>${name}</span><span class="track"><i style="left:${left}%;width:${Math.max(0,Math.min(100,width))}%;background:${color}"></i></span><span>${val}</span></div>`;
+function dash(all,t0,net){
+  const el=document.getElementById("dash");
+  const oc=+oh.value||0;
+  const pc=all.map((v,i)=>({name:clients[i],tRk:v.rk,aRk:actRk(i),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev}));
+  const t={};["tRk","aRk","tQty","aQty","tBill","aBill","pen","exp","profit","rev"].forEach(k=>t[k]=pc.reduce((s,p)=>s+p[k],0));
+  const np=net<0?"Net loss":"Net profit";
+  // "target / actual" pairs; null target shows a dash
+  const pair=(tv,av,f=fmt)=>`${tv===null?"—":f(tv)}<span class="slash">/</span>${f(av)}`;
+  const kpi=(title,main,sub,cls="")=>`<div class="card kpi ${cls}"><h3>${title}</h3><b class="big">${main}</b><div class="sub">${sub}</div></div>`;
+  const top=kpi("Rakes",pair(t.tRk,t.aRk),"Target / Actual (actual from daily log)")+
+    kpi("Quantity (MT)",pair(t.tQty,t.aQty),"Target / Actual")+
+    kpi("Billing ₹",pair(t.tBill,t.aBill),"Target / Actual")+
+    kpi("Penalty ₹",pair(null,t.pen),"Actual, no penalty target")+
+    kpi(np+" ₹",pair(null,net),"Actual, before tax","hero");
+  const ratio=kpi("MT per rake",pair(t.tRk?t.tQty/t.tRk:0,t.aRk?t.aQty/t.aRk:0,f1),"Target / Actual")+
+    kpi("MT achievement",pct(t.aQty,t.tQty),`${fmt(t.aQty)} of ${fmt(t.tQty)} MT`)+
+    kpi("Direct exp ₹/MT",pair(null,t.aQty?t.exp/t.aQty:0),"Actual")+
+    kpi("Penalty ₹/MT",pair(null,t.aQty?t.pen/t.aQty:0),"Actual")+
+    kpi(np+" ₹/MT",pair(null,t.aQty?net/t.aQty:0),"Actual");
+  const line=(p,label,cls="")=>`<tr class="${cls}"><td>${esc(label)}</td><td>${fmt(p.tRk)}</td><td>${fmt(p.aRk)}</td><td>${fmt(p.tQty)}</td><td>${fmt(p.aQty)}</td><td>${pct(p.aQty,p.tQty)}</td><td>${fmt(p.tBill)}</td><td>${fmt(p.aBill)}</td><td>${fmt(p.pen)}</td><td>${fmt(p.exp)}</td><td class="${p.profit<0?"neg":"pos"}">${fmt(p.profit)}</td></tr>`;
+  const partyTable=`<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Target rakes</th><th>Actual rakes</th><th>Target MT</th><th>Actual MT</th><th>MT achv.</th><th>Target ₹</th><th>Actual ₹</th><th>Penalty ₹</th><th>Direct exp ₹</th><th>Client profit ₹</th></tr></thead><tbody>${pc.map(p=>line(p,p.name)).join("")}${line(t,"TOTAL","calc")}</tbody></table></div>`;
+
+  const base=Math.max(1,t.rev,t.pen+t.exp+oc);
+  let run=t.rev;
+  const bridge=bar("Revenue",0,t.rev/base*100,"#60A5FA",fmt(t.rev))+
+    [["Penalty",t.pen],["Direct expenses",t.exp],["Overheads",oc]].map(([n,x])=>{const left=Math.max(0,run-x)/base*100;run-=x;return bar(n,left,x/base*100,"#FB7185","−"+fmt(x))}).join("")+
+    bar("Net result",0,Math.abs(net)/base*100,net<0?"#FB7185":"#34D399",fmt(net));
+  const mxR=Math.max(1,...pc.map(p=>Math.max(p.tRk,p.aRk)));
+  const rakeBars=pc.map(p=>`<div class="row"><span>${esc(p.name)}</span><div><span class="track" style="margin-bottom:4px;opacity:.55"><i style="left:0;width:${p.tRk/mxR*100}%;background:var(--mute)"></i></span><span class="track"><i style="left:0;width:${p.aRk/mxR*100}%;background:var(--accent)"></i></span></div><div>${fmt(p.tRk)} / ${fmt(p.aRk)}</div></div>`).join("")+
+    `<p class="note">Grey = target, gold = actual. Labels read target / actual.</p>`;
+  const mp=Math.max(1,...pc.map(p=>Math.abs(p.profit)));
+  const rank=[...pc].sort((a,b)=>b.profit-a.profit).map((p,i)=>bar(`#${i+1} ${esc(p.name)}`,0,Math.abs(p.profit)/mp*100,p.profit<0?"var(--red)":"var(--green)",fmt(p.profit))).join("");
+  const mx=Math.max(1,...pc.map(p=>p.pen));
+  const pens=pc.map(p=>bar(esc(p.name),0,p.pen/mx*100,"var(--red)",fmt(p.pen))).join("");
+  const card=(title,body)=>`<div class="card"><h3>${title}</h3>${body}</div>`;
+
+  el.innerHTML=`<div class="kpis">${top}</div><div class="kpis">${ratio}</div>`+
+    `<div class="card" style="margin-top:14px"><h3>Party-wise bifurcation</h3>${partyTable}</div>`+
+    `<div class="grid">${card("Target rake share",donut(pc.map(p=>({name:p.name,v:p.tRk})),fmt(t.tRk),"target rakes"))}`+
+    `${card("Revenue share",donut(pc.map(p=>({name:p.name,v:p.rev})),fmt(t.rev),"revenue ₹"))}`+
+    `${card("Profit bridge",bridge)}${card("Target vs actual rakes",rakeBars)}`+
+    `${card("Client profit ranking",rank)}${card("Penalty watch",pens)}</div>`;
+}
+
+// ---------- Daily progress ----------
+const dayEl=document.getElementById("day");
+const [py,pm]=period.split("-").map(Number),days=new Date(py,pm,0).getDate();
+const iso=d=>`${period}-${String(d).padStart(2,"0")}`;
+dayEl.min=iso(1);dayEl.max=iso(days);
+const today=new Date(),todayStr=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+dayEl.value=todayStr.startsWith(period)?todayStr:iso(1);
+dayEl.onchange=()=>{if(!dayEl.value.startsWith(period))dayEl.value=iso(1);daily()};
+const tr=c=>`<tr>${c.map(x=>`<td>${x}</td>`).join("")}</tr>`;
+const wrapT=(title,head,body)=>`<div class="card" style="margin-top:14px"><h3>${title}</h3><div class="wrap"><table class="ptable"><thead><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+const gap=(a,t,low)=>{const d=a-t;const good=low?d<=0:d>=0;return `<b style="color:var(${good?"--green":"--red"})">${d>0?"▲ +":d<0?"▼ −":""}${f1(Math.abs(d))}</b>`};
+function got(date,i){
+  const e=((data.daily||{})[date]||{})[i]||{};
+  const rk=+e.rk||0,t=lastAll[i]||{rk:0,qty:0};
+  const mt=t.rk?t.qty/t.rk:val("mt",i);
+  const rr=e.rr===undefined||e.rr===""?rk*mt:+e.rr||0;
+  const bill=rr*val("rate",i),pen=+e.pen||0,exp=+e.exp||0;
+  return{rk,rr,bill,pen,exp,profit:bill-pen-exp};
+}
+function daily(){
+  const d=dayEl.value,saved=(data.daily||{})[d]||{};
+  document.getElementById("dayin").innerHTML=wrapT("Achieved on "+d.split("-").reverse().join("-"),["Party","Rakes","RR quantity (MT)","Penalty ₹","Direct expense ₹"],
+    clients.map((c,i)=>tr([esc(c),...["rk","rr","pen","exp"].map(k=>`<input type="number" min="0" step="any" data-i="${i}" data-f="${k}" aria-label="${esc(c)} ${k}" value="${esc((saved[i]||{})[k]??"")}">`)])).join(""));
+  dayout();
+}
+function dayout(){
+  const d=dayEl.value,n=+d.slice(8),frac=n/days,keys=["rk","rr","bill","pen","exp","profit"];
+  const ach=clients.map(()=>({rk:0,rr:0,bill:0,pen:0,exp:0,profit:0})),rowsOut=[];
+  const month=lastAll.reduce((s,v)=>s+v.rk,0);let cum=0;
+  for(let x=1;x<=days;x++){
+    let dayRk=0;
+    clients.forEach((c,i)=>{const g=got(iso(x),i);dayRk+=g.rk;if(x<=n)keys.forEach(k=>ach[i][k]+=g[k])});
+    cum+=dayRk;const tgt=month*x/days;
+    rowsOut.push(tr([iso(x).split("-").reverse().join("-"),f1(dayRk),x<=n?f1(cum):"–",f1(tgt),x<=n?gap(cum,tgt):"–"]));
+  }
+  const metrics=[["Rakes","rk"],["RR quantity (MT)","rr"],["Billing ₹","bill"],["Penalty ₹","pen",1],["Direct expense ₹","exp",1],["Client profit ₹","profit"]];
+  const things=metrics.map(([name,k,low])=>{const T=lastAll.reduce((s,v)=>s+(v[k]||0),0),a=ach.reduce((s,v)=>s+v[k],0);return tr([name,f1(T),f1(T*frac),f1(a),gap(a,T*frac,low),pct(a,T)])}).join("");
+  const party=clients.map((c,i)=>{const T=lastAll[i].rk,a=ach[i].rk,left=Math.max(0,T-a);return tr([esc(c),f1(T),f1(T*frac),f1(a),gap(a,T*frac),f1(left),days>n?f1(left/(days-n)):"–"])}).join("");
+  document.getElementById("dayout").innerHTML=
+    wrapT(`Target vs achieved till day ${n} of ${days}`,["Item","Month target","Target till date","Achieved till date","Ahead / behind","% of month"],things)+
+    wrapT("Party-wise rakes",["Party","Month target","Target till date","Achieved","Ahead / behind","Balance","Needed per day"],party)+
+    wrapT("Day-wise rakes",["Date","Achieved that day","Total achieved","Target till date","Ahead / behind"],rowsOut.join(""));
+}
+document.getElementById("dayin").addEventListener("input",e=>{
+  const s=e.target.dataset,d=dayEl.value;if(s.i===undefined)return;
+  data.daily=data.daily||{};
+  const day=data.daily[d]=data.daily[d]||{};
+  (day[s.i]=day[s.i]||{})[s.f]=e.target.value;
+  save();dayout();
+});
+
+// ---------- Events ----------
+function confirmDel(b){if(b.textContent=="Sure?")return true;b.textContent="Sure?";return false}
+document.addEventListener("input",e=>{
+  const t=e.target,d=t.dataset;
+  if(t.closest("#daily")||t.id=="period"||t.id=="newcl"||t.id=="rmcl")return;
+  if(d.e){(data.names=data.names||{})[d.e]=t.value}
+  else if(d.n){const x=data.extra.find(y=>y.id==d.n);if(x)x.name=t.value}
+  else if(d.k){data[d.k]=t.value}
+  else if(t.id=="oh"){data.oh=t.value}
+  else return;
+  save();calc();
+});
+pl.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const d=b.dataset;
+  if(d.edit){
+    const old=b.closest("td").querySelector("span,input");
+    if(old.tagName=="INPUT"){build();calc();return}
+    const f=document.createElement("input");
+    f.dataset.e=d.edit;f.value=old.textContent;f.style.width="180px";
+    f.onkeydown=ev=>{if(ev.key=="Enter")b.click()};
+    old.replaceWith(f);b.textContent="✓";f.focus();return;
+  }
+  if(d.party){const p=document.getElementById("party");p.hidden=!p.hidden;return}
+  if(d.addcl){
+    const n=document.getElementById("newcl").value.replace(/[<>&"]/g,"").trim();
+    if(!n)return;
+    clients.push(n);data.cl=[...clients];save();build();calc();return;
+  }
+  if(d.rm){
+    if(clients.length<2||!confirmDel(b))return;
+    const n=+document.getElementById("rmcl").value,next={};
+    Object.keys(data).forEach(key=>{
+      const m=key.match(/^(.*)-(\d+)$/);
+      if(!m){next[key]=data[key];return}
+      if(+m[2]!=n)next[m[1]+"-"+(+m[2]>n?+m[2]-1:+m[2])]=data[key];
+    });
+    Object.values(next.daily||{}).forEach(day=>{
+      const s={};Object.keys(day).forEach(j=>{if(+j!=n)s[+j>n?+j-1:j]=day[j]});
+      Object.keys(day).forEach(j=>delete day[j]);Object.assign(day,s);
+    });
+    clients.splice(n,1);next.cl=[...clients];data=next;save();build();calc();return;
+  }
+  if(d.add){data.extra.push({id:"c"+Date.now(),sec:d.add,name:""});save();build();calc();return}
+  if(d.del){
+    if(!confirmDel(b))return;
+    if(data.extra.some(x=>x.id==d.del)){
+      data.extra=data.extra.filter(x=>x.id!=d.del);
+      clients.forEach((c,i)=>delete data[d.del+"-"+i]);
+    }else data.hidden=[...data.hidden,d.del];
+    save();build();calc();return;
+  }
+});
+document.querySelector(".tabs").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-tab]");if(!b)return;
+  const id=b.dataset.tab;
+  if(id=="daily")daily();
+  ["entry","dash","daily"].forEach(x=>document.getElementById(x).hidden=x!=id);
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+});
+document.getElementById("restore").onclick=()=>{data.hidden=[];save();build();calc()};
+document.getElementById("reload").onclick=loadTargets;
+document.getElementById("csv").onclick=()=>{
+  const txt=c=>{
+    if(c.tagName=="TH"){const s=c.querySelector("span");return s?s.textContent:c.textContent.trim()}
+    const i=c.querySelector("input");
+    if(i)return i.value||i.placeholder||"";
+    const s=c.querySelector("span");
+    return s?s.textContent:c.textContent.trim();
+  };
+  const out=[...pl.rows].filter(r=>!r.classList.contains("addrow")).map(r=>[...r.cells].map(c=>`"${txt(c).replace(/"/g,'""')}"`).join(","));
+  out.push(`"Common overheads","${oh.value}"`,`"${document.getElementById("net").textContent}"`);
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+out.join("\n")],{type:"text/csv"}));
+  a.download=`AMM_PL_${period}.csv`;a.click();
+};
+document.getElementById("img").onclick=async()=>{
+  const msg=document.getElementById("imgmsg"),b=document.body;
+  if(!window.htmlToImage){msg.textContent="Connect to the internet and reopen the file to generate images.";return}
+  msg.textContent="";b.classList.add("shot");
+  const cur=["entry","dash","daily"].find(x=>!document.getElementById(x).hidden);
+  try{
+    const url=await htmlToImage.toPng(b,{width:b.scrollWidth,height:b.scrollHeight,pixelRatio:2,skipFonts:true,
+      backgroundColor:getComputedStyle(b).backgroundColor,
+      filter:n=>!(n.tagName=="BUTTON"||(n.classList&&n.classList.contains("no-print"))||n.hidden)});
+    const a=document.createElement("a");a.href=url;a.download=`AMM_PL_${period}_${cur}.png`;a.click();
+  }catch(e){msg.textContent="Image could not be generated in this browser."}
+  b.classList.remove("shot");
+};
+
+// ---------- Theme and period ----------
+const themeBtn=document.getElementById("theme");
+function setTheme(m){document.documentElement.dataset.theme=m;themeBtn.textContent=m=="light"?"Dark mode":"Light mode";try{localStorage.setItem("amm-theme",m)}catch(e){}}
+let savedTheme=null;try{savedTheme=localStorage.getItem("amm-theme")}catch(e){}
+setTheme(savedTheme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
+themeBtn.onclick=()=>setTheme(document.documentElement.dataset.theme=="light"?"dark":"light");
+
+const per=document.getElementById("period");per.value=period;
+const monthName=new Date(period+"-01T00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+document.getElementById("title").textContent="Active Mines Management: Projected P&L, "+monthName;
+document.title="AMM Projected P&L "+monthName;
+per.onchange=()=>{
+  const m=per.value;if(!m||m==period)return;
+  try{
+    if(!localStorage.getItem(keyFor(m)))localStorage.setItem(keyFor(m),JSON.stringify({cl:data.cl,extra:data.extra,names:data.names,hidden:data.hidden,pmt:1}));
+    localStorage.setItem("amm-period",m);location.reload();
+  }catch(e){per.value=period}
+};
+
+// ---------- Start ----------
+oh.value=data.oh??"";
+build();calc();
+loadTargets();
+</script>
+</body>
+</html>
