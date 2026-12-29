@@ -11,6 +11,7 @@
 [hidden]{display:none!important}
 *{box-sizing:border-box}
 body{margin:0;padding:20px;font:15px/1.5 'Space Grotesk',system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh}
+.app{width:100%;max-width:none;margin:0}
 h1{position:relative;margin:0 0 16px;padding:20px 24px 30px 80px;font-size:clamp(16px,2.2vw,22px);line-height:1.25;text-transform:uppercase;letter-spacing:.04em;color:#111;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='%23111'%3E%3Crect x='10' y='4' width='28' height='32' rx='7'/%3E%3Cpath fill='%23FFC400' d='M15 10h18v10H15z'/%3E%3Ccircle fill='%23fff' cx='17' cy='28' r='3'/%3E%3Ccircle fill='%23fff' cx='31' cy='28' r='3'/%3E%3Cpath d='M15 36l-6 9h5l5-9zM33 36l6 9h-5l-5-9z'/%3E%3C/svg%3E") 18px 16px/44px no-repeat,#FFC400;border:3px solid #111;border-radius:12px;overflow:hidden}
 h1::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:#111}
 h2{margin:14px 0 0;font-size:18px;color:var(--accent)}
@@ -48,9 +49,9 @@ tr.addrow td{text-align:left;padding:6px 10px;background:var(--panel)}
 .partybox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink);font-weight:400;text-align:left;white-space:normal}
 .net{font-size:18px;color:var(--accent);margin:14px 0 0}
 .kpis{display:grid;gap:14px;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px}
-@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .card{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--stripe);border-radius:14px;padding:16px;min-width:0}
-.card h3{margin:0 0 10px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.card h3{margin:0 0 12px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
 .kpi .big{display:block;font-size:clamp(17px,1.9vw,24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .kpi .slash{color:var(--mute);margin:0 6px;font-weight:400}
 .kpi .sub{color:var(--mute);font-size:12px;margin-top:4px}
@@ -58,16 +59,18 @@ tr.addrow td{text-align:left;padding:6px 10px;background:var(--panel)}
 .ptable tbody tr:last-child td{font-weight:700;border-top:2px solid var(--accent)}
 .pos{color:var(--green)}
 .neg{color:var(--red)}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:14px}
-.row{display:grid;grid-template-columns:120px 1fr 120px;gap:8px;align-items:center;margin:8px 0;font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.grid2 .wide{grid-column:1/-1}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:130px 1fr 130px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
 .row>span:last-child,.row>div:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .track{position:relative;display:block;height:12px;background:var(--field);border-radius:9px;overflow:hidden}
 .track i{position:absolute;top:0;bottom:0;border-radius:9px}
-.donut{width:170px;height:170px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center}
-.donut>div{width:118px;height:118px;border-radius:50%;background:var(--panel);display:grid;place-content:center;text-align:center}
+.donut{width:180px;height:180px;border-radius:50%;margin:8px auto 14px;display:grid;place-items:center}
+.donut>div{width:124px;height:124px;border-radius:50%;background:var(--panel);display:grid;place-content:center;text-align:center}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .legend>div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
-.bridge-head{margin:16px 0 4px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.inputcard input[type=number]{max-width:120px}
 .shot .wrap{overflow:visible}
 body.shot{width:max-content;min-width:100vw}
 .shot th:first-child,.shot td:first-child{position:static}
@@ -80,16 +83,19 @@ body.shot{width:max-content;min-width:100vw}
   th:first-child,td:first-child{position:static}
   .card,.wrap{break-inside:avoid}
   h1{color:#111}
+  .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
   @page{size:landscape;margin:10mm}
 }
 </style>
 </head>
 <body>
+<main class="app">
 
 <div class="bar no-print">
   <div class="group">
     <label>Period <input type="month" id="period" style="width:180px"></label>
     <button id="reload" type="button">↻ Reload targets</button>
+    <button id="save" type="button">Save targets</button>
     <span id="status" class="status" role="status"></span>
   </div>
   <div class="group">
@@ -106,7 +112,7 @@ body.shot{width:max-content;min-width:100vw}
 </nav>
 
 <section id="entry">
-  <p class="note">Targets come from the database. Leave a target box blank to use the database value (shown greyed). Penalty and direct-expense boxes take a ₹/MT rate, multiplied by RR quantity. Blank RR = target quantity. Data is saved in this browser.</p>
+  <p class="note">Targets come from the database. Leave a target box blank to use the database value (shown greyed). Penalty, direct-expense and bonus boxes take a ₹/MT rate, multiplied by RR quantity. Blank RR = target quantity. Data is saved in this browser.</p>
   <div class="wrap"><table id="pl"></table></div>
   <div class="bar" style="margin-top:14px">
     <label>Common overheads ₹ <input type="number" id="oh" style="width:160px"></label>
@@ -117,7 +123,13 @@ body.shot{width:max-content;min-width:100vw}
 <section id="dash" hidden></section>
 
 <section id="daily" hidden>
-  <p><label>Date <input type="date" id="day" style="width:180px"></label></p>
+  <div class="bar">
+    <div class="group">
+      <label>Date <input type="date" id="day" style="width:180px"></label>
+    </div>
+    <span class="note">Bonus is worked out from the ₹/MT rate on Data entry.</span>
+  </div>
+  <div id="dayKpi" class="kpis"></div>
   <div id="dayin"></div>
   <div id="dayout"></div>
 </section>
@@ -131,6 +143,8 @@ body.shot{width:max-content;min-width:100vw}
   </div>
   <span id="imgmsg" class="status" role="status"></span>
 </div>
+
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script>
@@ -151,7 +165,7 @@ const rows=[[null,"TARGET"],["rk","Target rakes"],["mt","Quantity per rake (MT)"
 [null,"PENALTY / DEDUCTIONS"],["gcv","GCV / quality penalty"],["short","Shortage / materialisation"],["dem","Demurrage"],["dead","Dead freight"],["oth","Other penalty"],["pen","Total penalty",v=>v.gcv+v.short+v.dem+v.dead+v.oth+v.xP],
 [null,"DIRECT EXPENSES"],["sal","Staff salary"],["trv","Travel & vehicle"],["smp","Sampling & testing"],["site","Site & other"],["exp","Total direct expenses",v=>v.sal+v.trv+v.smp+v.site+v.xE],
 ["profit","CLIENT PROFIT / (LOSS)",v=>v.rev-v.pen-v.exp]];
-const RATE=["gcv","short","dem","dead","oth","sal","trv","smp","site"];
+const RATE=["bonus","gcv","short","dem","dead","oth","sal","trv","smp","site"];   // ₹/MT rate × RR quantity
 const END={rev:"B",pen:"P",exp:"E"};
 const DBKEYS={rk:"rakes",mt:"mt",rate:"rate"};      // row key -> database field
 const COL=["#FFC400","#34D399","#60A5FA","#F472B6","#A78BFA","#22D3EE","#FB7185"];
@@ -163,6 +177,19 @@ const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(
 const norm=s=>String(s??"").trim().toLowerCase();
 const numOrNull=x=>x===null||x===undefined||x===""||isNaN(+x)?null:+x;
 const isPMT=(k,x)=>RATE.includes(k)||(!!x&&(x.sec=="P"||x.sec=="E"));
+const kpi=(title,main,sub,cls="")=>`<div class="card kpi ${cls}"><h3>${title}</h3><b class="big">${main}</b><div class="sub">${sub}</div></div>`;
+const pair=(tv,av,f=fmt)=>`${tv===null?"—":f(tv)}<span class="slash">/</span>${f(av)}`;
+const card=(title,body,cls="")=>`<div class="card ${cls}"><h3>${title}</h3>${body}</div>`;
+const bar=(name,left,width,color,val)=>`<div class="row"><span>${name}</span><span class="track"><i style="left:${left}%;width:${Math.max(0,Math.min(100,width))}%;background:${color}"></i></span><span>${val}</span></div>`;
+const donut=(items,center,sub)=>{
+  const tot=items.reduce((s,x)=>s+Math.max(0,x.v),0);let a=0;
+  const stops=items.map((x,i)=>{const s=a;a+=tot?Math.max(0,x.v)/tot*100:0;return `${COL[i%7]} ${s}% ${a}%`}).join(",");
+  return `<div class="donut" style="background:${tot?`conic-gradient(${stops})`:"var(--field)"}"><div><b style="font-size:22px">${center}</b><span class="note">${sub}</span></div></div>`+
+    `<div class="legend">${items.map((x,i)=>`<div><span><span class="dot" style="background:${COL[i%7]}"></span>${esc(x.name)}</span><b>${fmt(x.v)} (${pct(x.v,tot)})</b></div>`).join("")}</div>`;
+};
+const tr=c=>`<tr>${c.map(x=>`<td>${x}</td>`).join("")}</tr>`;
+const wrapT=(title,head,body,cls="")=>`<div class="card ${cls}" style="margin-top:16px"><h3>${title}</h3><div class="wrap"><table class="ptable"><thead><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+const gap=(a,t,low)=>{const d=a-t;const good=low?d<=0:d>=0;return `<b style="color:var(${good?"--green":"--red"})">${d>0?"▲ +":d<0?"▼ −":""}${f1(Math.abs(d))}</b>`};
 
 // ---------- State ----------
 const pl=document.getElementById("pl"),oh=document.getElementById("oh"),statusEl=document.getElementById("status");
@@ -177,6 +204,10 @@ if(!data.pmt){                                        // one-time migration from
   const old=[...RATE,...data.extra.filter(x=>x.sec=="P"||x.sec=="E").map(x=>x.id)];
   old.forEach(k=>{for(let i=0;i<7;i++)delete data[k+"-"+i]});
   data.pmt=1;save();
+}
+if(!data.bonusRate){                                  // bonus changed from amount to ₹/MT: clear old amounts
+  for(let i=0;i<Math.max(7,clients.length);i++)delete data["bonus-"+i];
+  data.bonusRate=1;save();
 }
 
 // ---------- Values: typed value, else database target, else default ----------
@@ -217,6 +248,33 @@ async function loadTargets(){
     setStatus("Database not connected: "+e.message+" · using values saved in this browser","err");
   }
   build();calc();
+}
+
+// ---------- Save targets to database (upsert on period + party) ----------
+const tv=(k,i)=>{const a=inp(k,i);return a!==null?a:dbVal(k,i)};   // typed value, else existing database value
+async function saveTargets(){
+  const payload=[];
+  clients.forEach((c,i)=>{
+    const typed=["rk","mt","rate"].some(k=>inp(k,i)!==null);
+    if(!typed&&!dbFor(i))return;
+    const r={};
+    r[DB.cols.period]=period;r[DB.cols.party]=c;
+    r[DB.cols.rakes]=tv("rk",i);r[DB.cols.mt]=tv("mt",i);r[DB.cols.rate]=tv("rate",i);
+    payload.push(r);
+  });
+  if(!payload.length){setStatus("No targets entered for "+period);return}
+  setStatus("Saving targets…");
+  try{
+    const res=await fetch(`${DB.url}/rest/v1/${DB.table}?on_conflict=${DB.cols.period},${DB.cols.party}`,{
+      method:"POST",
+      headers:{apikey:DB.key,Authorization:"Bearer "+DB.key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+      body:JSON.stringify(payload)});
+    if(!res.ok)throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0,160)}`);
+    await loadTargets();
+    setStatus(statusEl.textContent+" · saved "+new Date().toLocaleTimeString("en-IN"),"ok");
+  }catch(e){
+    setStatus("Save failed: "+e.message+" · values kept in this browser","err");
+  }
 }
 
 // ---------- Entry table ----------
@@ -264,7 +322,7 @@ function vals(i){
     if(f)v[k]=f(v);
     else if(k=="rr")v.rr=inp("rr",i)??v.qty;   // blank RR = target quantity
     else v[k]=val(k,i);
-    if(isPMT(k,x))v[k]*=v.rr;
+    if(isPMT(k,x))v[k]*=v.rr;                  // ₹/MT rate × RR quantity
     if(x&&x.sec!="T")v["x"+x.sec]+=v[k];
   });
   return v;
@@ -295,22 +353,13 @@ function calc(){
 
 // ---------- Dashboard ----------
 const actRk=i=>Object.values(data.daily).reduce((s,day)=>s+(+(day[i]||{}).rk||0),0);
-const donut=(items,center,sub)=>{
-  const tot=items.reduce((s,x)=>s+Math.max(0,x.v),0);let a=0;
-  const stops=items.map((x,i)=>{const s=a;a+=tot?Math.max(0,x.v)/tot*100:0;return `${COL[i%7]} ${s}% ${a}%`}).join(",");
-  return `<div class="donut" style="background:${tot?`conic-gradient(${stops})`:"var(--field)"}"><div><b style="font-size:22px">${center}</b><span class="note">${sub}</span></div></div>`+
-    `<div class="legend">${items.map((x,i)=>`<div><span><span class="dot" style="background:${COL[i%7]}"></span>${esc(x.name)}</span><b>${fmt(x.v)} (${pct(x.v,tot)})</b></div>`).join("")}</div>`;
-};
-const bar=(name,left,width,color,val)=>`<div class="row"><span>${name}</span><span class="track"><i style="left:${left}%;width:${Math.max(0,Math.min(100,width))}%;background:${color}"></i></span><span>${val}</span></div>`;
-function dash(all,t0,net){
+function dash(all,total,net){
   const el=document.getElementById("dash");
   const oc=+oh.value||0;
-  const pc=all.map((v,i)=>({name:clients[i],tRk:v.rk,aRk:actRk(i),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev}));
-  const t={};["tRk","aRk","tQty","aQty","tBill","aBill","pen","exp","profit","rev"].forEach(k=>t[k]=pc.reduce((s,p)=>s+p[k],0));
+  const pc=all.map((v,i)=>({name:clients[i],tRk:v.rk,aRk:actRk(i),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,bonus:v.bonus,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev}));
+  const t={};["tRk","aRk","tQty","aQty","tBill","aBill","bonus","pen","exp","profit","rev"].forEach(k=>t[k]=pc.reduce((s,p)=>s+p[k],0));
   const np=net<0?"Net loss":"Net profit";
-  // "target / actual" pairs; null target shows a dash
-  const pair=(tv,av,f=fmt)=>`${tv===null?"—":f(tv)}<span class="slash">/</span>${f(av)}`;
-  const kpi=(title,main,sub,cls="")=>`<div class="card kpi ${cls}"><h3>${title}</h3><b class="big">${main}</b><div class="sub">${sub}</div></div>`;
+
   const top=kpi("Rakes",pair(t.tRk,t.aRk),"Target / Actual (actual from daily log)")+
     kpi("Quantity (MT)",pair(t.tQty,t.aQty),"Target / Actual")+
     kpi("Billing ₹",pair(t.tBill,t.aBill),"Target / Actual")+
@@ -318,11 +367,12 @@ function dash(all,t0,net){
     kpi(np+" ₹",pair(null,net),"Actual, before tax","hero");
   const ratio=kpi("MT per rake",pair(t.tRk?t.tQty/t.tRk:0,t.aRk?t.aQty/t.aRk:0,f1),"Target / Actual")+
     kpi("MT achievement",pct(t.aQty,t.tQty),`${fmt(t.aQty)} of ${fmt(t.tQty)} MT`)+
-    kpi("Direct exp ₹/MT",pair(null,t.aQty?t.exp/t.aQty:0),"Actual")+
+    kpi("Bonus ₹/MT",pair(null,t.aQty?t.bonus/t.aQty:0),"Actual")+
     kpi("Penalty ₹/MT",pair(null,t.aQty?t.pen/t.aQty:0),"Actual")+
     kpi(np+" ₹/MT",pair(null,t.aQty?net/t.aQty:0),"Actual");
-  const line=(p,label,cls="")=>`<tr class="${cls}"><td>${esc(label)}</td><td>${fmt(p.tRk)}</td><td>${fmt(p.aRk)}</td><td>${fmt(p.tQty)}</td><td>${fmt(p.aQty)}</td><td>${pct(p.aQty,p.tQty)}</td><td>${fmt(p.tBill)}</td><td>${fmt(p.aBill)}</td><td>${fmt(p.pen)}</td><td>${fmt(p.exp)}</td><td class="${p.profit<0?"neg":"pos"}">${fmt(p.profit)}</td></tr>`;
-  const partyTable=`<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Target rakes</th><th>Actual rakes</th><th>Target MT</th><th>Actual MT</th><th>MT achv.</th><th>Target ₹</th><th>Actual ₹</th><th>Penalty ₹</th><th>Direct exp ₹</th><th>Client profit ₹</th></tr></thead><tbody>${pc.map(p=>line(p,p.name)).join("")}${line(t,"TOTAL","calc")}</tbody></table></div>`;
+
+  const line=(p,label,cls="")=>`<tr class="${cls}"><td>${esc(label)}</td><td>${fmt(p.tRk)}</td><td>${fmt(p.aRk)}</td><td>${fmt(p.tQty)}</td><td>${fmt(p.aQty)}</td><td>${pct(p.aQty,p.tQty)}</td><td>${fmt(p.tBill)}</td><td>${fmt(p.aBill)}</td><td>${fmt(p.bonus)}</td><td>${fmt(p.pen)}</td><td>${fmt(p.exp)}</td><td class="${p.profit<0?"neg":"pos"}">${fmt(p.profit)}</td></tr>`;
+  const partyTable=`<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Target rakes</th><th>Actual rakes</th><th>Target MT</th><th>Actual MT</th><th>MT achv.</th><th>Target ₹</th><th>Actual ₹</th><th>Bonus ₹</th><th>Penalty ₹</th><th>Direct exp ₹</th><th>Client profit ₹</th></tr></thead><tbody>${pc.map(p=>line(p,p.name)).join("")}${line(t,"TOTAL","calc")}</tbody></table></div>`;
 
   const base=Math.max(1,t.rev,t.pen+t.exp+oc);
   let run=t.rev;
@@ -330,20 +380,23 @@ function dash(all,t0,net){
     [["Penalty",t.pen],["Direct expenses",t.exp],["Overheads",oc]].map(([n,x])=>{const left=Math.max(0,run-x)/base*100;run-=x;return bar(n,left,x/base*100,"#FB7185","−"+fmt(x))}).join("")+
     bar("Net result",0,Math.abs(net)/base*100,net<0?"#FB7185":"#34D399",fmt(net));
   const mxR=Math.max(1,...pc.map(p=>Math.max(p.tRk,p.aRk)));
-  const rakeBars=pc.map(p=>`<div class="row"><span>${esc(p.name)}</span><div><span class="track" style="margin-bottom:4px;opacity:.55"><i style="left:0;width:${p.tRk/mxR*100}%;background:var(--mute)"></i></span><span class="track"><i style="left:0;width:${p.aRk/mxR*100}%;background:var(--accent)"></i></span></div><div>${fmt(p.tRk)} / ${fmt(p.aRk)}</div></div>`).join("")+
+  const rakeBars=pc.map(p=>`<div class="row"><span>${esc(p.name)}</span><div><span class="track" style="margin-bottom:5px;opacity:.55"><i style="left:0;width:${p.tRk/mxR*100}%;background:var(--mute)"></i></span><span class="track"><i style="left:0;width:${p.aRk/mxR*100}%;background:var(--accent)"></i></span></div><div>${fmt(p.tRk)} / ${fmt(p.aRk)}</div></div>`).join("")+
     `<p class="note">Grey = target, gold = actual. Labels read target / actual.</p>`;
   const mp=Math.max(1,...pc.map(p=>Math.abs(p.profit)));
   const rank=[...pc].sort((a,b)=>b.profit-a.profit).map((p,i)=>bar(`#${i+1} ${esc(p.name)}`,0,Math.abs(p.profit)/mp*100,p.profit<0?"var(--red)":"var(--green)",fmt(p.profit))).join("");
   const mx=Math.max(1,...pc.map(p=>p.pen));
   const pens=pc.map(p=>bar(esc(p.name),0,p.pen/mx*100,"var(--red)",fmt(p.pen))).join("");
-  const card=(title,body)=>`<div class="card"><h3>${title}</h3>${body}</div>`;
 
   el.innerHTML=`<div class="kpis">${top}</div><div class="kpis">${ratio}</div>`+
-    `<div class="card" style="margin-top:14px"><h3>Party-wise bifurcation</h3>${partyTable}</div>`+
-    `<div class="grid">${card("Target rake share",donut(pc.map(p=>({name:p.name,v:p.tRk})),fmt(t.tRk),"target rakes"))}`+
-    `${card("Revenue share",donut(pc.map(p=>({name:p.name,v:p.rev})),fmt(t.rev),"revenue ₹"))}`+
-    `${card("Profit bridge",bridge)}${card("Target vs actual rakes",rakeBars)}`+
-    `${card("Client profit ranking",rank)}${card("Penalty watch",pens)}</div>`;
+    card("Party-wise bifurcation",partyTable,"wide")+
+    `<div class="grid2">`+
+    card("Target rake share",donut(pc.map(p=>({name:p.name,v:p.tRk})),fmt(t.tRk),"target rakes"))+
+    card("Revenue share",donut(pc.map(p=>({name:p.name,v:p.rev})),fmt(t.rev),"revenue ₹"))+
+    card("Target vs actual rakes",rakeBars,"wide")+
+    card("Profit bridge",bridge)+
+    card("Client profit ranking",rank)+
+    card("Penalty watch",pens,"wide")+
+    `</div>`;
 }
 
 // ---------- Daily progress ----------
@@ -354,26 +407,25 @@ dayEl.min=iso(1);dayEl.max=iso(days);
 const today=new Date(),todayStr=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
 dayEl.value=todayStr.startsWith(period)?todayStr:iso(1);
 dayEl.onchange=()=>{if(!dayEl.value.startsWith(period))dayEl.value=iso(1);daily()};
-const tr=c=>`<tr>${c.map(x=>`<td>${x}</td>`).join("")}</tr>`;
-const wrapT=(title,head,body)=>`<div class="card" style="margin-top:14px"><h3>${title}</h3><div class="wrap"><table class="ptable"><thead><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div>`;
-const gap=(a,t,low)=>{const d=a-t;const good=low?d<=0:d>=0;return `<b style="color:var(${good?"--green":"--red"})">${d>0?"▲ +":d<0?"▼ −":""}${f1(Math.abs(d))}</b>`};
 function got(date,i){
   const e=((data.daily||{})[date]||{})[i]||{};
   const rk=+e.rk||0,t=lastAll[i]||{rk:0,qty:0};
   const mt=t.rk?t.qty/t.rk:val("mt",i);
   const rr=e.rr===undefined||e.rr===""?rk*mt:+e.rr||0;
-  const bill=rr*val("rate",i),pen=+e.pen||0,exp=+e.exp||0;
-  return{rk,rr,bill,pen,exp,profit:bill-pen-exp};
+  const bill=rr*val("rate",i),bonus=rr*val("bonus",i),pen=+e.pen||0,exp=+e.exp||0;
+  return{rk,rr,bill,bonus,pen,exp,profit:bill+bonus-pen-exp};
 }
 function daily(){
   const d=dayEl.value,saved=(data.daily||{})[d]||{};
-  document.getElementById("dayin").innerHTML=wrapT("Achieved on "+d.split("-").reverse().join("-"),["Party","Rakes","RR quantity (MT)","Penalty ₹","Direct expense ₹"],
-    clients.map((c,i)=>tr([esc(c),...["rk","rr","pen","exp"].map(k=>`<input type="number" min="0" step="any" data-i="${i}" data-f="${k}" aria-label="${esc(c)} ${k}" value="${esc((saved[i]||{})[k]??"")}">`)])).join(""));
+  document.getElementById("dayin").innerHTML=card("Achieved on "+d.split("-").reverse().join("-"),
+    `<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Rakes</th><th>RR quantity (MT)</th><th>Penalty ₹</th><th>Direct expense ₹</th></tr></thead><tbody>`+
+    clients.map((c,i)=>tr([esc(c),...["rk","rr","pen","exp"].map(k=>`<input type="number" min="0" step="any" data-i="${i}" data-f="${k}" aria-label="${esc(c)} ${k}" value="${esc((saved[i]||{})[k]??"")}">`)])).join("")+
+    `</tbody></table></div>`,"inputcard");
   dayout();
 }
 function dayout(){
-  const d=dayEl.value,n=+d.slice(8),frac=n/days,keys=["rk","rr","bill","pen","exp","profit"];
-  const ach=clients.map(()=>({rk:0,rr:0,bill:0,pen:0,exp:0,profit:0})),rowsOut=[];
+  const d=dayEl.value,n=+d.slice(8),frac=n/days,keys=["rk","rr","bill","bonus","pen","exp","profit"];
+  const ach=clients.map(()=>Object.fromEntries(keys.map(k=>[k,0]))),rowsOut=[];
   const month=lastAll.reduce((s,v)=>s+v.rk,0);let cum=0;
   for(let x=1;x<=days;x++){
     let dayRk=0;
@@ -381,13 +433,28 @@ function dayout(){
     cum+=dayRk;const tgt=month*x/days;
     rowsOut.push(tr([iso(x).split("-").reverse().join("-"),f1(dayRk),x<=n?f1(cum):"–",f1(tgt),x<=n?gap(cum,tgt):"–"]));
   }
-  const metrics=[["Rakes","rk"],["RR quantity (MT)","rr"],["Billing ₹","bill"],["Penalty ₹","pen",1],["Direct expense ₹","exp",1],["Client profit ₹","profit"]];
-  const things=metrics.map(([name,k,low])=>{const T=lastAll.reduce((s,v)=>s+(v[k]||0),0),a=ach.reduce((s,v)=>s+v[k],0);return tr([name,f1(T),f1(T*frac),f1(a),gap(a,T*frac,low),pct(a,T)])}).join("");
-  const party=clients.map((c,i)=>{const T=lastAll[i].rk,a=ach[i].rk,left=Math.max(0,T-a);return tr([esc(c),f1(T),f1(T*frac),f1(a),gap(a,T*frac),f1(left),days>n?f1(left/(days-n)):"–"])}).join("");
+  const sum=(arr,k)=>arr.reduce((s,v)=>s+(v[k]||0),0);
+  const monthRk=sum(lastAll,"rk"),tillRk=monthRk*frac,achRk=sum(ach,"rk");
+
+  document.getElementById("dayKpi").innerHTML=
+    kpi("Rakes to date",pair(tillRk,achRk,f1),"Target / Actual till day "+n+" of "+days)+
+    kpi("Rakes achieved",pct(achRk,tillRk),"Share of target till date")+
+    kpi("Billing ₹ to date",pair(sum(lastAll,"bill")*frac,sum(ach,"bill")),"Target / Actual")+
+    kpi("Client profit ₹ to date",pair(null,sum(ach,"profit")),"Actual")+
+    kpi("Rakes needed per day",f1(days>n?(monthRk-achRk)/(days-n):0),"To hit the month target");
+
+  const metrics=[["Rakes","rk"],["RR quantity (MT)","rr"],["Billing ₹","bill"],["Bonus ₹","bonus"],["Penalty ₹","pen",1],["Direct expense ₹","exp",1],["Client profit ₹","profit"]];
+  const things=metrics.map(([name,k,low])=>{const T=sum(lastAll,k),a=sum(ach,k);return tr([name,f1(T),f1(T*frac),f1(a),gap(a,T*frac,low),pct(a,T)])}).join("");
+  const partyRows=clients.map((c,i)=>{const T=lastAll[i].rk,a=ach[i].rk,left=Math.max(0,T-a);return tr([esc(c),f1(T),f1(T*frac),f1(a),gap(a,T*frac),f1(left),days>n?f1(left/(days-n)):"–"])}).join("");
+  const progress=clients.map((c,i)=>{const T=lastAll[i].rk*frac,a=ach[i].rk;return bar(esc(c),0,T?a/T*100:0,a>=T?"var(--green)":"var(--red)",`${f1(a)} / ${f1(T)}`)}).join("");
+
   document.getElementById("dayout").innerHTML=
-    wrapT(`Target vs achieved till day ${n} of ${days}`,["Item","Month target","Target till date","Achieved till date","Ahead / behind","% of month"],things)+
-    wrapT("Party-wise rakes",["Party","Month target","Target till date","Achieved","Ahead / behind","Balance","Needed per day"],party)+
-    wrapT("Day-wise rakes",["Date","Achieved that day","Total achieved","Target till date","Ahead / behind"],rowsOut.join(""));
+    `<div class="grid2">`+
+    card("Party progress till date",progress+`<p class="note">Bar = achieved / target till date. Label reads achieved / target.</p>`)+
+    wrapT(`Target vs achieved till day ${n} of ${days}`,["Item","Month target","Target till date","Achieved till date","Ahead / behind","% of month"],things,"")+
+    `</div>`+
+    wrapT("Party-wise rakes",["Party","Month target","Target till date","Achieved","Ahead / behind","Balance","Needed per day"],partyRows,"")+
+    wrapT("Day-wise rakes",["Date","Achieved that day","Total achieved","Target till date","Ahead / behind"],rowsOut.join(""),"");
 }
 document.getElementById("dayin").addEventListener("input",e=>{
   const s=e.target.dataset,d=dayEl.value;if(s.i===undefined)return;
@@ -459,6 +526,7 @@ document.querySelector(".tabs").addEventListener("click",e=>{
 });
 document.getElementById("restore").onclick=()=>{data.hidden=[];save();build();calc()};
 document.getElementById("reload").onclick=loadTargets;
+document.getElementById("save").onclick=saveTargets;
 document.getElementById("csv").onclick=()=>{
   const txt=c=>{
     if(c.tagName=="TH"){const s=c.querySelector("span");return s?s.textContent:c.textContent.trim()}
@@ -501,7 +569,7 @@ document.title="AMM Projected P&L "+monthName;
 per.onchange=()=>{
   const m=per.value;if(!m||m==period)return;
   try{
-    if(!localStorage.getItem(keyFor(m)))localStorage.setItem(keyFor(m),JSON.stringify({cl:data.cl,extra:data.extra,names:data.names,hidden:data.hidden,pmt:1}));
+    if(!localStorage.getItem(keyFor(m)))localStorage.setItem(keyFor(m),JSON.stringify({cl:data.cl,extra:data.extra,names:data.names,hidden:data.hidden,pmt:1,bonusRate:1}));
     localStorage.setItem("amm-period",m);location.reload();
   }catch(e){per.value=period}
 };
