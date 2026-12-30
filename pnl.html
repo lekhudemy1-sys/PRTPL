@@ -134,6 +134,12 @@ body.shot{width:max-content;min-width:100vw}
   <div class="group">
     <label>Period <input type="month" id="period" style="width:180px"></label>
     <button id="reload" type="button">↻ Reload targets</button>
+    <label>Auto refresh <select id="autorefresh" aria-label="Auto refresh interval">
+      <option value="0">Off</option>
+      <option value="30000">30 sec</option>
+      <option value="60000">1 min</option>
+      <option value="300000">5 min</option>
+    </select></label>
     <button id="save" type="button">Save targets</button>
     <span id="status" class="status" role="status"></span>
   </div>
@@ -1234,10 +1240,12 @@ pl.addEventListener("click",e=>{
 });
 // Data entry and Daily progress are locked behind a password (unlocked for this browser session)
 const PASS="1234";
+let unlocked=false;   // kept in memory too, so a data refresh never locks the sections again
 function askPass(){
-  try{if(sessionStorage.getItem("amm-unlock")==="1")return true}catch(e){}
+  if(unlocked)return true;
+  try{if(sessionStorage.getItem("amm-unlock")==="1"){unlocked=true;return true}}catch(e){}
   const p=prompt("Enter password to open this section");
-  if(p===PASS){try{sessionStorage.setItem("amm-unlock","1")}catch(e){}return true}
+  if(p===PASS){unlocked=true;try{sessionStorage.setItem("amm-unlock","1")}catch(e){}return true}
   if(p!==null)alert("Wrong password");
   return false;
 }
@@ -1294,6 +1302,31 @@ per.onchange=()=>{
   const m=per.value;if(!m||m==period)return;
   location.search="?period="+m;
 };
+
+// ---------- Auto refresh (reloads the data in place: no page reload, so the unlock stays) ----------
+const rsel=document.getElementById("autorefresh");
+let refreshTimer=null;
+// True while a value is still being saved or a cell is being typed in; the refresh waits for that
+function busyEditing(){
+  if(Object.keys(pending).length)return true;
+  const a=document.activeElement;
+  return !!(a&&a.tagName=="INPUT"&&(a.closest("#pl")||a.closest("#dayin")||a.closest("#entry")));
+}
+async function refreshNow(){
+  if(busyEditing())return;
+  await loadAll();
+  if(!/err/.test(statusEl.className))setStatus("Refreshed "+new Date().toLocaleTimeString("en-IN"),"ok");
+}
+function setAutoRefresh(ms){
+  clearInterval(refreshTimer);refreshTimer=null;
+  if(ms>0)refreshTimer=setInterval(refreshNow,ms);
+  try{sessionStorage.setItem("amm-refresh",String(ms))}catch(e){}
+}
+let savedMs=60000;
+try{const v=sessionStorage.getItem("amm-refresh");if(v!==null)savedMs=+v}catch(e){}
+rsel.value=String(savedMs);
+setAutoRefresh(savedMs);
+rsel.onchange=()=>setAutoRefresh(+rsel.value);
 
 // ---------- Start ----------
 render();
