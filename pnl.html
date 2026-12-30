@@ -191,7 +191,7 @@ body.shot{width:max-content;min-width:100vw}
 
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script>
-// ---------- Database: read-only targets from Supabase ----------
+// ---------- Database: Supabase (every value is read from and saved to the database) ----------
 const DB={
   url:"https://pycmkjrmdieaqsbgrher.supabase.co",
   key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc",
@@ -201,6 +201,13 @@ const DB={
   // Target lookup names: a standalone party uses its own name ("KSK RCR").
   // A sub-unit uses "<Party> <Sub>" ("BALCO CPP", "HZL SECL", "NALCO SCPM (Talcher)").
 };
+const DB_ENTRY="pnl_entry",DB_DAILY="pnl_daily",DB_CONFIG="pnl_config";
+
+// ---------- Period (from the page address, e.g. ?period=2027-02) ----------
+const qPeriod=new URLSearchParams(location.search).get("period");
+let period=/^\d{4}-\d{2}$/.test(qPeriod||"")?qPeriod:"2027-01";
+const [py,pm]=period.split("-").map(Number),days=new Date(py,pm,0).getDate();
+const iso=d=>`${period}-${String(d).padStart(2,"0")}`;
 
 // ---------- Model ----------
 const DEF_SUBS={
@@ -211,7 +218,6 @@ const DEF_SUBS={
   "NALCO":["IB","CKP","Talcher","SCPM (Talcher)"]
 };
 const DEF_PARTIES=["BALCO","HZL","Jhabua Power","Gujarat Power","NALCO","KSK RCR","HZL RCR","Jhabua Power RCR"];
-const OLD_CL=["BALCO","HZL","Jhabua Power","Gujarat Power","KSK RCR","HZL RCR","Jhabua Power RCR"];
 const SEP="|";
 // [key, label, formula]  no formula = input; key null = section heading
 const rows=[[null,"TARGET"],["rk","Target rakes"],["mt","Quantity per rake (MT)"],["qty","Target quantity (MT)",v=>v.rk*v.mt],
@@ -221,7 +227,7 @@ const rows=[[null,"TARGET"],["rk","Target rakes"],["mt","Quantity per rake (MT)"
 ["profit","CLIENT PROFIT / (LOSS)",v=>v.rev-v.pen-v.exp]];
 const RATE=["bonus","gcv","short","dem","dead","oth","sal","trv","smp","site"];   // ₹/MT rate × RR quantity
 const END={rev:"B",pen:"P",exp:"E"};
-const DBKEYS={rk:"rakes",mt:"mt",rate:"rate"};      // row key -> database field
+const DBKEYS={rk:"rakes",mt:"mt",rate:"rate"};      // row key -> target database field
 const COL=["#FFC400","#34D399","#60A5FA","#F472B6","#A78BFA","#22D3EE","#FB7185"];
 
 const fmt=n=>Math.round(+n||0).toLocaleString("en-IN");
@@ -247,79 +253,90 @@ const gap=(a,t,low)=>{const d=a-t;const good=low?d<=0:d>=0;return `<b style="col
 // Roll-up cell text: rates and per-MT rows are averages (already weighted), other rows are totals
 const rollShow=(k,v,x)=>k=="mt"?f1(v[k]):k=="rate"?fmt(v[k]):isPMT(k,x)?fmt(v.rr?v[k]/v.rr:0):fmt(v[k]);
 
-// ---------- State ----------
+// ---------- State: a copy of what is in the database (nothing is kept in the browser) ----------
+const DEFAULT_LAYOUT=()=>({parties:DEF_PARTIES.map(name=>({name,subs:(DEF_SUBS[name]||[]).slice()})),extra:[],names:{},hidden:[]});
+let S={layout:DEFAULT_LAYOUT(),oh:"",entry:{},daily:{}};   // entry: "field@unit" -> number; daily: day -> unit -> field -> number
+let parties=S.layout.parties;
+let loaded=false;                 // writes are blocked until the database has been read
 const pl=document.getElementById("pl"),oh=document.getElementById("oh"),statusEl=document.getElementById("status");
-let period="2027-01";try{period=localStorage.getItem("amm-period")||period}catch(e){}
-const keyFor=m=>m=="2027-01"?"amm-pl-jan27":"amm-pl-"+m;   // keeps existing saved data
-const KEY=keyFor(period);
-let data={};try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-data.extra=data.extra||[];data.daily=data.daily||{};data.hidden=data.hidden||[];
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+const setStatus=(msg,cls="")=>{statusEl.textContent=msg;statusEl.className="status "+cls};
+const H=json=>json?{apikey:DB.key,Authorization:"Bearer "+DB.key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"}:{apikey:DB.key,Authorization:"Bearer "+DB.key};
 
-let parties=[];
-if(!data.v){
-  // Older layout: values keyed by column index ("rk-0") and a flat party list (data.cl).
-  const oldCl=data.cl&&data.cl.length?data.cl:OLD_CL, n=Math.max(7,oldCl.length);
-  if(!data.pmt){const old=[...RATE,...data.extra.filter(x=>x.sec=="P"||x.sec=="E").map(x=>x.id)];old.forEach(k=>{for(let i=0;i<n;i++)delete data[k+"-"+i]})}
-  if(!data.bonusRate){for(let i=0;i<n;i++)delete data["bonus-"+i]}
-  parties=oldCl.map(name=>({name,subs:(DEF_SUBS[name]||[]).slice()}));
-  if(!parties.some(p=>p.name=="NALCO")){
-    const g=parties.findIndex(p=>p.name=="Gujarat Power");
-    parties.splice(g<0?parties.length:g+1,0,{name:"NALCO",subs:DEF_SUBS.NALCO.slice()});
+// ---------- Saving: changes are written to the database a moment after each edit ----------
+const pending={};let flushTimer=null;
+function queue(table,conflict,id,row){
+  if(!loaded){setStatus("Not connected to the database · change not saved","err");return}
+  pending[table+"|"+id]={table,conflict,row};
+  clearTimeout(flushTimer);flushTimer=setTimeout(flush,300);
+  setStatus("Saving…");
+}
+async function flush(){
+  const groups={};
+  Object.keys(pending).forEach(k=>{
+    const p=pending[k],g=p.table+"|"+p.conflict;
+    (groups[g]=groups[g]||{table:p.table,conflict:p.conflict,rows:[]}).rows.push(p.row);
+    delete pending[k];
+  });
+  try{
+    for(const g of Object.values(groups)){
+      const res=await fetch(`${DB.url}/rest/v1/${g.table}?on_conflict=${g.conflict}`,{method:"POST",headers:H(true),body:JSON.stringify(g.rows)});
+      if(!res.ok)throw new Error(`${g.table} HTTP ${res.status} ${(await res.text()).slice(0,120)}`);
+    }
+    if(!Object.keys(pending).length)setStatus("Saved "+new Date().toLocaleTimeString("en-IN"),"ok");
+  }catch(e){setStatus("Save failed: "+e.message,"err")}
+}
+const now=()=>new Date().toISOString();
+function setEntry(k,v){
+  const val=v===""||v==null||isNaN(+v)?null:+v;
+  if(val===null)delete S.entry[k];else S.entry[k]=val;
+  const at=k.indexOf("@");
+  queue(DB_ENTRY,"period,unit_key,field",period+"|"+k,{period,unit_key:k.slice(at+1),field:k.slice(0,at),value:val,updated_at:now()});
+}
+function setDaily(day,id,f,v){
+  const val=v===""||v==null||isNaN(+v)?null:+v;
+  const dd=(S.daily[day]=S.daily[day]||{}),u=(dd[id]=dd[id]||{});
+  if(val===null)delete u[f];else u[f]=val;
+  queue(DB_DAILY,"day,unit_key,field",day+"|"+id+"|"+f,{day,unit_key:id,field:f,value:val,updated_at:now()});
+}
+function saveLayout(){queue(DB_CONFIG,"key","layout",{key:"layout",value:S.layout,updated_at:now()})}
+function saveOh(){queue(DB_CONFIG,"key","oh:"+period,{key:"oh:"+period,value:S.oh,updated_at:now()})}
+
+// ---------- Reading from the database ----------
+async function loadAll(){
+  setStatus("Loading from database…");
+  const get=async p=>{const r=await fetch(`${DB.url}/rest/v1/${p}`,{headers:H(false)});if(!r.ok)throw new Error(`${p.split("?")[0]} HTTP ${r.status}`);return r.json()};
+  let errMsg="";
+  try{
+    const [cfg,ocfg,ent,dly]=await Promise.all([
+      get(`${DB_CONFIG}?select=value&key=eq.layout`),
+      get(`${DB_CONFIG}?select=value&key=eq.${encodeURIComponent("oh:"+period)}`),
+      get(`${DB_ENTRY}?select=field,unit_key,value&period=eq.${period}`),
+      get(`${DB_DAILY}?select=day,unit_key,field,value&day=gte.${iso(1)}&day=lte.${iso(days)}`)]);
+    if(cfg.length){
+      const v=cfg[0].value||{};
+      S.layout={parties:v.parties||DEFAULT_LAYOUT().parties,extra:v.extra||[],names:v.names||{},hidden:v.hidden||[]};
+    }else S.layout=DEFAULT_LAYOUT();
+    S.oh=ocfg.length?(ocfg[0].value??""):"";
+    S.entry={};
+    ent.forEach(r=>{if(r.value!==null)S.entry[r.field+"@"+r.unit_key]=+r.value});
+    S.daily={};
+    dly.forEach(r=>{if(r.value===null)return;const dd=(S.daily[r.day]=S.daily[r.day]||{});(dd[r.unit_key]=dd[r.unit_key]||{})[r.field]=+r.value});
+    parties=S.layout.parties;
+    oh.value=S.oh;
+    loaded=true;
+  }catch(e){
+    loaded=false;errMsg="Database not connected: "+e.message+" · nothing is saved";
   }
-  // Values typed on a party that is now split go to an "Unsplit" sub-unit so nothing is lost.
-  const legacyParty=i=>parties.find(p=>p.name==oldCl[i]);
-  const filled=v=>v!==undefined&&v!==null&&v!=="";
-  Object.keys(data).forEach(key=>{
-    const m=key.match(/^(.*)-(\d+)$/);if(!m||!filled(data[key]))return;
-    const p=legacyParty(+m[2]);
-    if(p&&p.subs.length&&!p.subs.includes("Unsplit"))p.subs.push("Unsplit");
-  });
-  Object.values(data.daily).forEach(day=>Object.keys(day).forEach(i=>{
-    const p=legacyParty(+i);if(!p||!p.subs.length||p.subs.includes("Unsplit"))return;
-    if(Object.values(day[i]||{}).some(filled))p.subs.push("Unsplit");
-  }));
-  const conv=i=>{const p=legacyParty(i);return p?(p.subs.length?p.name+SEP+"Unsplit":p.name):null};
-  Object.keys(data).forEach(key=>{
-    const m=key.match(/^(.*)-(\d+)$/);if(!m)return;
-    const id=conv(+m[2]),v=data[key];delete data[key];
-    if(id!==null&&filled(v))data[m[1]+"@"+id]=v;
-  });
-  Object.values(data.daily).forEach(day=>Object.keys(day).forEach(i=>{
-    const id=conv(+i),v=day[i];delete day[i];
-    if(id!==null)day[id]=v;
-  }));
-  delete data.cl;data.parties=parties;data.v=2;save();
-}else{
-  parties=data.parties||DEF_PARTIES.map(name=>({name,subs:(DEF_SUBS[name]||[]).slice()}));
+  await loadTargets();
+  if(errMsg)setStatus(errMsg,"err");
 }
 
-// Leaf units hold the inputs. A party with sub-units is only a roll-up of its leaves.
-const leavesOf=p=>p.subs.length
-  ?p.subs.map(s=>({id:p.name+SEP+s,party:p.name,label:s,dbKey:s=="Unsplit"?p.name:p.name+" "+s}))
-  :[{id:p.name,party:p.name,label:p.name,dbKey:p.name}];
-const leaves=()=>parties.flatMap(leavesOf);
-const disp=l=>l.label==l.party?l.label:l.party+" · "+l.label;
-const findParty=n=>parties.find(p=>p.name==n);
-
-// ---------- Values: typed value, else database target, else default ----------
+// ---------- Database targets (pnl_target) ----------
 let dbByParty={};
-const inp=(k,id)=>{const x=data[k+"@"+id];return x===undefined||x===""?null:+x};
 const dbFor=l=>dbByParty[norm(l.dbKey)]||null;
-const dbVal=(k,l)=>{const t=dbFor(l);return t&&DBKEYS[k]?(t[DBKEYS[k]]??null):null};
-const val=(k,l)=>{
-  if(!DBKEYS[k])return inp(k,l.id)??0;
-  const a=inp(k,l.id);if(a!==null)return a;
-  const b=dbVal(k,l);if(b!==null)return b;
-  return k=="mt"?3900:0;
-};
-
-// ---------- Database load ----------
-const setStatus=(msg,cls="")=>{statusEl.textContent=msg;statusEl.className="status "+cls};
 async function loadTargets(){
-  setStatus("Loading targets from database…");
   try{
-    const res=await fetch(`${DB.url}/rest/v1/${DB.table}?select=*`,{headers:{apikey:DB.key,Authorization:"Bearer "+DB.key}});
+    const res=await fetch(`${DB.url}/rest/v1/${DB.table}?select=*`,{headers:H(false)});
     if(!res.ok)throw new Error(`HTTP ${res.status}`);
     const all=await res.json();
     const found=Object.keys(all[0]||{});
@@ -334,17 +351,17 @@ async function loadTargets(){
     const unknown=mine.map(r=>r[DB.cols.party]).filter(p=>!known.has(norm(p)));
     let msg;
     if(!all.length)msg=`${DB.table} returned no rows (check its read policy)`;
-    else if(!mine.length)msg="No data available for this month";
+    else if(!mine.length)msg="No targets for this month";
     else msg=`Targets loaded: ${matched} of ${L0.length} units for ${period}`+(unknown.length?` · not in party list: ${unknown.join(", ")}`:"");
-    setStatus(msg,matched?"ok":"err");
+    if(loaded)setStatus(msg,matched?"ok":"err");
   }catch(e){
     dbByParty={};
-    setStatus("Database not connected: "+e.message+" · using values saved in this browser","err");
+    if(loaded)setStatus("Targets not loaded: "+e.message,"err");
   }
   render();
 }
 
-// ---------- Save targets to database (upsert on period + party) ----------
+// ---------- Save targets to database (pnl_target, upsert on period + party) ----------
 const tv=(k,l)=>{const a=inp(k,l.id);return a!==null?a:dbVal(k,l)};   // typed value, else existing database value
 async function saveTargets(){
   const payload=[];
@@ -359,27 +376,42 @@ async function saveTargets(){
   if(!payload.length){setStatus("No targets entered for "+period);return}
   setStatus("Saving targets…");
   try{
-    const res=await fetch(`${DB.url}/rest/v1/${DB.table}?on_conflict=${DB.cols.period},${DB.cols.party}`,{
-      method:"POST",
-      headers:{apikey:DB.key,Authorization:"Bearer "+DB.key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
-      body:JSON.stringify(payload)});
+    const res=await fetch(`${DB.url}/rest/v1/${DB.table}?on_conflict=${DB.cols.period},${DB.cols.party}`,{method:"POST",headers:H(true),body:JSON.stringify(payload)});
     if(!res.ok)throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0,160)}`);
     await loadTargets();
-    setStatus(statusEl.textContent+" · saved "+new Date().toLocaleTimeString("en-IN"),"ok");
+    setStatus("Targets saved "+new Date().toLocaleTimeString("en-IN"),"ok");
   }catch(e){
-    setStatus("Save failed: "+e.message+" · values kept in this browser","err");
+    setStatus("Save failed: "+e.message,"err");
   }
 }
+
+// ---------- Leaf units hold the inputs. A party with sub-units is only a roll-up of its leaves. ----------
+const leavesOf=p=>p.subs.length
+  ?p.subs.map(s=>({id:p.name+SEP+s,party:p.name,label:s,dbKey:s=="Unsplit"?p.name:p.name+" "+s}))
+  :[{id:p.name,party:p.name,label:p.name,dbKey:p.name}];
+const leaves=()=>parties.flatMap(leavesOf);
+const disp=l=>l.label==l.party?l.label:l.party+" · "+l.label;
+const findParty=n=>parties.find(p=>p.name==n);
+
+// ---------- Values: typed value, else database target, else default ----------
+const inp=(k,id)=>{const x=S.entry[k+"@"+id];return x==null||x===""?null:+x};
+const dbVal=(k,l)=>{const t=dbFor(l);return t&&DBKEYS[k]?(t[DBKEYS[k]]??null):null};
+const val=(k,l)=>{
+  if(!DBKEYS[k])return inp(k,l.id)??0;
+  const a=inp(k,l.id);if(a!==null)return a;
+  const b=dbVal(k,l);if(b!==null)return b;
+  return k=="mt"?3900:0;
+};
 
 // ---------- Row layout (built-in rows + custom rows, minus hidden ones) ----------
 let list=[];
 function buildList(){
   list=[];
-  const add=s=>{data.extra.filter(x=>x.sec==s).forEach(x=>list.push([x.id,x.name,null,x]));list.push(["add",s])};
+  const add=s=>{S.layout.extra.filter(x=>x.sec==s).forEach(x=>list.push([x.id,x.name,null,x]));list.push(["add",s])};
   rows.forEach(r=>{
     if(END[r[0]])add(END[r[0]]);
     if(r[1]=="BILLING"&&!r[0])add("T");
-    if(!data.hidden.includes(r[0]))list.push(r);
+    if(!S.layout.hidden.includes(r[0]))list.push(r);
   });
 }
 
@@ -400,8 +432,8 @@ function viewCols(){
   return parties.map(p=>p.subs.length?mk("roll",{party:p,label:p.name}):mk("leaf",{leaf:leavesOf(p)[0],label:p.name}));
 }
 function cellIn(k,c,x,ci){
-  const l=c.leaf,v=data[k+"@"+l.id]??"",dv=dbVal(k,l),ph=dv!==null?dv:(k=="mt"?3900:"");
-  return `<td><input type="number" min="0" step="any" id="in-${k}-${ci}" data-k="${esc(k+"@"+l.id)}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(c.label)}: ${esc(k)}">${isPMT(k,x)?`<small class="unit" id="pmt-${k}-${ci}"></small>`:""}</td>`;
+  const l=c.leaf,v=S.entry[k+"@"+l.id]??"";
+  return `<td><input type="number" min="0" step="any" id="in-${k}-${ci}" data-k="${esc(k+"@"+l.id)}" value="${esc(v)}" aria-label="${esc(c.label)}: ${esc(k)}">${isPMT(k,x)?`<small class="unit" id="pmt-${k}-${ci}"></small>`:""}</td>`;
 }
 function renderEntry(){
   const cols=viewCols(),ALL=selParty=="ALL",sel=findParty(selParty);
@@ -428,7 +460,7 @@ function renderEntry(){
     if(k=="add")return `<tr class="addrow"><td colspan="${span}"><button data-add="${esc(l)}" type="button">+ Add row</button></td></tr>`;
     const label=x
       ?`<input class="name" data-n="${esc(x.id)}" value="${esc(l)}" placeholder="Row name" aria-label="Row name"> <button class="ed" data-del="${esc(x.id)}" title="Delete row" aria-label="Delete row" type="button">×</button>`
-      :`<span>${esc((data.names||{})[k]??l)}</span> <button class="ed" data-edit="${k}" title="Rename row" aria-label="Rename row" type="button">✎</button>`+(f||["rk","mt","rr","rate"].includes(k)?"":` <button class="ed" data-del="${k}" title="Delete row" aria-label="Delete row" type="button">×</button>`);
+      :`<span>${esc((S.layout.names||{})[k]??l)}</span> <button class="ed" data-edit="${k}" title="Rename row" aria-label="Rename row" type="button">✎</button>`+(f||["rk","mt","rr","rate"].includes(k)?"":` <button class="ed" data-del="${k}" title="Delete row" aria-label="Delete row" type="button">×</button>`);
     const cells=cols.map((c,ci)=>f?`<td id="c-${k}-${ci}"></td>`:c.editable?cellIn(k,c,x,ci):`<td id="v-${k}-${ci}"></td>`).join("");
     return `<tr class="${f?"calc":""}"><td>${label}${isPMT(k,x)?` <small class="unit">₹/MT</small>`:""}</td>${cells}${ALL?`<td id="t-${k}"></td>`:""}</tr>`;
   }).join("");
@@ -438,7 +470,7 @@ function renderEntry(){
 // ---------- Calculation ----------
 function vals(l){
   const v={xB:0,xP:0,xE:0};
-  data.hidden.forEach(k=>v[k]=0);
+  S.layout.hidden.forEach(k=>v[k]=0);
   list.forEach(([k,lab,f,x])=>{
     if(!k||k=="add")return;
     if(f)v[k]=f(v);
@@ -465,7 +497,7 @@ function calc(){
     t.mt=t.rk?t.qty/t.rk:0;t.rate=t.rr?t.bill/t.rr:0;
     lastRoll[p.name]=t;
   });
-  const cols=viewCols(),ALL=selParty=="ALL";
+  const cols=viewCols();
   const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
   cols.forEach((c,ci)=>{
     const v=c.kind=="leaf"?lastBy[c.leaf.id]:lastRoll[c.party.name];
@@ -488,7 +520,7 @@ function calc(){
 function render(){buildList();renderEntry();calc()}
 
 // ---------- Dashboard ----------
-const actRk=id=>Object.values(data.daily).reduce((s,day)=>s+(+(day[id]||{}).rk||0),0);
+const actRk=id=>Object.values(S.daily).reduce((s,day)=>s+(+((day[id]||{}).rk)||0),0);
 const leafRow=(v,id,name)=>({name,tRk:v.rk,aRk:actRk(id),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,bonus:v.bonus,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev});
 const SUMK=["tRk","aRk","tQty","aQty","tBill","aBill","bonus","pen","exp","profit","rev"];
 const sumRows=(rs,name)=>{const t={name};SUMK.forEach(k=>t[k]=rs.reduce((s,r)=>s+r[k],0));return t};
@@ -545,22 +577,20 @@ function dash(net){
 
 // ---------- Daily progress ----------
 const dayEl=document.getElementById("day");
-const [py,pm]=period.split("-").map(Number),days=new Date(py,pm,0).getDate();
-const iso=d=>`${period}-${String(d).padStart(2,"0")}`;
 dayEl.min=iso(1);dayEl.max=iso(days);
 const today=new Date(),todayStr=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
 dayEl.value=todayStr.startsWith(period)?todayStr:iso(1);
 dayEl.onchange=()=>{if(!dayEl.value.startsWith(period))dayEl.value=iso(1);daily()};
 function got(date,l,t){
   t=t||{rk:0,qty:0};
-  const e=((data.daily||{})[date]||{})[l.id]||{};
+  const e=((S.daily||{})[date]||{})[l.id]||{};
   const rk=+e.rk||0,mt=t.rk?t.qty/t.rk:val("mt",l);
-  const rr=e.rr===undefined||e.rr===""?rk*mt:+e.rr||0;
+  const rr=e.rr==null?rk*mt:+e.rr||0;
   const bill=rr*val("rate",l),bonus=rr*val("bonus",l),pen=+e.pen||0,exp=+e.exp||0;
   return{rk,rr,bill,bonus,pen,exp,profit:bill+bonus-pen-exp};
 }
 function daily(){
-  const d=dayEl.value,saved=(data.daily||{})[d]||{};
+  const d=dayEl.value,saved=S.daily[d]||{};
   L=leaves();
   document.getElementById("dayin").innerHTML=card("Achieved on "+d.split("-").reverse().join("-"),
     `<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Rakes</th><th>RR quantity (MT)</th><th>Penalty ₹</th><th>Direct expense ₹</th></tr></thead><tbody>`+
@@ -603,10 +633,8 @@ function dayout(){
 }
 document.getElementById("dayin").addEventListener("input",e=>{
   const s=e.target.dataset,d=dayEl.value;if(s.id===undefined)return;
-  data.daily=data.daily||{};
-  const day=data.daily[d]=data.daily[d]||{};
-  (day[s.id]=day[s.id]||{})[s.f]=e.target.value;
-  save();dayout();
+  setDaily(d,s.id,s.f,e.target.value);
+  dayout();
 });
 
 // ---------- Events ----------
@@ -614,14 +642,14 @@ function confirmDel(b){if(b.textContent=="Sure?")return true;b.textContent="Sure
 document.addEventListener("input",e=>{
   const t=e.target,d=t.dataset;
   if(t.closest("#daily")||t.id=="period"||t.id=="newcl"||t.id=="rmcl")return;
-  if(d.e){(data.names=data.names||{})[d.e]=t.value}
-  else if(d.n){const x=data.extra.find(y=>y.id==d.n);if(x)x.name=t.value}
-  else if(d.k){data[d.k]=t.value}
-  else if(t.id=="oh"){data.oh=t.value}
+  if(d.e){S.layout.names[d.e]=t.value;saveLayout()}
+  else if(d.n){const x=S.layout.extra.find(y=>y.id==d.n);if(x){x.name=t.value;saveLayout()}}
+  else if(d.k){setEntry(d.k,t.value)}
+  else if(t.id=="oh"){S.oh=t.value;saveOh()}
   else return;
-  save();calc();
+  calc();
 });
-// Party buttons (table header and avg row) and sub-unit buttons
+// Party names in the table header, and sub-unit buttons
 document.getElementById("sbtns").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.pv){selParty=b.dataset.pv;selSub=null;render();return}
@@ -646,27 +674,32 @@ pl.addEventListener("click",e=>{
   if(d.addcl){
     const n=document.getElementById("newcl").value.replace(/[<>&"]/g,"").trim();
     if(!n||findParty(n))return;
-    parties.push({name:n,subs:[]});data.parties=parties;save();render();return;
+    parties.push({name:n,subs:[]});saveLayout();render();return;
   }
   if(d.rm){
     if(parties.length<2||!confirmDel(b))return;
     const idx=+document.getElementById("rmcl").value,p=parties[idx];
     if(!p)return;
     const ids=leavesOf(p).map(l=>l.id);
-    Object.keys(data).forEach(key=>{const at=key.lastIndexOf("@");if(at>0&&ids.includes(key.slice(at+1)))delete data[key]});
-    Object.values(data.daily).forEach(day=>ids.forEach(id=>delete day[id]));
-    parties.splice(idx,1);data.parties=parties;
+    // clear the party's values in the database
+    Object.keys(S.entry).forEach(k=>{if(ids.includes(k.slice(k.indexOf("@")+1)))setEntry(k,null)});
+    Object.keys(S.daily).forEach(day=>ids.forEach(id=>{
+      const u=(S.daily[day]||{})[id];if(!u)return;
+      Object.keys(u).forEach(f=>setDaily(day,id,f,null));
+      delete S.daily[day][id];
+    }));
+    parties.splice(idx,1);
     if(selParty==p.name){selParty="ALL";selSub=null}
-    save();render();return;
+    saveLayout();render();return;
   }
-  if(d.add){data.extra.push({id:"c"+Date.now(),sec:d.add,name:""});save();render();return}
+  if(d.add){S.layout.extra.push({id:"c"+Date.now(),sec:d.add,name:""});saveLayout();render();return}
   if(d.del){
     if(!confirmDel(b))return;
-    if(data.extra.some(x=>x.id==d.del)){
-      data.extra=data.extra.filter(x=>x.id!=d.del);
-      leaves().forEach(l=>delete data[d.del+"@"+l.id]);
-    }else data.hidden=[...data.hidden,d.del];
-    save();render();return;
+    if(S.layout.extra.some(x=>x.id==d.del)){
+      S.layout.extra=S.layout.extra.filter(x=>x.id!=d.del);
+      leaves().forEach(l=>setEntry(d.del+"@"+l.id,null));
+    }else S.layout.hidden=[...S.layout.hidden,d.del];
+    saveLayout();render();return;
   }
 });
 // Data entry and Daily progress are locked behind a password (unlocked for this browser session)
@@ -686,8 +719,8 @@ document.querySelector(".tabbar").addEventListener("click",e=>{
   ["entry","dash","daily"].forEach(x=>document.getElementById(x).hidden=x!=id);
   document.querySelectorAll(".tabbar button[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
 });
-document.getElementById("restore").onclick=()=>{data.hidden=[];save();render()};
-document.getElementById("reload").onclick=loadTargets;
+document.getElementById("restore").onclick=()=>{S.layout.hidden=[];saveLayout();render()};
+document.getElementById("reload").onclick=loadAll;
 document.getElementById("save").onclick=saveTargets;
 document.getElementById("csv").onclick=()=>{
   const txt=c=>{
@@ -719,9 +752,8 @@ document.getElementById("img").onclick=async()=>{
 
 // ---------- Theme and period ----------
 const themeBtn=document.getElementById("theme");
-function setTheme(m){document.documentElement.dataset.theme=m;themeBtn.textContent=m=="light"?"Dark mode":"Light mode";try{localStorage.setItem("amm-theme",m)}catch(e){}}
-let savedTheme=null;try{savedTheme=localStorage.getItem("amm-theme")}catch(e){}
-setTheme(savedTheme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
+function setTheme(m){document.documentElement.dataset.theme=m;themeBtn.textContent=m=="light"?"Dark mode":"Light mode"}
+setTheme(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
 themeBtn.onclick=()=>setTheme(document.documentElement.dataset.theme=="light"?"dark":"light");
 
 const per=document.getElementById("period");per.value=period;
@@ -730,16 +762,12 @@ document.getElementById("title").textContent="Active Mines Management: Projected
 document.title="AMM Projected P&L "+monthName;
 per.onchange=()=>{
   const m=per.value;if(!m||m==period)return;
-  try{
-    if(!localStorage.getItem(keyFor(m)))localStorage.setItem(keyFor(m),JSON.stringify({parties,extra:data.extra,names:data.names,hidden:data.hidden,v:2}));
-    localStorage.setItem("amm-period",m);location.reload();
-  }catch(e){per.value=period}
+  location.search="?period="+m;
 };
 
 // ---------- Start ----------
-oh.value=data.oh??"";
 render();
-loadTargets();
+loadAll();
 </script>
 </body>
 </html>
