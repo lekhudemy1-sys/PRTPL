@@ -593,7 +593,7 @@ function fetchSources(from,to){
     sel(SB,KEY,'pjpb_mis_rows','select=area,source,loading_date,rr_weight,loading_end_gcv,plant_end_gcv&loading_date=gte.'+from.slice(0,7)+'-01&loading_date=lt.'+qsShiftMonth(to.slice(0,7),1)+'-01&order=loading_date.asc').catch(fail('PJPB month rows'))
   ]);
   }
-return {sel:sel,fetchSources:fetchSources,buildGroups:buildGroups,qsCompute:qsCompute,plantOf:plantOf,uc:uc,num:num,SB:SB,KEY:KEY,NSB:NSB,NKEY:NKEY};
+return {qsContract:qsContract,sel:sel,fetchSources:fetchSources,buildGroups:buildGroups,qsCompute:qsCompute,plantOf:plantOf,uc:uc,num:num,SB:SB,KEY:KEY,NSB:NSB,NKEY:NKEY};
 })();
 
 // ---------- Database: Supabase (every value is read from and saved to the database) ----------
@@ -629,12 +629,12 @@ const SEP="|";
 // [key, label, formula]  no formula = input; key null = section heading
 // AUTO rows come from the database (rakes, RR quantity and the penalty sheets); they are not typed.
 const rows=[[null,"TARGET"],["rk","Target rakes"],["mt","Quantity per rake (MT)"],["qty","Target quantity (MT)",v=>v.rk*v.mt],
-["rr","RR quantity (MT) · from records"],[null,"BILLING"],["rate","Billing rate (₹/MT)"],["bill","Billing amount",v=>v.rr*v.rate],["bonus","Bonus / incentive"],["rev","Total revenue",v=>v.bill+v.bonus+v.xB],
-[null,"PENALTY / DEDUCTIONS"],["ovun","Overload + underload · from sheets"],["gcv","Quality · from sheets"],["short","Shortage · from sheets"],["dem","Demurrage"],["dead","Dead freight"],["oth","Other penalty"],["pen","Total penalty",v=>v.ovun+v.gcv+v.short+v.dem+v.dead+v.oth+v.xP],
+["rr","RR quantity (MT) · from records"],[null,"BILLING"],["rate","Billing rate (₹/MT)"],["bill","Billing amount",v=>v.qty*v.rate],["bonus","Bonus / incentive"],["rev","Total revenue",v=>v.bill+v.bonus+v.xB],
+[null,"PENALTY / DEDUCTIONS"],["ovun","Overload + underload · ₹/MT (blank = from sheets)"],["gcv","Quality · ₹/MT (blank = from sheets)"],["short","Shortage · ₹/MT (blank = from sheets)"],["dem","Demurrage"],["dead","Dead freight"],["oth","Other penalty"],["pen","Total penalty",v=>v.ovun+v.gcv+v.short+v.dem+v.dead+v.oth+v.xP],
 [null,"DIRECT EXPENSES"],["sal","Staff salary"],["trv","Travel & vehicle"],["smp","Sampling & testing"],["site","Site & other"],["exp","Total direct expenses",v=>v.sal+v.trv+v.smp+v.site+v.xE],
 ["profit","CLIENT PROFIT / (LOSS)",v=>v.rev-v.pen-v.exp]];
-const AUTO=["rr","ovun","gcv","short"];                       // read from the database, shown but not editable
-const RATE=["bonus","dem","dead","oth","sal","trv","smp","site"];   // typed ₹/MT rate × RR quantity
+const AUTO=["rr"];                       // read from the database, shown but not editable
+const RATE=["bonus","ovun","gcv","short","dem","dead","oth","sal","trv","smp","site"];   // typed ₹/MT rate × RR quantity
 const END={rev:"B",pen:"P",exp:"E"};
 const DBKEYS={rk:"rakes",mt:"mt",rate:"rate"};      // row key -> target database field
 const COL=["#FFC400","#34D399","#60A5FA","#F472B6","#A78BFA","#22D3EE","#FB7185"];
@@ -660,7 +660,7 @@ const tr=c=>`<tr>${c.map(x=>`<td>${x}</td>`).join("")}</tr>`;
 const wrapT=(title,head,body,cls="")=>`<div class="card ${cls}" style="margin-top:16px"><h3>${title}</h3><div class="wrap"><table class="ptable"><thead><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 const gap=(a,t,low)=>{const d=a-t;const good=low?d<=0:d>=0;return `<b style="color:var(${good?"--green":"--red"})">${d>0?"▲ +":d<0?"▼ −":""}${f1(Math.abs(d))}</b>`};
 // Roll-up cell text: rates and per-MT rows are averages (already weighted), other rows are totals
-const rollShow=(k,v,x)=>k=="mt"?f1(v[k]):k=="rate"?fmt(v[k]):isPMT(k,x)?fmt(v.rr?v[k]/v.rr:0):fmt(v[k]);
+const rollShow=(k,v,x)=>k=="mt"?f1(v[k]):k=="rate"?fmt(v[k]):isPMT(k,x)?fmt(v.qty?v[k]/v.qty:0):fmt(v[k]);
 
 // ---------- Mapping of records to sub-units ----------
 // Party names used in the records -> party names in this page
@@ -765,6 +765,8 @@ async function loadActuals(){
   actualsLoaded=true;
   const ex=Object.entries(MISS).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([t,n])=>`${t} ×${n}`).join("; ");
   actualsNote=(unmatched?`${unmatched} record(s) not matched: ${ex}`:"")+(actualsNote?(unmatched?" · ":"")+actualsNote:"");
+  const noContract=(src[3]||[]).filter(r=>!SUM.qsContract(String(r.date||"").slice(0,10))).length;
+  if(noContract)actualsNote+=(actualsNote?" · ":"")+`NALCO: ${noContract} record(s) outside the contract dates in the page, so NALCO quality and shortage are not counted`;
 }
 
 // ---------- State: a copy of what is in the database (nothing is kept in the browser) ----------
@@ -788,16 +790,24 @@ async function flush(){
   const groups={};
   Object.keys(pending).forEach(k=>{
     const p=pending[k],g=p.table+"|"+p.conflict;
-    (groups[g]=groups[g]||{table:p.table,conflict:p.conflict,rows:[]}).rows.push(p.row);
+    (groups[g]=groups[g]||{table:p.table,conflict:p.conflict,items:[]}).items.push({k,p});
     delete pending[k];
   });
-  try{
-    for(const g of Object.values(groups)){
-      const res=await fetch(`${DB.url}/rest/v1/${g.table}?on_conflict=${g.conflict}`,{method:"POST",headers:H(true),body:JSON.stringify(g.rows)});
+  let failed="";
+  for(const g of Object.values(groups)){
+    try{
+      const res=await fetch(`${DB.url}/rest/v1/${g.table}?on_conflict=${g.conflict}`,{method:"POST",headers:H(true),body:JSON.stringify(g.items.map(i=>i.p.row))});
       if(!res.ok)throw new Error(`${g.table} HTTP ${res.status} ${(await res.text()).slice(0,120)}`);
+    }catch(e){
+      failed=e.message;
+      // keep the rows queued (unless a newer edit already replaced them) and retry shortly
+      g.items.forEach(i=>{if(!pending[i.k])pending[i.k]=i.p});
     }
-    if(!Object.keys(pending).length)setStatus("Saved "+new Date().toLocaleTimeString("en-IN"),"ok");
-  }catch(e){setStatus("Save failed: "+e.message,"err")}
+  }
+  if(failed){
+    setStatus("Save failed, retrying: "+failed,"err");
+    clearTimeout(flushTimer);flushTimer=setTimeout(flush,5000);
+  }else if(!Object.keys(pending).length)setStatus("Saved "+new Date().toLocaleTimeString("en-IN"),"ok");
 }
 const now=()=>new Date().toISOString();
 function setEntry(k,v){
@@ -865,6 +875,7 @@ async function loadTargets(){
     mine.forEach(r=>{dbByParty[norm(r[DB.cols.party])]={rakes:numOrNull(r[DB.cols.rakes]),mt:numOrNull(r[DB.cols.mt]),rate:numOrNull(r[DB.cols.rate])}});
   }catch(e){
     dbByParty={};
+    setStatus("Targets not loaded: "+e.message+" · default values are shown","err");
   }
   render();
 }
@@ -980,17 +991,24 @@ function vals(l){
   const v={xB:0,xP:0,xE:0};
   S.layout.hidden.forEach(k=>v[k]=0);
   const A=ACT.mon[l.id]||{rk:0,rr:0,ovun:0,qual:0,short:0};
+  const sheetAmt={ovun:A.ovun,gcv:A.qual,short:A.short};
   list.forEach(([k,lab,f,x])=>{
     if(!k||k=="add")return;
-    if(f)v[k]=f(v);
-    else if(k=="rr")v.rr=A.rr;                        // RR quantity from the rake records
-    else if(k=="ovun")v.ovun=A.ovun;                  // overload + underload from the penalty sheets
-    else if(k=="gcv")v.gcv=A.qual;                    // quality from the summary's calculation
-    else if(k=="short")v.short=A.short;               // shortage from the summary's calculation
-    else v[k]=val(k,l);
-    if(isPMT(k,x))v[k]*=v.rr;                  // ₹/MT rate × RR quantity
+    if(f){v[k]=f(v);return}
+    if(k=="rr"){v.rr=A.rr;return}
+    if(["ovun","gcv","short"].includes(k)){
+      const m=inp(k,l.id);
+      v[k]=m!==null?m*v.qty:sheetAmt[k];   // typed ₹/MT x target qty; blank = actual from sheets
+      return;
+    }
+    v[k]=val(k,l);
+    if(isPMT(k,x))v[k]*=v.qty;            // ₹/MT x target quantity
     if(x&&x.sec!="T")v["x"+x.sec]+=v[k];
   });
+  const tgtS=k=>{const m=inp(k,l.id);return m!==null?m*v.qty:0};
+  v.penT=tgtS("ovun")+tgtS("gcv")+tgtS("short")+v.dem+v.dead+v.oth+v.xP;   // penalty target (Data entry, on target qty)
+  v.penA=A.ovun+A.qual+A.short;                                            // penalty actual (sheets, once rakes arrive)
+  v.abill=v.rr*v.rate;                    // actual billing (RR weight x rate), used for "Actual ₹"
   return v;
 }
 let L=[],lastBy={},lastRoll={},lastAll=[];
@@ -1006,7 +1024,7 @@ function calc(){
     if(!p.subs.length){lastRoll[p.name]=lastBy[p.name];return}
     const t={};
     leavesOf(p).forEach(l=>Object.entries(lastBy[l.id]).forEach(([k,x])=>t[k]=(t[k]||0)+(+x||0)));
-    t.mt=t.rk?t.qty/t.rk:0;t.rate=t.rr?t.bill/t.rr:0;
+    t.mt=t.rk?t.qty/t.rk:0;t.rate=t.qty?t.bill/t.qty:0;
     lastRoll[p.name]=t;
   });
   const cols=viewCols();
@@ -1033,8 +1051,8 @@ function render(){buildList();renderEntry();calc()}
 
 // ---------- Dashboard ----------
 const actRk=id=>Object.values(ACT.day).reduce((s,day)=>s+((day[id]||{}).rk||0),0);
-const leafRow=(v,id,name)=>({name,tRk:v.rk,aRk:actRk(id),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,bonus:v.bonus,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev});
-const SUMK=["tRk","aRk","tQty","aQty","tBill","aBill","bonus","pen","exp","profit","rev"];
+const leafRow=(v,id,name)=>({name,tRk:v.rk,aRk:actRk(id),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.abill,bonus:v.bonus,pen:v.pen,penT:v.penT,penA:v.penA,exp:v.exp,profit:v.profit,rev:v.rev});
+const SUMK=["tRk","aRk","tQty","aQty","tBill","aBill","bonus","pen","penT","penA","exp","profit","rev"];
 const sumRows=(rs,name)=>{const t={name};SUMK.forEach(k=>t[k]=rs.reduce((s,r)=>s+r[k],0));return t};
 function dash(net){
   const el=document.getElementById("dash");
@@ -1051,13 +1069,13 @@ function dash(net){
   const top=kpi("Rakes",pair(t.tRk,t.aRk),"Target / Actual (actual from records)")+
     kpi("Quantity (MT)",pair(t.tQty,t.aQty),"Target / Actual")+
     kpi("Billing ₹",pair(t.tBill,t.aBill),"Target / Actual")+
-    kpi("Penalty ₹",pair(null,t.pen),"Actual, no penalty target")+
-    kpi(np+" ₹",pair(null,net),"Actual, before tax","hero");
+    kpi("Penalty ₹",pair(t.penT,t.penA),"Target / Actual (actual from sheets)")+
+    kpi(np+" ₹",fmt(net),"Target basis, before tax","hero");
   const ratio=kpi("MT per rake",pair(t.tRk?t.tQty/t.tRk:0,t.aRk?t.aQty/t.aRk:0,f1),"Target / Actual")+
     kpi("MT achievement",pct(t.aQty,t.tQty),`${fmt(t.aQty)} of ${fmt(t.tQty)} MT`)+
-    kpi("Bonus ₹/MT",pair(null,t.aQty?t.bonus/t.aQty:0),"Actual")+
-    kpi("Penalty ₹/MT",pair(null,t.aQty?t.pen/t.aQty:0),"Actual")+
-    kpi(np+" ₹/MT",pair(null,t.aQty?net/t.aQty:0),"Actual");
+    kpi("Bonus ₹/MT",fmt(t.tQty?t.bonus/t.tQty:0),"Target basis")+
+    kpi("Penalty ₹/MT",fmt(t.tQty?t.pen/t.tQty:0),"Target basis")+
+    kpi(np+" ₹/MT",fmt(t.tQty?net/t.tQty:0),"Target basis");
 
   const line=(p,label,cls="")=>`<tr class="${cls}"><td>${esc(label)}</td><td>${fmt(p.tRk)}</td><td>${fmt(p.aRk)}</td><td>${fmt(p.tQty)}</td><td>${fmt(p.aQty)}</td><td>${pct(p.aQty,p.tQty)}</td><td>${fmt(p.tBill)}</td><td>${fmt(p.aBill)}</td><td>${fmt(p.bonus)}</td><td>${fmt(p.pen)}</td><td>${fmt(p.exp)}</td><td class="${p.profit<0?"neg":"pos"}">${fmt(p.profit)}</td></tr>`;
   const partyTable=`<div class="wrap"><table class="ptable"><thead><tr><th>Party / sub-unit</th><th>Target rakes</th><th>Actual rakes</th><th>Target MT</th><th>Actual MT</th><th>MT achv.</th><th>Target ₹</th><th>Actual ₹</th><th>Bonus ₹</th><th>Penalty ₹</th><th>Direct exp ₹</th><th>Client profit ₹</th></tr></thead><tbody>${groups.map(g=>line(g.par,g.par.name,g.subs.length?"grp":"")+g.subs.map(s=>line(s,"· "+s.name,"subrow")).join("")).join("")}${line(t,"TOTAL","calc")}</tbody></table></div>`;
