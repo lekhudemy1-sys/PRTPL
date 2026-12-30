@@ -628,9 +628,9 @@ const DEF_SUBS={
   "HZL":["SECL","CCL","MCL"],
   "Jhabua Power":["SECL","NCL","CCL","IB","CKP"],
   "Gujarat Power":["TPHS-SECL","GETS-SECL","TPHS-WCL","GETS-WCL"],
-  "NALCO":["IB","CKP","Talcher","SCPM (Talcher)"]
+  "NALCO":["IB","CKP","Talcher"]
 };
-const DEF_PARTIES=["BALCO","HZL","Jhabua Power","Gujarat Power","NALCO","KSK RCR","HZL RCR","Jhabua Power RCR"];
+const DEF_PARTIES=["BALCO","HZL","Jhabua Power","Gujarat Power","NALCO","Angul","KSK RCR","HZL RCR","Jhabua Power RCR"];
 const SEP="|";
 // [key, label, formula]  no formula = input; key null = section heading
 // AUTO rows come from the database (rakes, RR quantity and the penalty sheets); they are not typed.
@@ -852,6 +852,12 @@ async function loadAll(){
     S.daily={};
     dly.forEach(r=>{if(r.value===null)return;const dd=(S.daily[r.day]=S.daily[r.day]||{});(dd[r.unit_key]=dd[r.unit_key]||{})[r.field]=+r.value});
     S.layout.parties=S.layout.parties.map(p=>p.name=="Jhabua Power"?{name:p.name,subs:DEF_SUBS["Jhabua Power"].slice()}:p);
+    S.layout.parties=S.layout.parties.map(p=>p.name=="NALCO"?{name:p.name,subs:DEF_SUBS["NALCO"].slice()}:p);
+    if(!S.layout.parties.some(p=>p.name=="Angul")){
+      const at=S.layout.parties.findIndex(p=>p.name=="NALCO");
+      S.layout.parties.splice(at<0?S.layout.parties.length:at+1,0,{name:"Angul",subs:[]});
+    }
+    parties=S.layout.parties;
     parties=S.layout.parties;
     oh.value=S.oh;
     loaded=true;
