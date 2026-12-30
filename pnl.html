@@ -191,6 +191,411 @@ body.shot{width:max-content;min-width:100vw}
 
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script>
+const SUM=(function(){
+var SB='https://pycmkjrmdieaqsbgrher.supabase.co';
+var KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5Y21ranJtZGllYXFzYmdyaGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwMjMxNzAsImV4cCI6MjEwNjU5OTE3MH0.9IE2c2FZ4BPv6Rvhfa_VniQ7LJvQ_c4EGDXFihYR4Lc';
+var NSB='https://gcedsyxvfmlyujhftiyf.supabase.co';
+var NKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZWRzeXh2Zm1seXVqaGZ0aXlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2Mjg5ODMsImV4cCI6MjExMDIwNDk4M30.QsFXFMT1zS62UIfdbgtpXJHEicCVglvXHqgvik5Q5Rk';
+var DSB='https://jzkrywwrsewchtiqsczk.supabase.co';
+var DKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp6a3J5d3dyc2V3Y2h0aXFzY3prIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE1NDU0MzQsImV4cCI6MjEwNzEyMTQzNH0.IDwfVhqDI9uXfAALCVKBD0pNjsNVu38fW4eEueaKDSs';
+
+var ORDER=['NALCO','GUJRAT POWER','JHABUA','BALCO','HZL'];
+var EXTRA_PCT={HZL:5};
+var COL={'NALCO':'#db2777','GUJRAT POWER':'#ea580c','JHABUA':'#0891b2','BALCO':'#4338ca','HZL':'#65a30d'};
+var SERIES=[{k:'up',n:'Underload',c:'var(--under)'},{k:'op',n:'Overload',c:'var(--over)'},{k:'en',n:'ENCH',c:'var(--ench)'}];
+var KPI_ICON={'Quantity':'fa-box-open','Shortage':'fa-arrow-trend-down','Excess':'fa-arrow-trend-up','Total penalty':'fa-indian-rupee-sign','Underload penalty':'fa-arrow-trend-down','Overload penalty':'fa-arrow-trend-up','ENCH penalty':'fa-bolt','Rakes loaded':'fa-train','Pending receive':'fa-hourglass-half','Pending recv':'fa-hourglass-half','Recv qty':'fa-box-open','Penalty / MT':'fa-scale-balanced','Rakes':'fa-train','Underload':'fa-arrow-trend-down','Overload':'fa-arrow-trend-up'};
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var PLANT_COLS=['party','plant','power_plant','plant_name','consignee','destination','dest','to_plant'];
+
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
+function hasN(v){return v!==null&&v!==undefined&&v!==''&&!isNaN(parseFloat(v))}
+function r2(n){return Math.round(n*100)/100}
+function uc(v){return String(v==null?'':v).trim().toUpperCase()}
+function fN(n,d){return (Number(n)||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function fRi(n){return '₹'+fN(Math.round(n),0)}
+function pad(n){return n<10?'0'+n:''+n}
+function isoOf(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function dfmt(s){var p=s.split('-');return p[2]+' '+MON[+p[1]-1]+' '+p[0]}
+function daysIn(a,b){return Math.max(0,Math.round((Date.parse(b)-Date.parse(a))/864e5)+1)}
+function pcol(p){return COL[p]||'#7c3aed'}
+
+/* BALCO per-rake bands: the band is picked from each rake's share of the row amount
+   (row amount / rake count), and the new charge is that rate of the share, added back for all rakes */
+var OV_BANDS=[[25000,0.10],[50000,0.15],[Infinity,0.25]];
+var UL_BANDS=[[10000,0.10],[25000,0.15],[Infinity,0.25]];
+function bandCharge(v,bands){
+  if(!(v>0))return 0;
+  for(var i=0;i<bands.length;i++){if(v<=bands[i][0])return v*bands[i][1]}
+  return v*bands[bands.length-1][1];
+}
+
+/* ============ DATA ============ */
+function sel(base,key,table,query){
+  var out=[],off=0;
+  function page(){
+    return fetch(base+'/rest/v1/'+table+'?'+query+'&limit=1000&offset='+off,{headers:{apikey:key,Authorization:'Bearer '+key}})
+      .then(function(res){
+        if(!res.ok)return res.text().then(function(t){throw new Error(table+': '+(t||res.status).slice(0,160))});
+        return res.json();
+      })
+      .then(function(rows){
+        out=out.concat(rows);
+        if(rows.length<1000)return out;
+        off+=1000;return page();
+      });
+  }
+  return page();
+}
+
+/* rake-level party of a Gujarat record (same rule as the daily penalty page) */
+function plantOf(r){
+  if(r._p!=='GUJRAT POWER')return '';
+  var i,v;
+  for(i=0;i<PLANT_COLS.length;i++){
+    v=r[PLANT_COLS[i]];
+    if(v!==null&&v!==undefined&&String(v).trim()!==''&&!/GUJ/i.test(String(v)))return String(v).trim().toUpperCase();
+  }
+  var m=/\bTO\s+([A-Z0-9]+)\s*$/i.exec(String(r.siding||''));
+  if(m)return m[1].toUpperCase();
+  var ks=Object.keys(r);
+  for(i=0;i<ks.length;i++){v=r[ks[i]];if(typeof v==='string'&&/^\s*(GETS|TPHS)\s*$/i.test(v))return v.trim().toUpperCase()}
+  return '';
+}
+
+/* one rake record in the common shape used by the views */
+function rakeOf(r,party){
+  var rrw=num(r.rr_wt),chw=num(r.ch_wt),recvDone=num(r.recv_wt)>0;   /* same rule as the NALCO dashboard: received only when recv weight > 0 */
+  return {rec:r,party:party,area:r.area?uc(r.area):'',siding:r.siding?uc(r.siding):'',
+    rrw:rrw,chw:chw,recvDone:recvDone,recvQty:recvDone?num(r.recv_wt):0,
+    pending:!recvDone,rrNo:String(r.rr_no==null?'':r.rr_no).trim()};
+}
+
+/* groups = one party, date, area and siding (the same rows as the daily penalty sheet),
+   plus live groups for GUJRAT POWER, HZL and NALCO read from their dashboards.
+   For NALCO the live penalty groups are used only on dates where the penalty sheet has no saved NALCO rows,
+   so a date is never counted twice. NALCO receive status comes from one receive-only group per date
+   that carries rakes received / pending but no RR qty (the RR qty comes from the penalty groups).
+   JHABUA receive data comes from the PJPB MIS, with the same no-RR-qty rule.
+   BALCO receive data comes from the BALCO MIS (mis_rake_log), with the same no-RR-qty rule. */
+function buildGroups(sheet,gj,hz,nalcoRows,ovMap,jhRows,balRows){
+  var groups=[];
+  var nalcoSheetDates={},jhSheetDates={};
+  sheet.forEach(function(r){
+    if(uc(r.party)==='NALCO')nalcoSheetDates[r.sheet_date]=1;
+    if(uc(r.party)==='JHABUA')jhSheetDates[r.sheet_date]=1;
+    var rr=num(r.rr),ch=num(r.ch),fr=num(r.freight),uq=ch-rr;
+    var up0=uq<0?0:uq*fr,op0=num(r.o1)+num(r.o2)+num(r.o3),en0=num(r.ench);
+    /* BALCO: bands applied per rake (row amount split evenly across its rakes), ENCH at 10% */
+    if(uc(r.party)==='BALCO'){
+      var nk=Math.max(1,num(r.rakes));
+      up0=nk*bandCharge(up0/nk,UL_BANDS);
+      op0=nk*bandCharge(op0/nk,OV_BANDS);
+      en0=en0*0.10;
+    }
+    groups.push({src:'sheet',date:r.sheet_date,party:r.party,area:r.area,siding:r.siding,
+      rakes:num(r.rakes),rr:rr,ch:ch,uQty:uq>0?uq:0,oQty:uq<0?-uq:0,
+      up:up0,op:op0,en:en0,recs:[]});
+  });
+
+  /* JHABUA live rows (PJPB MIS, rows with an RR number) are used only on dates with no saved JHABUA sheet rows, same as NALCO */
+  var jhLive=(jhRows||[]).filter(function(r){return !jhSheetDates[r.date]});
+  var liveRows=gj.concat(hz).concat((nalcoRows||[]).filter(function(r){return !nalcoSheetDates[r.date]})).concat(jhLive);
+  var lm={};
+  liveRows.forEach(function(r){
+    var area=uc(r.area||'-'),sid=uc(r.siding||'-'),pl=plantOf(r);
+    if(pl&&!/\sTO\s/i.test(sid))sid=sid+' TO '+pl;
+    var id='L|'+r.date+'|'+r._p+'|'+area+'|'+sid;
+    var g=lm[id]||(lm[id]={id:id,src:'live',date:r.date,party:r._p,area:area,siding:sid,
+      rakes:0,rr:0,ch:0,uQty:0,oQty:0,up:0,op:0,en:0,recs:[]});
+    var x=rakeOf(r,r._p);x.area=area;x.siding=sid;
+    g.rakes++;g.rr+=x.rrw;g.ch+=x.chw;
+    if(hasN(r.rr_wt)&&hasN(r.ch_wt)){if(x.chw>x.rrw)g.uQty+=x.chw-x.rrw;else if(x.rrw>x.chw)g.oQty+=x.rrw-x.chw}
+    /* GUJRAT POWER: underload is the final charge ul_on_us, the same as the daily penalty sheet */
+    g.up+=(r._p==='GUJRAT POWER'||r._p==='HZL')?num(r.ul_on_us):num(r.ul_ch);g.op+=num(r.pol_group)+num(r.ehbc_group);g.en+=num(r.enhc_charge);
+    /* NALCO receive data is taken from its receive-only groups below, so its live groups hold no records */
+    if(r._p!=='NALCO')g.recs.push(x);
+  });
+  Object.keys(lm).forEach(function(k){
+    var g=lm[k];
+    var xp=EXTRA_PCT[g.party]||0;
+    if(xp){g.op=g.op*(xp/100);g.en=g.en*(xp/100)}   /* HZL: Overload and ENCH at 5% */
+    ['rr','ch','uQty','oQty','up','op','en'].forEach(function(f){g[f]=r2(g[f])});
+    var o=ovMap[g.id];
+    if(o){   /* a hand-edited live row keeps the values typed in the daily penalty sheet */
+      var kOp=g.op,kEn=g.en;
+      g.rakes=Math.max(1,+o.rakes||1);g.rr=num(o.rr);g.ch=num(o.ch);
+      g.uQty=num(o.u_qty);g.oQty=num(o.o_qty);
+      /* GUJRAT POWER: the stored underload penalty is used as it is (never recalculated from freight) */
+      g.up=(g.party!=='GUJRAT POWER'&&g.party!=='HZL'&&hasN(o.freight))?r2(g.uQty*num(o.freight)):num(o.u_pen);
+      g.op=num(o.o_pen);g.en=num(o.ench);g.edited=true;
+      if(xp){g.op=kOp;g.en=kEn}   /* HZL: Overload and ENCH stay at the live 5% */
+    }
+    groups.push(g);
+  });
+
+  /* NALCO receive data: one group per date, received / pending rakes only, RR qty = 0 (counted in the penalty groups) */
+  var nm={};
+  (nalcoRows||[]).forEach(function(r){
+    var g=nm[r.date]||(nm[r.date]={id:'N|'+r.date,src:'recv',date:r.date,party:'NALCO',area:'',siding:'',
+      rakes:0,rr:0,ch:0,uQty:0,oQty:0,up:0,op:0,en:0,recs:[]});
+    g.recs.push(rakeOf(r,'NALCO'));
+    nm[r.date]=g;
+  });
+  Object.keys(nm).forEach(function(d){groups.push(nm[d])});
+
+  /* JHABUA receive data only, from the PJPB MIS: one group per loading date, no penalty amounts.
+     Rakes, RR qty, chargeable and penalties all stay from the daily penalty sheet, so every
+     number except received / pending is 0 here and the penalty totals do not change. */
+  var jm={};
+  (jhRows||[]).forEach(function(r){
+    if(!jhSheetDates[r.date])return;   /* dates with a live JHABUA group above already carry these rakes */
+    var g=jm[r.date]||(jm[r.date]={id:'J|'+r.date,src:'recv',recvOnly:true,date:r.date,party:'JHABUA',area:'',siding:'',
+      rakes:0,rr:0,ch:0,uQty:0,oQty:0,up:0,op:0,en:0,recs:[]});
+    g.recs.push(rakeOf(r,'JHABUA'));
+  });
+  Object.keys(jm).forEach(function(d){groups.push(jm[d])});
+
+  /* BALCO receive data only, from the BALCO MIS (mis_rake_log): one group per rake date, no penalty amounts.
+     Same rule as JHABUA: rakes, RR qty, chargeable and penalties stay from the daily penalty sheet. */
+  var bm={};
+  (balRows||[]).forEach(function(r){
+    var g=bm[r.date]||(bm[r.date]={id:'B|'+r.date,src:'recv',recvOnly:true,date:r.date,party:'BALCO',area:'',siding:'',
+      rakes:0,rr:0,ch:0,uQty:0,oQty:0,up:0,op:0,en:0,recs:[]});
+    g.recs.push(rakeOf(r,'BALCO'));
+  });
+  Object.keys(bm).forEach(function(d){groups.push(bm[d])});
+
+  return groups;
+}
+
+/* penalty totals plus receive totals over a list of groups */
+function agg(list){
+  var a={rakes:0,rr:0,ch:0,uQty:0,oQty:0,up:0,op:0,en:0,n:0,recvN:0,recvQty:0,pendN:0,pendQty:0,live:false,recvHas:false};
+  list.forEach(function(g){
+    a.rakes+=g.rakes;a.rr+=g.rr;a.ch+=g.ch;a.uQty+=g.uQty;a.oQty+=g.oQty;
+    a.up+=g.up;a.op+=g.op;a.en+=g.en;
+    if(g.src==='live'||g.src==='recv'){
+      if(!g.recvOnly)a.live=true;
+      g.recs.forEach(function(x){
+        a.n++;a.recvHas=true;
+        if(x.recvDone){a.recvN++;a.recvQty+=x.recvQty}
+        else{a.pendN++;a.pendQty+=x.rrw}
+      });
+    }
+  });
+  a.total=a.up+a.op+a.en;
+  a.pm=a.rr>0?a.total/a.rr:null;
+  a.recvQty=r2(a.recvQty);a.pendQty=r2(a.pendQty);
+  return a;
+}
+
+function partyList(groups){
+  var set={};groups.forEach(function(g){set[g.party]=1});
+  return Object.keys(set).sort(function(a,b){
+    var ia=ORDER.indexOf(a),ib=ORDER.indexOf(b);
+    if(ia<0)ia=99;if(ib<0)ib=99;
+    return ia!==ib?ia-ib:(a<b?-1:1);
+  });
+}
+
+/* ============ STATE ============ */
+var S={from:'',to:'',groups:[],warn:[],view:{l:'home'},hide:{up:false,op:false,en:false},loadId:0,area:'',daily:[],rakeIssues:[]};
+
+/* Daily Loading cross-check. entries = { 'SECL-0': {t,p,d,l}, ... }; d = Today loading.
+   SECL-7 (HZL RCR) and SECL-8 (KSK RCR) are not listed, so RCR is never counted. */
+var DL_MAP={
+  'SECL-0':'BALCO','SECL-1':'BALCO','SECL-2':'BALCO','SECL-3':'JHABUA','SECL-4':'GUJRAT POWER','SECL-5':'GUJRAT POWER','SECL-6':'HZL',
+  'MCL-0':'JHABUA','MCL-1':'JHABUA','MCL-2':'HZL','MCL-3':'NALCO','MCL-4':'NALCO','MCL-5':'NALCO','MCL-6':'NALCO',
+  'WCL-0':'GUJRAT POWER','WCL-1':'GUJRAT POWER','CCL-0':'HZL','CCL-1':'JHABUA','NCL-0':'JHABUA'
+};
+function dailyByDate(rows){
+  var by={},have={};
+  (rows||[]).forEach(function(r){
+    var dt=String(r.report_date||'').slice(0,10),e=r.entries;
+    if(typeof e==='string'){try{e=JSON.parse(e)}catch(_){e={}}}
+    e=e||{};var m=by[dt]||(by[dt]={});
+    Object.keys(DL_MAP).forEach(function(id){
+      var x=e[id];if(!x)return;var v;
+      if(hasN(x.d))v=num(x.d);
+      else if(hasN(x.p)&&hasN(x.l))v=num(x.l)-num(x.p);   /* saved with empty Today loading = 0 */
+      else return;
+      var p=DL_MAP[id];m[p]=(m[p]||0)+v;have[dt]=1;
+    });
+  });
+  return {by:by,have:have};
+}
+
+
+/* ============ QUALITY AND SHORTAGE PENALTY ============
+   Same formulas as each party dashboard, applied to the rakes in the selected dates.
+   Quality = GCV reco. GUJRAT POWER and HZL: saved bonus/penalty per rake (net).
+     NALCO: grade slippage per rake x GCV base rate, slippage tiers from the NALCO formulas.
+     JHABUA: per area and month, (loading-end GCV - plant-end GCV - 200) -> 20% per 100, max 75%, x rate per MT x RR weight.
+   Shortage: NALCO = -(service charges x shortage tier %), HZL = shortage-band rate x received weight.
+     GUJRAT POWER, JHABUA and BALCO have no shortage penalty. BALCO has no quality calculation in its dashboard.
+   NALCO rates are read per contract and HZL / JHABUA rates per quarter (their dashboard cycles). */
+var QS_CONTRACTS=[{key:'C-2026-10-10',start:'2026-10-10',end:'2026-12-18'},{key:'C-2026-12-19',start:'2026-12-19',end:'2027-01-18'}];
+var QS_NALCO_AREAS=['TALCHER','IB','CKP'],QS_NALCO_SVC_DEF=92.8,QS_NALCO_GCVBASE_DEF=30;
+var QS_NALCO_FORM_DEF={shortTiers:[[2.2,100],[2,75],[1.5,50],[1,25]],gcvSlip:[2,-5,-40,-60],gcvSlipAbove:-100};
+var QS_GRADE=[[7000,1],[6700,2],[6400,3],[6100,4],[5800,5],[5500,6],[5200,7],[4900,8],[4600,9],[4300,10],[4000,11],[3700,12],[3400,13],[3100,14],[2800,15],[2500,16],[2200,17]];
+var QS_HZL_BANDS_DEF=[[null,0.05,5],[0.05,0.3,0],[0.3,0.5,-1],[0.5,1,-2],[1,1.5,-3]],QS_HZL_ABOVE_DEF=-4;
+var QS_PJ_AREAS=['SECL','MCL','CCL','NCL'],QS_PJ_MCLN=['IB','CKP'],QS_PJ_MULT_DEF=4.73;
+
+function qsNum(v){var x=parseFloat(v);return isNaN(x)?0:x}
+function qsIsNum(v){return v!==null&&v!==undefined&&v!==''&&!isNaN(Number(v))}
+function qsPad(n){return n<10?'0'+n:''+n}
+/* HZL quarter key: Apr, Jul, Oct, Jan (the dashboard's period key) */
+function qsCycleHzl(d){var m=+d.slice(5,7),s=m>=10?10:m>=7?7:m>=4?4:1;return d.slice(0,4)+'-'+qsPad(s)}
+function qsContract(d){for(var i=0;i<QS_CONTRACTS.length;i++){var c=QS_CONTRACTS[i];if(d>=c.start&&d<=c.end)return c.key}return null}
+function qsGrade(g){if(!(g>0))return null;for(var i=0;i<QS_GRADE.length;i++){if(g>QS_GRADE[i][0])return QS_GRADE[i][1]}return null}
+/* PJPB area: IB and CKP belong to MCL (same as the PJPB dashboard) */
+function qsPjArea(r){var a=uc(r.area),x=uc(r.source);if(a==='MCL'||QS_PJ_MCLN.indexOf(a)>=0)return 'MCL';if(QS_PJ_AREAS.indexOf(a)<0&&QS_PJ_MCLN.indexOf(x)>=0)return 'MCL';return a}
+
+/* GUJRAT billing cycle: 4th of the month to 3rd of the next month (keyed by the starting month) */
+function qsShiftMonth(k,n){var p=k.split('-').map(Number),d=new Date(Date.UTC(p[0],p[1]-1+n,1));return d.getUTCFullYear()+'-'+qsPad(d.getUTCMonth()+1)}
+function qsWin(from,to){var a=from,b=to;QS_CONTRACTS.forEach(function(c){if(from>=c.start&&from<=c.end)a=c.start;if(to>=c.start&&to<=c.end)b=c.end});return [a,b]}
+function qsGCycle(d){var k=d.slice(0,7);return +d.slice(8,10)>=4?k:qsShiftMonth(k,-1)}
+
+function qsCompute(gj,hz,nl,pjRaw,nalcoVals,hzlVals,gVals,from,to,hzExt,nlExt,pjExt){
+  var out={},nv={},hv={};
+  (nalcoVals||[]).forEach(function(r){(nv[r.period_key]=nv[r.period_key]||{})[r.field_key]=r.field_value});
+  (hzlVals||[]).forEach(function(r){(hv[r.period_key]=hv[r.period_key]||{})[r.field_key]=r.field_value});
+
+  /* GUJRAT POWER: quality = saved GCV bonus/penalty per rake, net.
+     Shortage = the Gujarat dashboard's shortage penalty, per billing cycle (4th to 3rd) and siding, for the selected dates:
+     siding shortage % = (RR - received) x 100 / RR, over rakes with RR and a received weight;
+     MT beyond the saved tolerance = max(0, % - tolerance) x RR / 100;
+     penalty = MT x the siding's saved landed cost per MT, else the RR-weighted average landed cost of its rakes. */
+  var gTol=0.4,gSet={};
+  (gVals||[]).forEach(function(r){
+    if(r.period_key==='global'){if(r.field_key==='shortage'){try{var sj=JSON.parse(r.field_value)||{};if(qsIsNum(sj.tol))gTol=Number(sj.tol)}catch(e){}}}
+    else{(gSet[r.period_key]=gSet[r.period_key]||{})[r.field_key]=r.field_value}
+  });
+  var gLanded=function(c){try{return JSON.parse((gSet[c]||{}).landed)||{}}catch(e){return {}}};
+  var gSh={};
+  (gj||[]).forEach(function(r){
+    var d=String(r.date||'').slice(0,10);if(!d)return;
+    if(!(qsNum(r.rr_wt)>0)||!qsIsNum(r.recv_wt))return;
+    var c=qsGCycle(d),code=uc(r.siding)||'-',k=c+'|'+code;
+    (gSh[k]=gSh[k]||{cyc:c,code:code,list:[]}).list.push(r);
+  });
+  var gShort=0;
+  Object.keys(gSh).forEach(function(k){
+    var g=gSh[k],rr=0,recv=0;
+    g.list.forEach(function(r){rr+=qsNum(r.rr_wt);recv+=qsNum(r.recv_wt)});
+    var pct=(rr-recv)*100/rr,x=Math.max(0,pct-gTol)*rr/100;
+    if(!(x>0))return;
+    var L=gLanded(g.cyc),cost=null;
+    Object.keys(L).forEach(function(lk){if(uc(lk)===g.code&&qsIsNum(L[lk]))cost=Number(L[lk])});
+    if(cost==null){var f=g.list.filter(function(r){return qsIsNum(r.landed_cost)&&qsIsNum(r.rr_wt)}),den=0,num2=0;
+      f.forEach(function(r){den+=Number(r.rr_wt);num2+=Number(r.landed_cost)*Number(r.rr_wt)});
+      cost=den?num2/den:null}
+    if(cost!=null)gShort+=x*cost;
+  });
+  var gq=0;
+  (gj||[]).forEach(function(r){if(qsIsNum(r.bonus_penalty_rs))gq+=Number(r.bonus_penalty_rs)});
+  out['GUJRAT POWER']={quality:gq,shortage:-gShort};
+
+  /* HZL: quality = saved bonus_penalty per rake, net. Shortage = shortage-band rate x received weight, per quarter. */
+  var bands=QS_HZL_BANDS_DEF,above=QS_HZL_ABOVE_DEF;
+  if(hv.global&&hv.global.f_bands){try{var b=JSON.parse(hv.global.f_bands);if(Array.isArray(b)&&b.length&&b.every(function(x){return x.length>=3})){bands=b.map(function(x){return [x[0]==null?null:Number(x[0]),Number(x[1]),Number(x[2])]})}}catch(e){}}
+  if(hv.global&&qsIsNum(hv.global.f_above_rate))above=Number(hv.global.f_above_rate);
+  var hzlRate=function(s){for(var i=0;i<bands.length;i++){var lo=bands[i][0],hi=bands[i][1];if((lo==null||s>lo)&&s<=hi)return bands[i][2]}return above};
+  var hG={};(hz||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(!d)return;(hG[qsCycleHzl(d)]=hG[qsCycleHzl(d)]||[]).push(r)});
+  /* hybrid: quality and billed quantity use the selected dates; the shortage % (rate) uses the full quarter */
+  var hFull={};(hzExt||[]).forEach(function(r){var d=String(r.date||'').slice(0,10);if(!d)return;var k=qsCycleHzl(d);var f=hFull[k]||(hFull[k]={rr:0,rv:0});f.rr+=qsNum(r.rr_wt);f.rv+=qsNum(r.recv_wt)});
+  var hq=0,hs=0;
+  Object.keys(hG).forEach(function(k){var rr=0,rv=0;hG[k].forEach(function(r){rr+=qsNum(r.rr_wt);rv+=qsNum(r.recv_wt);hq+=qsNum(r.bonus_penalty)});
+    var f=hFull[k]||{rr:rr,rv:rv},norm=f.rr?(f.rv-f.rr)/f.rr*100:0;hs+=hzlRate(norm)*rv});
+  out['HZL']={quality:hq,shortage:hs};
+
+  /* NALCO: settings per contract, formulas global */
+  var F={shortTiers:QS_NALCO_FORM_DEF.shortTiers,gcvSlip:QS_NALCO_FORM_DEF.gcvSlip,gcvSlipAbove:QS_NALCO_FORM_DEF.gcvSlipAbove};
+  if(nv.global&&nv.global.formulas){try{var j=JSON.parse(nv.global.formulas);if(j){
+    if(Array.isArray(j.shortTiers)&&j.shortTiers.length)F.shortTiers=j.shortTiers.map(function(t){return [Number(t[0]),Number(t[1])]});
+    if(Array.isArray(j.gcvSlip)&&j.gcvSlip.length)F.gcvSlip=j.gcvSlip.map(Number);
+    if(qsIsNum(j.gcvSlipAbove))F.gcvSlipAbove=Number(j.gcvSlipAbove)}}catch(e){}}
+  var slipPct=function(s){if(s==null||s<0)return 0;if(s>3)return F.gcvSlipAbove;return F.gcvSlip[s]!=null?F.gcvSlip[s]:0};
+  var shortPct=function(s){if(!(s>0))return 0;for(var i=0;i<F.shortTiers.length;i++){if(s>F.shortTiers[i][0])return F.shortTiers[i][1]}return 0};
+  var nset=function(k){var s=nv[k]||{},o={gcvBase:QS_NALCO_GCVBASE_DEF,svc:{}};
+    if(qsIsNum(s.gcvBase))o.gcvBase=Number(s.gcvBase);
+    QS_NALCO_AREAS.forEach(function(a){o.svc[a]=qsIsNum(s['svc'+a])?Number(s['svc'+a]):QS_NALCO_SVC_DEF});return o};
+  var nG={};(nl||[]).forEach(function(r){var k=qsContract(String(r.date||'').slice(0,10));if(!k)return;(nG[k]=nG[k]||[]).push(r)});
+  var nFull={};(nlExt||[]).forEach(function(r){var k=qsContract(String(r.date||'').slice(0,10));if(!k||!(qsNum(r.recv_wt)>0))return;var f=nFull[k]||(nFull[k]={rr:0,rv:0});f.rr+=qsNum(r.rr_wt);f.rv+=qsNum(r.recv_wt)});
+  var nq=0,ns=0;
+  Object.keys(nG).forEach(function(k){
+    var S2=nset(k),rs=nG[k];
+    rs.forEach(function(r){var l=qsGrade(qsNum(r.loading_gcv)),u=qsGrade(qsNum(r.unloading_gcv));if(l==null||u==null)return;var slip=u-l;if(slip<0)return;nq+=qsNum(r.rr_wt)*S2.gcvBase*slipPct(slip)/100});
+    var svcAll=0;QS_NALCO_AREAS.forEach(function(a){var rr=0;rs.forEach(function(r){if(uc(r.area)===a)rr+=qsNum(r.rr_wt)});svcAll+=rr*S2.svc[a]});
+    /* hybrid: the shortage tier uses the full contract, the service charge uses the selected dates */
+    var rr0=0,rv0=0;rs.forEach(function(r){if(qsNum(r.recv_wt)>0){rr0+=qsNum(r.rr_wt);rv0+=qsNum(r.recv_wt)}});
+    var f2=nFull[k]||{rr:rr0,rv:rv0};
+    var shRaw=f2.rr?(f2.rv-f2.rr)*100/f2.rr:0;
+    ns+=-svcAll*shortPct(-shRaw)/100;
+  });
+  out['NALCO']={quality:nq,shortage:ns};
+
+  /* JHABUA: quality = GCV penalty per area and month (PJPB GCV rule). No shortage penalty. */
+  var mult=QS_PJ_MULT_DEF;
+  if(hv['pjpb:global']&&qsNum(hv['pjpb:global'].svcMult))mult=qsNum(hv['pjpb:global'].svcMult);
+  /* hybrid: the GCV rate uses the full month of the area; the RR weight uses the selected dates */
+  var gcvD=function(R){var dl=0,Lw=0,dp=0,Pw=0;R.forEach(function(r){if(r.loading_end_gcv!=null){dl+=qsNum(r.rr_weight);Lw+=qsNum(r.loading_end_gcv)*qsNum(r.rr_weight)}if(r.plant_end_gcv!=null){dp+=qsNum(r.rr_weight);Pw+=qsNum(r.plant_end_gcv)*qsNum(r.rr_weight)}});Lw=dl?Lw/dl:0;Pw=dp?Pw/dp:0;return dl&&dp?Lw-Pw:0};
+  var pKey=function(r){var a=qsPjArea(r);if(QS_PJ_AREAS.indexOf(a)<0)return null;var m=String(r.loading_date||'').slice(0,7);return m?a+'|'+m:null};
+  var pG={},pFull={};(pjRaw||[]).forEach(function(r){var k=pKey(r);if(!k)return;(pG[k]=pG[k]||[]).push(r)});
+  (pjExt||[]).forEach(function(r){var k=pKey(r);if(!k)return;(pFull[k]=pFull[k]||[]).push(r)});
+  var jq=0;
+  Object.keys(pG).forEach(function(k){var rrw=0;pG[k].forEach(function(r){rrw+=qsNum(r.rr_weight)});
+    var D=gcvD(pFull[k]||pG[k]),pct=Math.min(Math.max(0,D-200)/100*0.2,0.75),rate=-pct*mult;
+    jq+=rate*rrw});
+  out['JHABUA']={quality:jq,shortage:null};
+
+  /* BALCO: no quality or shortage calculation in its dashboard */
+  out['BALCO']={quality:null,shortage:null};
+  return out;
+}
+
+function fetchSources(from,to){
+  var warn=[];
+  var q=function(col){return 'select=*&'+col+'=gte.'+from+'&'+col+'=lte.'+to};
+  var fail=function(label){return function(e){warn.push(label+': '+e.message);return []}};
+  return Promise.all([
+    sel(SB,KEY,'amm_penalty_entries',q('sheet_date')+'&order=sheet_date.asc,sort_order.asc').catch(fail('Penalty sheet')),
+    sel(SB,KEY,'gujarat_rake_records',q('date')+'&order=date.asc').then(function(r){return r.map(function(x){x._p='GUJRAT POWER';return x})}).catch(fail('Gujarat dashboard')),
+    sel(SB,KEY,'hzl_rake_records',q('date')+'&order=date.asc').then(function(r){return r.map(function(x){x._p='HZL';return x})}).catch(fail('HZL dashboard')),
+    sel(NSB,NKEY,'nalco_rake_records',q('date')+'&order=date.asc').then(function(r){return r.map(function(x){x._p='NALCO';return x})}).catch(fail('NALCO dashboard')),
+    sel(SB,KEY,'amm_penalty_live_overrides',q('sheet_date')).catch(function(){return []}),
+    /* JHABUA (PJPB MIS, same rule as the daily penalty sheet): rows with an RR number, area and siding from the source,
+       the Final Charges column is the overload penalty, and no underload / ENCH charge */
+    sel(SB,KEY,'pjpb_mis_rows',q('loading_date')+'&order=loading_date.asc').then(function(r){
+      return r.filter(function(x){return x.rr_number!==null&&x.rr_number!==undefined&&String(x.rr_number).trim()!==''})
+        .map(function(x){return {_p:'JHABUA',date:x.loading_date,area:x.area,siding:x.source,box_type:x.box_type,
+          rr_wt:x.rr_weight,ch_wt:x.chargeable_wt,pol_group:x.final_charges,recv_wt:x.recv_qty,rr_no:x.rr_number,_raw:x}});
+    }).catch(fail('PJPB MIS')),
+    /* BALCO receive data only (BALCO MIS, mis_rake_log). Only loaded rakes, i.e. rows with an RR number */
+    sel(NSB,NKEY,'mis_rake_log',q('rake_date')+'&order=rake_date.asc').then(function(r){
+      return r.filter(function(x){return String(x.rr_number==null?'':x.rr_number).trim()!==''})
+        .map(function(x){return {date:x.rake_date,rr_wt:x.rr_weight,recv_wt:x.received_wt,rr_no:x.rr_number,_raw:x}});
+    }).catch(fail('BALCO MIS')),
+    sel(DSB,DKEY,'amm_daily_entries',q('report_date')+'&order=report_date.asc').catch(function(e){warn.push('Daily Rake Loading: '+e.message);return null}),
+    /* HZL formulas (global) and PJPB multiplier, from the HZL settings table */
+    sel(SB,KEY,'hzl_dashboard_values','select=period_key,field_key,field_value&period_key=in.(global,pjpb%3Aglobal)').catch(fail('Settings (HZL, JHABUA)')),
+    /* NALCO contract rates and formulas */
+    sel(NSB,NKEY,'nalco_dashboard_values','select=period_key,field_key,field_value&order=period_key.asc').catch(fail('Settings (NALCO)')),
+    /* JHABUA GCV inputs for the selected dates */
+    sel(SB,KEY,'pjpb_mis_rows','select=area,source,loading_date,rr_weight,loading_end_gcv,plant_end_gcv&loading_date=gte.'+from+'&loading_date=lte.'+to+'&order=loading_date.asc').catch(fail('PJPB GCV')),
+    /* GUJRAT: saved landed cost per siding (per cycle) and shortage tolerance */
+    sel(SB,KEY,'gujarat_dashboard_values','select=period_key,field_key,field_value&field_key=in.(landed,shortage)&order=period_key.asc').catch(fail('Settings (Gujarat)')),
+    /* full cycles for the rates: HZL quarter, NALCO contract, JHABUA month */
+    sel(SB,KEY,'hzl_rake_records','select=date,rr_wt,recv_wt&date=gte.'+qsCycleHzl(from)+'-01&date=lt.'+qsShiftMonth(qsCycleHzl(to),3)+'-01&order=date.asc').catch(fail('HZL quarter rakes')),
+    sel(NSB,NKEY,'nalco_rake_records','select=date,area,rr_wt,recv_wt&date=gte.'+qsWin(from,to)[0]+'&date=lte.'+qsWin(from,to)[1]+'&order=date.asc').catch(fail('NALCO contract rakes')),
+    sel(SB,KEY,'pjpb_mis_rows','select=area,source,loading_date,rr_weight,loading_end_gcv,plant_end_gcv&loading_date=gte.'+from.slice(0,7)+'-01&loading_date=lt.'+qsShiftMonth(to.slice(0,7),1)+'-01&order=loading_date.asc').catch(fail('PJPB month rows'))
+  ]);
+  }
+return {sel:sel,fetchSources:fetchSources,buildGroups:buildGroups,qsCompute:qsCompute,plantOf:plantOf,uc:uc,num:num,SB:SB,KEY:KEY,NSB:NSB,NKEY:NKEY};
+})();
+
 // ---------- Database: Supabase (every value is read from and saved to the database) ----------
 const DB={
   url:"https://pycmkjrmdieaqsbgrher.supabase.co",
@@ -199,9 +604,11 @@ const DB={
   // Column names in pnl_target. Change these if the table uses other names.
   cols:{period:"period",party:"party",rakes:"target_rakes",mt:"qty_per_rake",rate:"billing_rate"}
   // Target lookup names: a standalone party uses its own name ("KSK RCR").
-  // A sub-unit uses "<Party> <Sub>" ("BALCO CPP", "HZL SECL", "NALCO SCPM (Talcher)").
+  // A sub-unit uses "<Party> <Sub>" ("BALCO CPP", "HZL SECL", "NALCO Talcher").
 };
 const DB_ENTRY="pnl_entry",DB_DAILY="pnl_daily",DB_CONFIG="pnl_config";
+// Project that holds the KSK RCR and Jhabua RCR rake tables
+const LF={url:"https://lflsewvyhyfmuegksscy.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxmbHNld3Z5aHlmbXVlZ2tzc2N5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0NTY3MjIsImV4cCI6MjEwNzAzMjcyMn0.BKNDWGKs4MX7MFL4FD0ECesgFciFmMRpMdmQUnARj7s"};
 
 // ---------- Period (from the page address, e.g. ?period=2027-02) ----------
 const qPeriod=new URLSearchParams(location.search).get("period");
@@ -220,12 +627,14 @@ const DEF_SUBS={
 const DEF_PARTIES=["BALCO","HZL","Jhabua Power","Gujarat Power","NALCO","KSK RCR","HZL RCR","Jhabua Power RCR"];
 const SEP="|";
 // [key, label, formula]  no formula = input; key null = section heading
+// AUTO rows come from the database (rakes, RR quantity and the penalty sheets); they are not typed.
 const rows=[[null,"TARGET"],["rk","Target rakes"],["mt","Quantity per rake (MT)"],["qty","Target quantity (MT)",v=>v.rk*v.mt],
-["rr","RR quantity (MT)"],[null,"BILLING"],["rate","Billing rate (₹/MT)"],["bill","Billing amount",v=>v.rr*v.rate],["bonus","Bonus / incentive"],["rev","Total revenue",v=>v.bill+v.bonus+v.xB],
-[null,"PENALTY / DEDUCTIONS"],["gcv","GCV / quality penalty"],["short","Shortage / materialisation"],["dem","Demurrage"],["dead","Dead freight"],["oth","Other penalty"],["pen","Total penalty",v=>v.gcv+v.short+v.dem+v.dead+v.oth+v.xP],
+["rr","RR quantity (MT) · from records"],[null,"BILLING"],["rate","Billing rate (₹/MT)"],["bill","Billing amount",v=>v.rr*v.rate],["bonus","Bonus / incentive"],["rev","Total revenue",v=>v.bill+v.bonus+v.xB],
+[null,"PENALTY / DEDUCTIONS"],["ovun","Overload + underload · from sheets"],["gcv","Quality · from sheets"],["short","Shortage · from sheets"],["dem","Demurrage"],["dead","Dead freight"],["oth","Other penalty"],["pen","Total penalty",v=>v.ovun+v.gcv+v.short+v.dem+v.dead+v.oth+v.xP],
 [null,"DIRECT EXPENSES"],["sal","Staff salary"],["trv","Travel & vehicle"],["smp","Sampling & testing"],["site","Site & other"],["exp","Total direct expenses",v=>v.sal+v.trv+v.smp+v.site+v.xE],
 ["profit","CLIENT PROFIT / (LOSS)",v=>v.rev-v.pen-v.exp]];
-const RATE=["bonus","gcv","short","dem","dead","oth","sal","trv","smp","site"];   // ₹/MT rate × RR quantity
+const AUTO=["rr","ovun","gcv","short"];                       // read from the database, shown but not editable
+const RATE=["bonus","dem","dead","oth","sal","trv","smp","site"];   // typed ₹/MT rate × RR quantity
 const END={rev:"B",pen:"P",exp:"E"};
 const DBKEYS={rk:"rakes",mt:"mt",rate:"rate"};      // row key -> target database field
 const COL=["#FFC400","#34D399","#60A5FA","#F472B6","#A78BFA","#22D3EE","#FB7185"];
@@ -252,6 +661,113 @@ const wrapT=(title,head,body,cls="")=>`<div class="card ${cls}" style="margin-to
 const gap=(a,t,low)=>{const d=a-t;const good=low?d<=0:d>=0;return `<b style="color:var(${good?"--green":"--red"})">${d>0?"▲ +":d<0?"▼ −":""}${f1(Math.abs(d))}</b>`};
 // Roll-up cell text: rates and per-MT rows are averages (already weighted), other rows are totals
 const rollShow=(k,v,x)=>k=="mt"?f1(v[k]):k=="rate"?fmt(v[k]):isPMT(k,x)?fmt(v.rr?v[k]/v.rr:0):fmt(v[k]);
+
+// ---------- Mapping of records to sub-units ----------
+// Party names used in the records -> party names in this page
+const PARTY_OF_GROUP={"BALCO":"BALCO","HZL":"HZL","JHABUA":"Jhabua Power","GUJRAT POWER":"Gujarat Power","NALCO":"NALCO"};
+const QS_PARTY={"BALCO":"BALCO","HZL":"HZL","JHABUA":"Jhabua Power","GUJRAT POWER":"Gujarat Power","NALCO":"NALCO"};
+// Returns the sub-unit label for a record, or null when the record does not belong to a sub-unit here
+const key=v=>String(v??"").toUpperCase().replace(/[^A-Z0-9]/g,"");   // ignores case, spaces, dots, hyphens, brackets
+function subFor(party,area,plant,source){
+  let a=key(area);const p=key(plant);
+  if(party=="BALCO")return ["CPP","IPP","EAC"].includes(a)?a:null;
+  if(party=="HZL")return ["SECL","CCL","MCL"].includes(a)?a:null;
+  if(party=="Jhabua Power"){   // PJPB: IB and CKP belong to MCL (same rule as the summary)
+    const x=key(source);
+    if(a=="IB"||a=="CKP")a="MCL";
+    else if(!["SECL","MCL","NCL","CCL"].includes(a)&&["IB","CKP"].includes(x))a="MCL";
+    return ["SECL","MCL","NCL","CCL"].includes(a)?a:null;
+  }
+  if(party=="Gujarat Power")return ["TPHS","GETS"].includes(p)&&["SECL","WCL"].includes(a)?p+"-"+a:null;
+  if(party=="NALCO"){if(a=="TALCHER")return "Talcher";if(a=="IB")return "IB";if(a=="CKP")return "CKP";return null}
+  return null;
+}
+const plantOfGroup=g=>{
+  try{const rec=g.recs&&g.recs[0]&&g.recs[0].rec;if(rec){const p=SUM.plantOf(rec);if(p)return p}}catch(e){}
+  const m=/\b(GETS|TPHS)\b/i.exec(String(g.siding||""));return m?m[1].toUpperCase():"";
+};
+
+// ---------- Actuals from the database and the summary's calculation ----------
+// ACT.day[date][leafId] = {rk, rr, pen}; ACT.mon[leafId] = {rk, rr, ovun, qual, short}
+let ACT={day:{},mon:{}},actualsLoaded=false,actualsNote="";
+function bump(id,date,rk,rr,pen){
+  const m=(ACT.mon[id]=ACT.mon[id]||{rk:0,rr:0,ovun:0,qual:0,short:0});
+  m.rk+=rk;m.rr+=rr;
+  if(date){const d=(ACT.day[date]=ACT.day[date]||{}),x=(d[id]=d[id]||{rk:0,rr:0,pen:0});x.rk+=rk;x.rr+=rr;x.pen+=pen}
+}
+async function loadActuals(){
+  const from=iso(1),to=iso(days),sel=SUM.sel;
+  const q=(col,extra="")=>`select=${extra}&${col}=gte.${from}&${col}=lte.${to}`;
+  let res;
+  try{
+    res=await Promise.all([
+      // rake records (rakes and RR quantity), one row per rake
+      sel(SUM.NSB,SUM.NKEY,"mis_rake_log",q("rake_date","unit,rake_date,rr_weight")+"&order=rake_date.asc"),
+      sel(DB.url,DB.key,"hzl_rake_records",q("date","area,date,rr_wt")+"&order=date.asc"),
+      sel(DB.url,DB.key,"gujarat_rake_records",q("date","area,dstn,date,rr_wt")+"&order=date.asc"),
+      sel(SUM.NSB,SUM.NKEY,"nalco_rake_records",q("date","area,date,rr_wt")+"&order=date.asc"),
+      sel(DB.url,DB.key,"pjpb_mis_rows",q("loading_date","area,source,loading_date,rr_weight,final_charges")+"&order=loading_date.asc"),
+      sel(LF.url,LF.key,"ksk_rcr_rakes",q("rr_date","rr_date,rr_qty")+"&order=rr_date.asc"),
+      sel(SUM.NSB,SUM.NKEY,"hzl_rakes",q("rake_date","rake_date,rr_qty")+"&order=rake_date.asc"),
+      sel(LF.url,LF.key,"jhabua_rcr_rakes",q("rr_date","rr_date,net_wt")+"&order=rr_date.asc"),
+      // penalty sheets, overrides and settings: the summary's own fetch
+      SUM.fetchSources(from,to)
+    ]);
+  }catch(e){
+    ACT={day:{},mon:{}};actualsLoaded=false;actualsNote="Records not loaded: "+e.message;return;
+  }
+  const [bal,hzl,guj,nal,jh,ksk,hzr,jhr,src]=res;
+  ACT={day:{},mon:{}};
+  let unmatched=0;const MISS={};const miss=t=>{unmatched++;MISS[t]=(MISS[t]||0)+1};
+  const leafOf=(party,sub)=>sub?party+SEP+sub:party;
+  const standalone=(party)=>!!findParty(party)&&!findParty(party).subs.length;
+
+  // Rakes and RR quantity: one row per rake, counted on its date and sub-unit
+  bal.forEach(r=>{const s=subFor("BALCO",r.unit);if(!s){miss("mis_rake_log unit '"+r.unit+"'");return}bump(leafOf("BALCO",s),r.rake_date,1,+r.rr_weight||0,0)});
+  hzl.forEach(r=>{const s=subFor("HZL",r.area);if(!s){miss("hzl_rake_records area '"+r.area+"'");return}bump(leafOf("HZL",s),r.date,1,+r.rr_wt||0,0)});
+  guj.forEach(r=>{const s=subFor("Gujarat Power",r.area,r.dstn);if(!s){miss("gujarat_rake_records '"+r.dstn+"/"+r.area+"'");return}bump(leafOf("Gujarat Power",s),r.date,1,+r.rr_wt||0,0)});
+  nal.forEach(r=>{const s=subFor("NALCO",r.area);if(!s){miss("nalco_rake_records area '"+r.area+"'");return}bump(leafOf("NALCO",s),r.date,1,+r.rr_wt||0,0)});
+  jh.forEach(r=>{const s=subFor("Jhabua Power",r.area,"",r.source);if(!s){miss("pjpb_mis_rows area '"+r.area+"' source '"+r.source+"'");return}const id=leafOf("Jhabua Power",s),fc=+r.final_charges||0;bump(id,r.loading_date,1,+r.rr_weight||0,fc);ACT.mon[id].ovun+=fc});
+  ksk.forEach(r=>bump("KSK RCR",r.rr_date,1,+r.rr_qty||0,0));
+  hzr.forEach(r=>bump("HZL RCR",r.rake_date,1,+r.rr_qty||0,0));
+  jhr.forEach(r=>bump("Jhabua Power RCR",r.rr_date,1,+r.net_wt||0,0));
+
+  // Overload + underload per record group (the summary's own rules), on the group's date and sub-unit
+  let groups=[];
+  try{
+    const ovMap={};src[4].forEach(o=>{ovMap[o.id]=o});
+    groups=SUM.buildGroups(src[0],src[1],src[2],src[3],ovMap,src[5],src[6]);
+  }catch(e){actualsNote="Charges not calculated: "+e.message}
+  groups.forEach(g=>{
+    const party=PARTY_OF_GROUP[String(g.party||"").toUpperCase()];
+    if(!party||party=="Jhabua Power")return;   // Jhabua penalty = final_charges from PJPB rows (above)
+    const plant=party=="Gujarat Power"?plantOfGroup(g):"";
+    // unit from the area column; if that is blank or a coal area (BALCO sheet: SECL), look for the unit name in the siding text
+    let s=subFor(party,g.area,plant);
+    if(!s)for(const t of String(g.siding??"").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)){s=subFor(party,t,plant);if(s)break}
+    if(!s){miss("penalty sheet "+party+" area '"+g.area+"' siding '"+g.siding+"'");return}
+    const id=leafOf(party,s),ovun=(+g.up||0)+(+g.op||0);
+    bump(id,String(g.date||"").slice(0,10),0,0,ovun);
+    ACT.mon[id].ovun+=ovun;
+  });
+
+  // Quality and shortage: per party for the month, shared out by each sub-unit's RR quantity
+  let qs={};
+  try{
+    qs=SUM.qsCompute(src[1],src[2],src[3],src[10],src[9],src[8],src[11],from,to,src[12],src[13],src[14])||{};
+  }catch(e){actualsNote="Quality / shortage not calculated: "+e.message}
+  Object.keys(qs).forEach(k=>{
+    const party=QS_PARTY[String(k).toUpperCase()];if(!party)return;
+    const kids=leaves().filter(l=>l.party==party);
+    const rrTot=kids.reduce((s,l)=>s+((ACT.mon[l.id]||{}).rr||0),0);
+    if(!rrTot)return;
+    const qual=-(+((qs[k]||{}).quality)||0),short=-(+((qs[k]||{}).shortage)||0);
+    kids.forEach(l=>{const m=ACT.mon[l.id];if(!m)return;const share=m.rr/rrTot;m.qual+=qual*share;m.short+=short*share});
+  });
+  actualsLoaded=true;
+  const ex=Object.entries(MISS).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([t,n])=>`${t} ×${n}`).join("; ");
+  actualsNote=(unmatched?`${unmatched} record(s) not matched: ${ex}`:"")+(actualsNote?(unmatched?" · ":"")+actualsNote:"");
+}
 
 // ---------- State: a copy of what is in the database (nothing is kept in the browser) ----------
 const DEFAULT_LAYOUT=()=>({parties:DEF_PARTIES.map(name=>({name,subs:(DEF_SUBS[name]||[]).slice()})),extra:[],names:{},hidden:[]});
@@ -327,8 +843,11 @@ async function loadAll(){
   }catch(e){
     loaded=false;errMsg="Database not connected: "+e.message+" · nothing is saved";
   }
+  await loadActuals();
   await loadTargets();
   if(errMsg)setStatus(errMsg,"err");
+  else if(!actualsLoaded)setStatus(actualsNote||"Records not loaded","err");
+  else if(actualsNote)setStatus(actualsNote,"err");
 }
 
 // ---------- Database targets (pnl_target) ----------
@@ -345,18 +864,8 @@ async function loadTargets(){
     const mine=all.filter(r=>String(r[DB.cols.period]??"").slice(0,7)===period);
     dbByParty={};
     mine.forEach(r=>{dbByParty[norm(r[DB.cols.party])]={rakes:numOrNull(r[DB.cols.rakes]),mt:numOrNull(r[DB.cols.mt]),rate:numOrNull(r[DB.cols.rate])}});
-    const L0=leaves();
-    const matched=L0.filter(l=>dbFor(l)).length;
-    const known=new Set(L0.map(l=>norm(l.dbKey)));
-    const unknown=mine.map(r=>r[DB.cols.party]).filter(p=>!known.has(norm(p)));
-    let msg;
-    if(!all.length)msg=`${DB.table} returned no rows (check its read policy)`;
-    else if(!mine.length)msg="No targets for this month";
-    else msg=`Targets loaded: ${matched} of ${L0.length} units for ${period}`+(unknown.length?` · not in party list: ${unknown.join(", ")}`:"");
-    if(loaded)setStatus(msg,matched?"ok":"err");
   }catch(e){
     dbByParty={};
-    if(loaded)setStatus("Targets not loaded: "+e.message,"err");
   }
   render();
 }
@@ -432,7 +941,7 @@ function viewCols(){
   return parties.map(p=>p.subs.length?mk("roll",{party:p,label:p.name}):mk("leaf",{leaf:leavesOf(p)[0],label:p.name}));
 }
 function cellIn(k,c,x,ci){
-  const l=c.leaf,v=S.entry[k+"@"+l.id]??"";
+  const l=c.leaf,v=S.entry[k+"@"+l.id]??"",dv=dbVal(k,l);
   return `<td><input type="number" min="0" step="any" id="in-${k}-${ci}" data-k="${esc(k+"@"+l.id)}" value="${esc(v)}" aria-label="${esc(c.label)}: ${esc(k)}">${isPMT(k,x)?`<small class="unit" id="pmt-${k}-${ci}"></small>`:""}</td>`;
 }
 function renderEntry(){
@@ -461,7 +970,7 @@ function renderEntry(){
     const label=x
       ?`<input class="name" data-n="${esc(x.id)}" value="${esc(l)}" placeholder="Row name" aria-label="Row name"> <button class="ed" data-del="${esc(x.id)}" title="Delete row" aria-label="Delete row" type="button">×</button>`
       :`<span>${esc((S.layout.names||{})[k]??l)}</span> <button class="ed" data-edit="${k}" title="Rename row" aria-label="Rename row" type="button">✎</button>`+(f||["rk","mt","rr","rate"].includes(k)?"":` <button class="ed" data-del="${k}" title="Delete row" aria-label="Delete row" type="button">×</button>`);
-    const cells=cols.map((c,ci)=>f?`<td id="c-${k}-${ci}"></td>`:c.editable?cellIn(k,c,x,ci):`<td id="v-${k}-${ci}"></td>`).join("");
+    const cells=cols.map((c,ci)=>f?`<td id="c-${k}-${ci}"></td>`:(c.kind=="leaf"&&!AUTO.includes(k))?cellIn(k,c,x,ci):`<td id="v-${k}-${ci}"></td>`).join("");
     return `<tr class="${f?"calc":""}"><td>${label}${isPMT(k,x)?` <small class="unit">₹/MT</small>`:""}</td>${cells}${ALL?`<td id="t-${k}"></td>`:""}</tr>`;
   }).join("");
   pl.innerHTML=head+body;
@@ -471,10 +980,14 @@ function renderEntry(){
 function vals(l){
   const v={xB:0,xP:0,xE:0};
   S.layout.hidden.forEach(k=>v[k]=0);
+  const A=ACT.mon[l.id]||{rk:0,rr:0,ovun:0,qual:0,short:0};
   list.forEach(([k,lab,f,x])=>{
     if(!k||k=="add")return;
     if(f)v[k]=f(v);
-    else if(k=="rr")v.rr=inp("rr",l.id)??v.qty;   // blank RR = target quantity
+    else if(k=="rr")v.rr=A.rr;                        // RR quantity from the rake records
+    else if(k=="ovun")v.ovun=A.ovun;                  // overload + underload from the penalty sheets
+    else if(k=="gcv")v.gcv=A.qual;                    // quality from the summary's calculation
+    else if(k=="short")v.short=A.short;               // shortage from the summary's calculation
     else v[k]=val(k,l);
     if(isPMT(k,x))v[k]*=v.rr;                  // ₹/MT rate × RR quantity
     if(x&&x.sec!="T")v["x"+x.sec]+=v[k];
@@ -505,9 +1018,9 @@ function calc(){
       if(!k||k=="add")return;
       if(f)set(`c-${k}-${ci}`,`<b class="box">${fmt(v[k])}</b>`);
       else if(c.kind=="roll")set(`v-${k}-${ci}`,rollShow(k,v,x));
+      else if(AUTO.includes(k))set(`v-${k}-${ci}`,k=="rr"?f1(v[k]):fmt(v[k]));
       else if(isPMT(k,x)){const el=document.getElementById(`pmt-${k}-${ci}`);if(el)el.textContent="= ₹"+fmt(v[k])}
     });
-    if(c.kind=="leaf"){const rr=document.getElementById(`in-rr-${ci}`);if(rr)rr.placeholder=fmt(v.qty)}
   });
   list.forEach(([k])=>{
     if(!k||k=="add")return;
@@ -520,7 +1033,7 @@ function calc(){
 function render(){buildList();renderEntry();calc()}
 
 // ---------- Dashboard ----------
-const actRk=id=>Object.values(S.daily).reduce((s,day)=>s+(+((day[id]||{}).rk)||0),0);
+const actRk=id=>Object.values(ACT.day).reduce((s,day)=>s+((day[id]||{}).rk||0),0);
 const leafRow=(v,id,name)=>({name,tRk:v.rk,aRk:actRk(id),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,bonus:v.bonus,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev});
 const SUMK=["tRk","aRk","tQty","aQty","tBill","aBill","bonus","pen","exp","profit","rev"];
 const sumRows=(rs,name)=>{const t={name};SUMK.forEach(k=>t[k]=rs.reduce((s,r)=>s+r[k],0));return t};
@@ -536,7 +1049,7 @@ function dash(net){
   const t=sumRows(pc,"TOTAL");
   const np=net<0?"Net loss":"Net profit";
 
-  const top=kpi("Rakes",pair(t.tRk,t.aRk),"Target / Actual (actual from daily log)")+
+  const top=kpi("Rakes",pair(t.tRk,t.aRk),"Target / Actual (actual from records)")+
     kpi("Quantity (MT)",pair(t.tQty,t.aQty),"Target / Actual")+
     kpi("Billing ₹",pair(t.tBill,t.aBill),"Target / Actual")+
     kpi("Penalty ₹",pair(null,t.pen),"Actual, no penalty target")+
@@ -581,20 +1094,20 @@ dayEl.min=iso(1);dayEl.max=iso(days);
 const today=new Date(),todayStr=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
 dayEl.value=todayStr.startsWith(period)?todayStr:iso(1);
 dayEl.onchange=()=>{if(!dayEl.value.startsWith(period))dayEl.value=iso(1);daily()};
-function got(date,l,t){
-  t=t||{rk:0,qty:0};
+// Rakes, RR quantity and penalty for a day come from the records; direct expense is typed
+function got(date,l){
+  const a=((ACT.day||{})[date]||{})[l.id]||{rk:0,rr:0,pen:0};
   const e=((S.daily||{})[date]||{})[l.id]||{};
-  const rk=+e.rk||0,mt=t.rk?t.qty/t.rk:val("mt",l);
-  const rr=e.rr==null?rk*mt:+e.rr||0;
-  const bill=rr*val("rate",l),bonus=rr*val("bonus",l),pen=+e.pen||0,exp=+e.exp||0;
-  return{rk,rr,bill,bonus,pen,exp,profit:bill+bonus-pen-exp};
+  const rate=val("rate",l),bonusRate=val("bonus",l);
+  const bill=a.rr*rate,bonus=a.rr*bonusRate,pen=a.pen,exp=+e.exp||0;
+  return{rk:a.rk,rr:a.rr,bill,bonus,pen,exp,profit:bill+bonus-pen-exp};
 }
 function daily(){
   const d=dayEl.value,saved=S.daily[d]||{};
   L=leaves();
   document.getElementById("dayin").innerHTML=card("Achieved on "+d.split("-").reverse().join("-"),
     `<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Rakes</th><th>RR quantity (MT)</th><th>Penalty ₹</th><th>Direct expense ₹</th></tr></thead><tbody>`+
-    L.map(l=>tr([esc(disp(l)),...["rk","rr","pen","exp"].map(k=>`<input type="number" min="0" step="any" data-id="${esc(l.id)}" data-f="${k}" aria-label="${esc(disp(l))} ${k}" value="${esc((saved[l.id]||{})[k]??"")}">`)])).join("")+
+    L.map(l=>{const a=((ACT.day||{})[d]||{})[l.id]||{rk:0,rr:0,pen:0};return tr([esc(disp(l)),f1(a.rk),f1(a.rr),fmt(a.pen),`<input type="number" min="0" step="any" data-id="${esc(l.id)}" data-f="exp" aria-label="${esc(disp(l))} expense" value="${esc((saved[l.id]||{}).exp??"")}">`])}).join("")+
     `</tbody></table></div>`,"inputcard");
   dayout();
 }
@@ -604,7 +1117,7 @@ function dayout(){
   const month=lastAll.reduce((s,v)=>s+v.rk,0);let cum=0;
   for(let x=1;x<=days;x++){
     let dayRk=0;
-    L.forEach((l,i)=>{const g=got(iso(x),l,lastAll[i]);dayRk+=g.rk;if(x<=n)keys.forEach(k=>ach[i][k]+=g[k])});
+    L.forEach((l,i)=>{const g=got(iso(x),l);dayRk+=g.rk;if(x<=n)keys.forEach(k=>ach[i][k]+=g[k])});
     cum+=dayRk;const tgt=month*x/days;
     rowsOut.push(tr([iso(x).split("-").reverse().join("-"),f1(dayRk),x<=n?f1(cum):"–",f1(tgt),x<=n?gap(cum,tgt):"–"]));
   }
