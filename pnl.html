@@ -630,7 +630,7 @@ const DEF_SUBS={
   "Gujarat Power":["TPHS-SECL","GETS-SECL","TPHS-WCL","GETS-WCL"],
   "NALCO":["IB","CKP","Talcher"]
 };
-const DEF_PARTIES=["BALCO","HZL","Jhabua Power","Gujarat Power","NALCO","Angul","KSK RCR","HZL RCR","Jhabua Power RCR"];
+const DEF_PARTIES=["BALCO","HZL","Jhabua Power","Gujarat Power","NALCO","NALCO (Angul)","KSK RCR","HZL RCR","Jhabua Power RCR"];
 const SEP="|";
 // [key, label, formula]  no formula = input; key null = section heading
 // AUTO rows come from the database (rakes, RR quantity and the penalty sheets); they are not typed.
@@ -853,9 +853,11 @@ async function loadAll(){
     dly.forEach(r=>{if(r.value===null)return;const dd=(S.daily[r.day]=S.daily[r.day]||{});(dd[r.unit_key]=dd[r.unit_key]||{})[r.field]=+r.value});
     S.layout.parties=S.layout.parties.map(p=>p.name=="Jhabua Power"?{name:p.name,subs:DEF_SUBS["Jhabua Power"].slice()}:p);
     S.layout.parties=S.layout.parties.map(p=>p.name=="NALCO"?{name:p.name,subs:DEF_SUBS["NALCO"].slice()}:p);
-    if(!S.layout.parties.some(p=>p.name=="Angul")){
+    /* Angul is shown as NALCO (Angul); its targets stay under the database key "Angul" */
+    S.layout.parties=S.layout.parties.map(p=>p.name=="Angul"||p.name=="NALCO (Angul)"?{name:"NALCO (Angul)",db:"Angul",subs:[]}:p);
+    if(!S.layout.parties.some(p=>p.name=="NALCO (Angul)")){
       const at=S.layout.parties.findIndex(p=>p.name=="NALCO");
-      S.layout.parties.splice(at<0?S.layout.parties.length:at+1,0,{name:"Angul",subs:[]});
+      S.layout.parties.splice(at<0?S.layout.parties.length:at+1,0,{name:"NALCO (Angul)",db:"Angul",subs:[]});
     }
     parties=S.layout.parties;
     parties=S.layout.parties;
@@ -919,7 +921,7 @@ async function saveTargets(){
 // ---------- Leaf units hold the inputs. A party with sub-units is only a roll-up of its leaves. ----------
 const leavesOf=p=>p.subs.length
   ?p.subs.map(s=>({id:p.name+SEP+s,party:p.name,label:s,dbKey:s=="Unsplit"?p.name:p.name+" "+s}))
-  :[{id:p.name,party:p.name,label:p.name,dbKey:p.name}];
+  :[{id:p.name,party:p.name,label:p.name,dbKey:p.db||p.name}];
 const leaves=()=>parties.flatMap(leavesOf);
 const disp=l=>l.label==l.party?l.label:l.party+" · "+l.label;
 const findParty=n=>parties.find(p=>p.name==n);
