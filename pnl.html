@@ -645,7 +645,7 @@ const pct=(a,b)=>b?(a/b*100).toFixed(1)+"%":"—";
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const norm=s=>String(s??"").trim().toLowerCase();
 const numOrNull=x=>x===null||x===undefined||x===""||isNaN(+x)?null:+x;
-const isPMT=(k,x)=>RATE.includes(k)||(!!x&&(x.sec=="P"||x.sec=="E"));
+const isPMT=(k,x)=>RATE.includes(k)||!!x;
 const kpi=(title,main,sub,cls="")=>`<div class="card kpi ${cls}"><h3>${title}</h3><b class="big">${main}</b><div class="sub">${sub}</div></div>`;
 const pair=(tv,av,f=fmt)=>`${tv===null?"—":f(tv)}<span class="slash">/</span>${f(av)}`;
 const card=(title,body,cls="")=>`<div class="card ${cls}"><h3>${title}</h3>${body}</div>`;
@@ -978,7 +978,7 @@ function renderEntry(){
     if(!k)return `<tr class="sec"><td colspan="${span}">${esc(l)}</td></tr>`;
     if(k=="add")return `<tr class="addrow"><td colspan="${span}"><button data-add="${esc(l)}" type="button">+ Add row</button></td></tr>`;
     const label=x
-      ?`<input class="name" data-n="${esc(x.id)}" value="${esc(l)}" placeholder="Row name" aria-label="Row name"> <button class="ed" data-del="${esc(x.id)}" title="Delete row" aria-label="Delete row" type="button">×</button>`
+      ?`<span>${esc(l||"Untitled row")}</span> <button class="ed" data-edit="${esc(x.id)}" title="Rename row" aria-label="Rename row" type="button">✎</button> <button class="ed" data-del="${esc(x.id)}" title="Delete row" aria-label="Delete row" type="button">×</button>`
       :`<span>${esc((S.layout.names||{})[k]??l)}</span> <button class="ed" data-edit="${k}" title="Rename row" aria-label="Rename row" type="button">✎</button>`+(f||["rk","mt","rr","rate"].includes(k)?"":` <button class="ed" data-del="${k}" title="Delete row" aria-label="Delete row" type="button">×</button>`);
     const cells=cols.map((c,ci)=>f?`<td id="c-${k}-${ci}"></td>`:(c.kind=="leaf"&&!AUTO.includes(k))?cellIn(k,c,x,ci):`<td id="v-${k}-${ci}"></td>`).join("");
     return `<tr class="${f?"calc":""}"><td>${label}${isPMT(k,x)?` <small class="unit">₹/MT</small>`:""}</td>${cells}${ALL?`<td id="t-${k}"></td>`:""}</tr>`;
@@ -1172,7 +1172,7 @@ function confirmDel(b){if(b.textContent=="Sure?")return true;b.textContent="Sure
 document.addEventListener("input",e=>{
   const t=e.target,d=t.dataset;
   if(t.closest("#daily")||t.id=="period"||t.id=="newcl"||t.id=="rmcl")return;
-  if(d.e){S.layout.names[d.e]=t.value;saveLayout()}
+  if(d.e){const x=S.layout.extra.find(y=>y.id==d.e);if(x)x.name=t.value;else S.layout.names[d.e]=t.value;saveLayout()}
   else if(d.n){const x=S.layout.extra.find(y=>y.id==d.n);if(x){x.name=t.value;saveLayout()}}
   else if(d.k){setEntry(d.k,t.value)}
   else if(t.id=="oh"){S.oh=t.value;saveOh()}
