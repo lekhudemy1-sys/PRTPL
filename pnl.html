@@ -53,9 +53,19 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;ver
 th{background:var(--head);color:#fff;font-size:14px;font-weight:700}
 th:first-child,td:first-child{position:sticky;left:0;z-index:1;text-align:left;background:var(--panel);min-width:230px}
 th:first-child{background:var(--head);z-index:2}
+th button.hd{min-height:34px;min-width:120px;padding:6px 16px;border:none;border-radius:999px;background:transparent;color:#fff;font-size:14px;font-weight:700;box-shadow:none;transform:none}
+th button.hd:hover{background:rgba(255,255,255,.14);border:none;transform:none}
+th button.hd.on{background:var(--accent);color:#111}
+th button.hd.on:hover{background:var(--accent)}
+[data-theme="light"] th button.hd{background:transparent;color:#FFFDF8;box-shadow:none}
+[data-theme="light"] th button.hd:hover{background:rgba(255,253,248,.18)}
+[data-theme="light"] th button.hd.on{background:#FFFDF8;color:#8E1B1B}
 tr.sec td{background:var(--sec);color:#fff;font-weight:700;letter-spacing:.08em;text-align:left;font-size:13px}
 tr.calc td{font-weight:700;color:var(--green)}
 tr.addrow td{text-align:left;padding:6px 10px;background:var(--panel)}
+tr.grp td{font-weight:700}
+tr.subrow td{color:var(--mute);font-size:13px}
+tr.subrow td:first-child{padding-left:26px}
 .box{font-weight:700;color:var(--green)}
 .unit{color:var(--mute);font-size:12px;display:block;margin-top:3px}
 #pl th:not(:first-child){min-width:120px}
@@ -145,7 +155,7 @@ body.shot{width:max-content;min-width:100vw}
 </nav>
 
 <section id="entry" hidden>
-  <p class="note">Targets come from the database. Leave a target box blank to use the database value (shown greyed). Penalty, direct-expense and bonus boxes take a ₹/MT rate, multiplied by RR quantity. Blank RR = target quantity. Data is saved in this browser.</p>
+  <div class="tabs" id="sbtns"></div>
   <div class="wrap"><table id="pl"></table></div>
   <div class="bar" style="margin-top:14px">
     <label>Common overheads ₹ <input type="number" id="oh" style="width:160px"></label>
@@ -188,10 +198,21 @@ const DB={
   table:"pnl_target",
   // Column names in pnl_target. Change these if the table uses other names.
   cols:{period:"period",party:"party",rakes:"target_rakes",mt:"qty_per_rake",rate:"billing_rate"}
+  // Target lookup names: a standalone party uses its own name ("KSK RCR").
+  // A sub-unit uses "<Party> <Sub>" ("BALCO CPP", "HZL SECL", "NALCO SCPM (Talcher)").
 };
 
 // ---------- Model ----------
-const clients=["BALCO","HZL","Jhabua Power","Gujarat Power","KSK RCR","HZL RCR","Jhabua Power RCR"];
+const DEF_SUBS={
+  "BALCO":["CPP","IPP","EAC"],
+  "HZL":["SECL","CCL","MCL"],
+  "Jhabua Power":["SECL","MCL","NCL","CCL"],
+  "Gujarat Power":["TPHS-SECL","GETS-SECL","TPHS-WCL","GETS-WCL"],
+  "NALCO":["IB","CKP","Talcher","SCPM (Talcher)"]
+};
+const DEF_PARTIES=["BALCO","HZL","Jhabua Power","Gujarat Power","NALCO","KSK RCR","HZL RCR","Jhabua Power RCR"];
+const OLD_CL=["BALCO","HZL","Jhabua Power","Gujarat Power","KSK RCR","HZL RCR","Jhabua Power RCR"];
+const SEP="|";
 // [key, label, formula]  no formula = input; key null = section heading
 const rows=[[null,"TARGET"],["rk","Target rakes"],["mt","Quantity per rake (MT)"],["qty","Target quantity (MT)",v=>v.rk*v.mt],
 ["rr","RR quantity (MT)"],[null,"BILLING"],["rate","Billing rate (₹/MT)"],["bill","Billing amount",v=>v.rr*v.rate],["bonus","Bonus / incentive"],["rev","Total revenue",v=>v.bill+v.bonus+v.xB],
@@ -223,6 +244,8 @@ const donut=(items,center,sub)=>{
 const tr=c=>`<tr>${c.map(x=>`<td>${x}</td>`).join("")}</tr>`;
 const wrapT=(title,head,body,cls="")=>`<div class="card ${cls}" style="margin-top:16px"><h3>${title}</h3><div class="wrap"><table class="ptable"><thead><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 const gap=(a,t,low)=>{const d=a-t;const good=low?d<=0:d>=0;return `<b style="color:var(${good?"--green":"--red"})">${d>0?"▲ +":d<0?"▼ −":""}${f1(Math.abs(d))}</b>`};
+// Roll-up cell text: rates and per-MT rows are averages (already weighted), other rows are totals
+const rollShow=(k,v,x)=>k=="mt"?f1(v[k]):k=="rate"?fmt(v[k]):isPMT(k,x)?fmt(v.rr?v[k]/v.rr:0):fmt(v[k]);
 
 // ---------- State ----------
 const pl=document.getElementById("pl"),oh=document.getElementById("oh"),statusEl=document.getElementById("status");
@@ -231,27 +254,63 @@ const keyFor=m=>m=="2027-01"?"amm-pl-jan27":"amm-pl-"+m;   // keeps existing sav
 const KEY=keyFor(period);
 let data={};try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 data.extra=data.extra||[];data.daily=data.daily||{};data.hidden=data.hidden||[];
-if(data.cl&&data.cl.length)clients.splice(0,clients.length,...data.cl);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
-if(!data.pmt){                                        // one-time migration from the old layout
-  const old=[...RATE,...data.extra.filter(x=>x.sec=="P"||x.sec=="E").map(x=>x.id)];
-  old.forEach(k=>{for(let i=0;i<7;i++)delete data[k+"-"+i]});
-  data.pmt=1;save();
+
+let parties=[];
+if(!data.v){
+  // Older layout: values keyed by column index ("rk-0") and a flat party list (data.cl).
+  const oldCl=data.cl&&data.cl.length?data.cl:OLD_CL, n=Math.max(7,oldCl.length);
+  if(!data.pmt){const old=[...RATE,...data.extra.filter(x=>x.sec=="P"||x.sec=="E").map(x=>x.id)];old.forEach(k=>{for(let i=0;i<n;i++)delete data[k+"-"+i]})}
+  if(!data.bonusRate){for(let i=0;i<n;i++)delete data["bonus-"+i]}
+  parties=oldCl.map(name=>({name,subs:(DEF_SUBS[name]||[]).slice()}));
+  if(!parties.some(p=>p.name=="NALCO")){
+    const g=parties.findIndex(p=>p.name=="Gujarat Power");
+    parties.splice(g<0?parties.length:g+1,0,{name:"NALCO",subs:DEF_SUBS.NALCO.slice()});
+  }
+  // Values typed on a party that is now split go to an "Unsplit" sub-unit so nothing is lost.
+  const legacyParty=i=>parties.find(p=>p.name==oldCl[i]);
+  const filled=v=>v!==undefined&&v!==null&&v!=="";
+  Object.keys(data).forEach(key=>{
+    const m=key.match(/^(.*)-(\d+)$/);if(!m||!filled(data[key]))return;
+    const p=legacyParty(+m[2]);
+    if(p&&p.subs.length&&!p.subs.includes("Unsplit"))p.subs.push("Unsplit");
+  });
+  Object.values(data.daily).forEach(day=>Object.keys(day).forEach(i=>{
+    const p=legacyParty(+i);if(!p||!p.subs.length||p.subs.includes("Unsplit"))return;
+    if(Object.values(day[i]||{}).some(filled))p.subs.push("Unsplit");
+  }));
+  const conv=i=>{const p=legacyParty(i);return p?(p.subs.length?p.name+SEP+"Unsplit":p.name):null};
+  Object.keys(data).forEach(key=>{
+    const m=key.match(/^(.*)-(\d+)$/);if(!m)return;
+    const id=conv(+m[2]),v=data[key];delete data[key];
+    if(id!==null&&filled(v))data[m[1]+"@"+id]=v;
+  });
+  Object.values(data.daily).forEach(day=>Object.keys(day).forEach(i=>{
+    const id=conv(+i),v=day[i];delete day[i];
+    if(id!==null)day[id]=v;
+  }));
+  delete data.cl;data.parties=parties;data.v=2;save();
+}else{
+  parties=data.parties||DEF_PARTIES.map(name=>({name,subs:(DEF_SUBS[name]||[]).slice()}));
 }
-if(!data.bonusRate){                                  // bonus changed from amount to ₹/MT: clear old amounts
-  for(let i=0;i<Math.max(7,clients.length);i++)delete data["bonus-"+i];
-  data.bonusRate=1;save();
-}
+
+// Leaf units hold the inputs. A party with sub-units is only a roll-up of its leaves.
+const leavesOf=p=>p.subs.length
+  ?p.subs.map(s=>({id:p.name+SEP+s,party:p.name,label:s,dbKey:s=="Unsplit"?p.name:p.name+" "+s}))
+  :[{id:p.name,party:p.name,label:p.name,dbKey:p.name}];
+const leaves=()=>parties.flatMap(leavesOf);
+const disp=l=>l.label==l.party?l.label:l.party+" · "+l.label;
+const findParty=n=>parties.find(p=>p.name==n);
 
 // ---------- Values: typed value, else database target, else default ----------
 let dbByParty={};
-const inp=(k,i)=>{const x=data[k+"-"+i];return x===undefined||x===""?null:+x};
-const dbFor=i=>dbByParty[norm(clients[i])]||null;
-const dbVal=(k,i)=>{const t=dbFor(i);return t&&DBKEYS[k]?(t[DBKEYS[k]]??null):null};
-const val=(k,i)=>{
-  if(!DBKEYS[k])return inp(k,i)??0;
-  const a=inp(k,i);if(a!==null)return a;
-  const b=dbVal(k,i);if(b!==null)return b;
+const inp=(k,id)=>{const x=data[k+"@"+id];return x===undefined||x===""?null:+x};
+const dbFor=l=>dbByParty[norm(l.dbKey)]||null;
+const dbVal=(k,l)=>{const t=dbFor(l);return t&&DBKEYS[k]?(t[DBKEYS[k]]??null):null};
+const val=(k,l)=>{
+  if(!DBKEYS[k])return inp(k,l.id)??0;
+  const a=inp(k,l.id);if(a!==null)return a;
+  const b=dbVal(k,l);if(b!==null)return b;
   return k=="mt"?3900:0;
 };
 
@@ -269,30 +328,32 @@ async function loadTargets(){
     const mine=all.filter(r=>String(r[DB.cols.period]??"").slice(0,7)===period);
     dbByParty={};
     mine.forEach(r=>{dbByParty[norm(r[DB.cols.party])]={rakes:numOrNull(r[DB.cols.rakes]),mt:numOrNull(r[DB.cols.mt]),rate:numOrNull(r[DB.cols.rate])}});
-    const matched=clients.filter((c,i)=>dbFor(i)).length;
-    const unknown=mine.map(r=>r[DB.cols.party]).filter(p=>!clients.some(c=>norm(c)==norm(p)));
+    const L0=leaves();
+    const matched=L0.filter(l=>dbFor(l)).length;
+    const known=new Set(L0.map(l=>norm(l.dbKey)));
+    const unknown=mine.map(r=>r[DB.cols.party]).filter(p=>!known.has(norm(p)));
     let msg;
     if(!all.length)msg=`${DB.table} returned no rows (check its read policy)`;
     else if(!mine.length)msg="No data available for this month";
-    else msg=`Targets loaded: ${matched} of ${clients.length} parties for ${period}`+(unknown.length?` · not in party list: ${unknown.join(", ")}`:"");
+    else msg=`Targets loaded: ${matched} of ${L0.length} units for ${period}`+(unknown.length?` · not in party list: ${unknown.join(", ")}`:"");
     setStatus(msg,matched?"ok":"err");
   }catch(e){
     dbByParty={};
     setStatus("Database not connected: "+e.message+" · using values saved in this browser","err");
   }
-  build();calc();
+  render();
 }
 
 // ---------- Save targets to database (upsert on period + party) ----------
-const tv=(k,i)=>{const a=inp(k,i);return a!==null?a:dbVal(k,i)};   // typed value, else existing database value
+const tv=(k,l)=>{const a=inp(k,l.id);return a!==null?a:dbVal(k,l)};   // typed value, else existing database value
 async function saveTargets(){
   const payload=[];
-  clients.forEach((c,i)=>{
-    const typed=["rk","mt","rate"].some(k=>inp(k,i)!==null);
-    if(!typed&&!dbFor(i))return;
+  leaves().forEach(l=>{
+    const typed=["rk","mt","rate"].some(k=>inp(k,l.id)!==null);
+    if(!typed&&!dbFor(l))return;
     const r={};
-    r[DB.cols.period]=period;r[DB.cols.party]=c;
-    r[DB.cols.rakes]=tv("rk",i);r[DB.cols.mt]=tv("mt",i);r[DB.cols.rate]=tv("rate",i);
+    r[DB.cols.period]=period;r[DB.cols.party]=l.dbKey;
+    r[DB.cols.rakes]=tv("rk",l);r[DB.cols.mt]=tv("mt",l);r[DB.cols.rate]=tv("rate",l);
     payload.push(r);
   });
   if(!payload.length){setStatus("No targets entered for "+period);return}
@@ -310,16 +371,9 @@ async function saveTargets(){
   }
 }
 
-// ---------- Entry table ----------
+// ---------- Row layout (built-in rows + custom rows, minus hidden ones) ----------
 let list=[];
-const cell=(k,i)=>{
-  const ex=data.extra.find(x=>x.id==k);
-  const v=data[k+"-"+i]??"";
-  const dv=dbVal(k,i);
-  const ph=dv!==null?dv:(k=="mt"?3900:"");
-  return `<td><input type="number" min="0" step="any" data-k="${k}-${i}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(clients[i])}: ${esc(k)}">${isPMT(k,ex)?`<small class="unit" id="pmt-${k}-${i}"></small>`:""}</td>`;
-};
-function build(){
+function buildList(){
   list=[];
   const add=s=>{data.extra.filter(x=>x.sec==s).forEach(x=>list.push([x.id,x.name,null,x]));list.push(["add",s])};
   rows.forEach(r=>{
@@ -327,70 +381,127 @@ function build(){
     if(r[1]=="BILLING"&&!r[0])add("T");
     if(!data.hidden.includes(r[0]))list.push(r);
   });
+}
+
+// ---------- Entry view: which columns the selected button shows ----------
+let selParty="ALL",selSub=null;   // selSub null on a party with sub-units = roll-up (avg)
+function viewCols(){
+  const mk=(kind,o)=>Object.assign({kind,editable:kind=="leaf"},o);
+  if(selParty!="ALL"){
+    const p=findParty(selParty);
+    if(p){
+      if(!p.subs.length)return [mk("leaf",{leaf:leavesOf(p)[0],label:p.name})];
+      if(selSub===null)return [mk("roll",{party:p,label:p.name+" · avg"})];
+      const l=leavesOf(p).find(x=>x.label==selSub);
+      if(l)return [mk("leaf",{leaf:l,label:p.name+" · "+selSub})];
+    }
+    selParty="ALL";selSub=null;
+  }
+  return parties.map(p=>p.subs.length?mk("roll",{party:p,label:p.name}):mk("leaf",{leaf:leavesOf(p)[0],label:p.name}));
+}
+function cellIn(k,c,x,ci){
+  const l=c.leaf,v=data[k+"@"+l.id]??"",dv=dbVal(k,l),ph=dv!==null?dv:(k=="mt"?3900:"");
+  return `<td><input type="number" min="0" step="any" id="in-${k}-${ci}" data-k="${esc(k+"@"+l.id)}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(c.label)}: ${esc(k)}">${isPMT(k,x)?`<small class="unit" id="pmt-${k}-${ci}"></small>`:""}</td>`;
+}
+function renderEntry(){
+  const cols=viewCols(),ALL=selParty=="ALL",sel=findParty(selParty);
+  // Row under the note: nothing in the All view; All + sub-units when a party is open
+  document.getElementById("sbtns").innerHTML=ALL
+    ?""
+    :`<button data-pv="ALL" type="button">Back</button>`+
+      (sel&&sel.subs.length
+        ?sel.subs.map(s=>`<button data-ps="${esc(s)}" class="${selSub===s?"on":""}" type="button">${esc(s)}</button>`).join("")
+        :"");
+  const span=1+cols.length+(ALL?1:0);
   const head=`<tr><th><span>Particulars</span>
     <div style="margin-top:6px"><button class="ed" data-party="1" type="button">+ / − Party</button></div>
     <div id="party" class="partybox" hidden>
       <input id="newcl" placeholder="New party name" aria-label="New party name" style="width:170px">
       <button class="ed" data-addcl="1" type="button">Add</button>
-      <select id="rmcl" aria-label="Party to remove">${clients.map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join("")}</select>
+      <select id="rmcl" aria-label="Party to remove">${parties.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join("")}</select>
       <button class="ed" data-rm="1" type="button">Remove</button>
-    </div></th>`+clients.map(c=>`<th>${esc(c)}</th>`).join("")+`<th>TOTAL</th></tr>`;
+    </div></th>`+cols.map(c=>ALL&&c.kind=="roll"
+      ?`<th><button class="hd${selParty==(c.party?c.party.name:c.leaf.party)?" on":""}" data-pv="${esc(c.party?c.party.name:c.leaf.party)}" type="button">${esc(c.label)}</button></th>`
+      :`<th>${esc(c.label)}</th>`).join("")+(ALL?`<th>TOTAL</th>`:"")+`</tr>`;
   const body=list.map(([k,l,f,x])=>{
-    if(!k)return `<tr class="sec"><td colspan="${clients.length+2}">${esc(l)}</td></tr>`;
-    if(k=="add")return `<tr class="addrow"><td colspan="${clients.length+2}"><button data-add="${esc(l)}" type="button">+ Add row</button></td></tr>`;
+    if(!k)return `<tr class="sec"><td colspan="${span}">${esc(l)}</td></tr>`;
+    if(k=="add")return `<tr class="addrow"><td colspan="${span}"><button data-add="${esc(l)}" type="button">+ Add row</button></td></tr>`;
     const label=x
       ?`<input class="name" data-n="${esc(x.id)}" value="${esc(l)}" placeholder="Row name" aria-label="Row name"> <button class="ed" data-del="${esc(x.id)}" title="Delete row" aria-label="Delete row" type="button">×</button>`
       :`<span>${esc((data.names||{})[k]??l)}</span> <button class="ed" data-edit="${k}" title="Rename row" aria-label="Rename row" type="button">✎</button>`+(f||["rk","mt","rr","rate"].includes(k)?"":` <button class="ed" data-del="${k}" title="Delete row" aria-label="Delete row" type="button">×</button>`);
-    return `<tr class="${f?"calc":""}"><td>${label}${isPMT(k,x)?` <small class="unit">₹/MT</small>`:""}</td>`+clients.map((c,i)=>f?`<td id="c-${k}-${i}"></td>`:cell(k,i)).join("")+`<td id="t-${k}"></td></tr>`;
+    const cells=cols.map((c,ci)=>f?`<td id="c-${k}-${ci}"></td>`:c.editable?cellIn(k,c,x,ci):`<td id="v-${k}-${ci}"></td>`).join("");
+    return `<tr class="${f?"calc":""}"><td>${label}${isPMT(k,x)?` <small class="unit">₹/MT</small>`:""}</td>${cells}${ALL?`<td id="t-${k}"></td>`:""}</tr>`;
   }).join("");
   pl.innerHTML=head+body;
 }
 
 // ---------- Calculation ----------
-function vals(i){
+function vals(l){
   const v={xB:0,xP:0,xE:0};
   data.hidden.forEach(k=>v[k]=0);
-  list.forEach(([k,l,f,x])=>{
+  list.forEach(([k,lab,f,x])=>{
     if(!k||k=="add")return;
     if(f)v[k]=f(v);
-    else if(k=="rr")v.rr=inp("rr",i)??v.qty;   // blank RR = target quantity
-    else v[k]=val(k,i);
+    else if(k=="rr")v.rr=inp("rr",l.id)??v.qty;   // blank RR = target quantity
+    else v[k]=val(k,l);
     if(isPMT(k,x))v[k]*=v.rr;                  // ₹/MT rate × RR quantity
     if(x&&x.sec!="T")v["x"+x.sec]+=v[k];
   });
   return v;
 }
-let lastAll=[];
+let L=[],lastBy={},lastRoll={},lastAll=[];
 function calc(){
-  const all=[],total={};
-  clients.forEach((c,i)=>{
-    const v=vals(i);all.push(v);
-    list.forEach(([k,l,f,x])=>{
+  L=leaves();lastBy={};lastRoll={};
+  const total={};
+  lastAll=L.map(l=>{
+    const v=vals(l);lastBy[l.id]=v;
+    list.forEach(([k])=>{if(k&&k!="add")total[k]=(total[k]||0)+(+v[k]||0)});
+    return v;
+  });
+  parties.forEach(p=>{
+    if(!p.subs.length){lastRoll[p.name]=lastBy[p.name];return}
+    const t={};
+    leavesOf(p).forEach(l=>Object.entries(lastBy[l.id]).forEach(([k,x])=>t[k]=(t[k]||0)+(+x||0)));
+    t.mt=t.rk?t.qty/t.rk:0;t.rate=t.rr?t.bill/t.rr:0;
+    lastRoll[p.name]=t;
+  });
+  const cols=viewCols(),ALL=selParty=="ALL";
+  const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
+  cols.forEach((c,ci)=>{
+    const v=c.kind=="leaf"?lastBy[c.leaf.id]:lastRoll[c.party.name];
+    list.forEach(([k,lab,f,x])=>{
       if(!k||k=="add")return;
-      total[k]=(total[k]||0)+(+v[k]||0);
-      if(f){const el=document.getElementById(`c-${k}-${i}`);if(el)el.innerHTML=`<b class="box">${fmt(v[k])}</b>`}
-      if(isPMT(k,x)){const el=document.getElementById(`pmt-${k}-${i}`);if(el)el.textContent="= ₹"+fmt(v[k])}
+      if(f)set(`c-${k}-${ci}`,`<b class="box">${fmt(v[k])}</b>`);
+      else if(c.kind=="roll")set(`v-${k}-${ci}`,rollShow(k,v,x));
+      else if(isPMT(k,x)){const el=document.getElementById(`pmt-${k}-${ci}`);if(el)el.textContent="= ₹"+fmt(v[k])}
     });
-    const rr=document.querySelector(`[data-k="rr-${i}"]`);if(rr)rr.placeholder=fmt(v.qty);
+    if(c.kind=="leaf"){const rr=document.getElementById(`in-rr-${ci}`);if(rr)rr.placeholder=fmt(v.qty)}
   });
   list.forEach(([k])=>{
     if(!k||k=="add")return;
-    const el=document.getElementById("t-"+k);
-    if(el)el.innerHTML=(k=="mt"||k=="rate")?"":`<b class="box">${fmt(total[k])}</b>`;
+    set("t-"+k,(k=="mt"||k=="rate")?"":`<b class="box">${fmt(total[k])}</b>`);
   });
-  lastAll=all;
   const net=(total.profit||0)-(+oh.value||0);
   document.getElementById("net").textContent=`Net profit / (loss) before tax: ₹ ${fmt(net)} · Margin ${total.rev?(net/total.rev*100).toFixed(1):0}%`;
-  dash(all,total,net);
+  dash(net);
 }
+function render(){buildList();renderEntry();calc()}
 
 // ---------- Dashboard ----------
-const actRk=i=>Object.values(data.daily).reduce((s,day)=>s+(+(day[i]||{}).rk||0),0);
-function dash(all,total,net){
+const actRk=id=>Object.values(data.daily).reduce((s,day)=>s+(+(day[id]||{}).rk||0),0);
+const leafRow=(v,id,name)=>({name,tRk:v.rk,aRk:actRk(id),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,bonus:v.bonus,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev});
+const SUMK=["tRk","aRk","tQty","aQty","tBill","aBill","bonus","pen","exp","profit","rev"];
+const sumRows=(rs,name)=>{const t={name};SUMK.forEach(k=>t[k]=rs.reduce((s,r)=>s+r[k],0));return t};
+function dash(net){
   const el=document.getElementById("dash");
   const oc=+oh.value||0;
-  const pc=all.map((v,i)=>({name:clients[i],tRk:v.rk,aRk:actRk(i),tQty:v.qty,aQty:v.rr,tBill:v.qty*v.rate,aBill:v.bill,bonus:v.bonus,pen:v.pen,exp:v.exp,profit:v.profit,rev:v.rev}));
-  const t={};["tRk","aRk","tQty","aQty","tBill","aBill","bonus","pen","exp","profit","rev"].forEach(k=>t[k]=pc.reduce((s,p)=>s+p[k],0));
+  const groups=parties.map(p=>{
+    if(!p.subs.length)return {par:leafRow(lastBy[p.name],p.name,p.name),subs:[]};
+    const subs=leavesOf(p).map(l=>leafRow(lastBy[l.id],l.id,l.label));
+    return {par:sumRows(subs,p.name),subs};
+  });
+  const pc=groups.map(g=>g.par);
+  const t=sumRows(pc,"TOTAL");
   const np=net<0?"Net loss":"Net profit";
 
   const top=kpi("Rakes",pair(t.tRk,t.aRk),"Target / Actual (actual from daily log)")+
@@ -405,7 +516,7 @@ function dash(all,total,net){
     kpi(np+" ₹/MT",pair(null,t.aQty?net/t.aQty:0),"Actual");
 
   const line=(p,label,cls="")=>`<tr class="${cls}"><td>${esc(label)}</td><td>${fmt(p.tRk)}</td><td>${fmt(p.aRk)}</td><td>${fmt(p.tQty)}</td><td>${fmt(p.aQty)}</td><td>${pct(p.aQty,p.tQty)}</td><td>${fmt(p.tBill)}</td><td>${fmt(p.aBill)}</td><td>${fmt(p.bonus)}</td><td>${fmt(p.pen)}</td><td>${fmt(p.exp)}</td><td class="${p.profit<0?"neg":"pos"}">${fmt(p.profit)}</td></tr>`;
-  const partyTable=`<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Target rakes</th><th>Actual rakes</th><th>Target MT</th><th>Actual MT</th><th>MT achv.</th><th>Target ₹</th><th>Actual ₹</th><th>Bonus ₹</th><th>Penalty ₹</th><th>Direct exp ₹</th><th>Client profit ₹</th></tr></thead><tbody>${pc.map(p=>line(p,p.name)).join("")}${line(t,"TOTAL","calc")}</tbody></table></div>`;
+  const partyTable=`<div class="wrap"><table class="ptable"><thead><tr><th>Party / sub-unit</th><th>Target rakes</th><th>Actual rakes</th><th>Target MT</th><th>Actual MT</th><th>MT achv.</th><th>Target ₹</th><th>Actual ₹</th><th>Bonus ₹</th><th>Penalty ₹</th><th>Direct exp ₹</th><th>Client profit ₹</th></tr></thead><tbody>${groups.map(g=>line(g.par,g.par.name,g.subs.length?"grp":"")+g.subs.map(s=>line(s,"· "+s.name,"subrow")).join("")).join("")}${line(t,"TOTAL","calc")}</tbody></table></div>`;
 
   const base=Math.max(1,t.rev,t.pen+t.exp+oc);
   let run=t.rev;
@@ -440,29 +551,30 @@ dayEl.min=iso(1);dayEl.max=iso(days);
 const today=new Date(),todayStr=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
 dayEl.value=todayStr.startsWith(period)?todayStr:iso(1);
 dayEl.onchange=()=>{if(!dayEl.value.startsWith(period))dayEl.value=iso(1);daily()};
-function got(date,i){
-  const e=((data.daily||{})[date]||{})[i]||{};
-  const rk=+e.rk||0,t=lastAll[i]||{rk:0,qty:0};
-  const mt=t.rk?t.qty/t.rk:val("mt",i);
+function got(date,l,t){
+  t=t||{rk:0,qty:0};
+  const e=((data.daily||{})[date]||{})[l.id]||{};
+  const rk=+e.rk||0,mt=t.rk?t.qty/t.rk:val("mt",l);
   const rr=e.rr===undefined||e.rr===""?rk*mt:+e.rr||0;
-  const bill=rr*val("rate",i),bonus=rr*val("bonus",i),pen=+e.pen||0,exp=+e.exp||0;
+  const bill=rr*val("rate",l),bonus=rr*val("bonus",l),pen=+e.pen||0,exp=+e.exp||0;
   return{rk,rr,bill,bonus,pen,exp,profit:bill+bonus-pen-exp};
 }
 function daily(){
   const d=dayEl.value,saved=(data.daily||{})[d]||{};
+  L=leaves();
   document.getElementById("dayin").innerHTML=card("Achieved on "+d.split("-").reverse().join("-"),
     `<div class="wrap"><table class="ptable"><thead><tr><th>Party</th><th>Rakes</th><th>RR quantity (MT)</th><th>Penalty ₹</th><th>Direct expense ₹</th></tr></thead><tbody>`+
-    clients.map((c,i)=>tr([esc(c),...["rk","rr","pen","exp"].map(k=>`<input type="number" min="0" step="any" data-i="${i}" data-f="${k}" aria-label="${esc(c)} ${k}" value="${esc((saved[i]||{})[k]??"")}">`)])).join("")+
+    L.map(l=>tr([esc(disp(l)),...["rk","rr","pen","exp"].map(k=>`<input type="number" min="0" step="any" data-id="${esc(l.id)}" data-f="${k}" aria-label="${esc(disp(l))} ${k}" value="${esc((saved[l.id]||{})[k]??"")}">`)])).join("")+
     `</tbody></table></div>`,"inputcard");
   dayout();
 }
 function dayout(){
   const d=dayEl.value,n=+d.slice(8),frac=n/days,keys=["rk","rr","bill","bonus","pen","exp","profit"];
-  const ach=clients.map(()=>Object.fromEntries(keys.map(k=>[k,0]))),rowsOut=[];
+  const ach=L.map(()=>Object.fromEntries(keys.map(k=>[k,0]))),rowsOut=[];
   const month=lastAll.reduce((s,v)=>s+v.rk,0);let cum=0;
   for(let x=1;x<=days;x++){
     let dayRk=0;
-    clients.forEach((c,i)=>{const g=got(iso(x),i);dayRk+=g.rk;if(x<=n)keys.forEach(k=>ach[i][k]+=g[k])});
+    L.forEach((l,i)=>{const g=got(iso(x),l,lastAll[i]);dayRk+=g.rk;if(x<=n)keys.forEach(k=>ach[i][k]+=g[k])});
     cum+=dayRk;const tgt=month*x/days;
     rowsOut.push(tr([iso(x).split("-").reverse().join("-"),f1(dayRk),x<=n?f1(cum):"–",f1(tgt),x<=n?gap(cum,tgt):"–"]));
   }
@@ -478,8 +590,8 @@ function dayout(){
 
   const metrics=[["Rakes","rk"],["RR quantity (MT)","rr"],["Billing ₹","bill"],["Bonus ₹","bonus"],["Penalty ₹","pen",1],["Direct expense ₹","exp",1],["Client profit ₹","profit"]];
   const things=metrics.map(([name,k,low])=>{const T=sum(lastAll,k),a=sum(ach,k);return tr([name,f1(T),f1(T*frac),f1(a),gap(a,T*frac,low),pct(a,T)])}).join("");
-  const partyRows=clients.map((c,i)=>{const T=lastAll[i].rk,a=ach[i].rk,left=Math.max(0,T-a);return tr([esc(c),f1(T),f1(T*frac),f1(a),gap(a,T*frac),f1(left),days>n?f1(left/(days-n)):"–"])}).join("");
-  const progress=clients.map((c,i)=>{const T=lastAll[i].rk*frac,a=ach[i].rk;return bar(esc(c),0,T?a/T*100:0,a>=T?"var(--green)":"var(--red)",`${f1(a)} / ${f1(T)}`)}).join("");
+  const partyRows=L.map((l,i)=>{const T=lastAll[i].rk,a=ach[i].rk,left=Math.max(0,T-a);return tr([esc(disp(l)),f1(T),f1(T*frac),f1(a),gap(a,T*frac),f1(left),days>n?f1(left/(days-n)):"–"])}).join("");
+  const progress=L.map((l,i)=>{const T=lastAll[i].rk*frac,a=ach[i].rk;return bar(esc(disp(l)),0,T?a/T*100:0,a>=T?"var(--green)":"var(--red)",`${f1(a)} / ${f1(T)}`)}).join("");
 
   document.getElementById("dayout").innerHTML=
     `<div class="grid2">`+
@@ -490,10 +602,10 @@ function dayout(){
     wrapT("Day-wise rakes",["Date","Achieved that day","Total achieved","Target till date","Ahead / behind"],rowsOut.join(""),"");
 }
 document.getElementById("dayin").addEventListener("input",e=>{
-  const s=e.target.dataset,d=dayEl.value;if(s.i===undefined)return;
+  const s=e.target.dataset,d=dayEl.value;if(s.id===undefined)return;
   data.daily=data.daily||{};
   const day=data.daily[d]=data.daily[d]||{};
-  (day[s.i]=day[s.i]||{})[s.f]=e.target.value;
+  (day[s.id]=day[s.id]||{})[s.f]=e.target.value;
   save();dayout();
 });
 
@@ -509,12 +621,22 @@ document.addEventListener("input",e=>{
   else return;
   save();calc();
 });
+// Party buttons (table header and avg row) and sub-unit buttons
+document.getElementById("sbtns").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.pv){selParty=b.dataset.pv;selSub=null;render();return}
+  if(b.dataset.ps){selSub=b.dataset.ps=="__avg"?null:b.dataset.ps;render()}
+});
+pl.addEventListener("click",e=>{
+  const b=e.target.closest("button.hd");if(!b)return;
+  selParty=b.dataset.pv;selSub=null;render();
+},true);
 pl.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   const d=b.dataset;
   if(d.edit){
     const old=b.closest("td").querySelector("span,input");
-    if(old.tagName=="INPUT"){build();calc();return}
+    if(old.tagName=="INPUT"){render();return}
     const f=document.createElement("input");
     f.dataset.e=d.edit;f.value=old.textContent;f.style.width="180px";
     f.onkeydown=ev=>{if(ev.key=="Enter")b.click()};
@@ -523,31 +645,28 @@ pl.addEventListener("click",e=>{
   if(d.party){const p=document.getElementById("party");p.hidden=!p.hidden;return}
   if(d.addcl){
     const n=document.getElementById("newcl").value.replace(/[<>&"]/g,"").trim();
-    if(!n)return;
-    clients.push(n);data.cl=[...clients];save();build();calc();return;
+    if(!n||findParty(n))return;
+    parties.push({name:n,subs:[]});data.parties=parties;save();render();return;
   }
   if(d.rm){
-    if(clients.length<2||!confirmDel(b))return;
-    const n=+document.getElementById("rmcl").value,next={};
-    Object.keys(data).forEach(key=>{
-      const m=key.match(/^(.*)-(\d+)$/);
-      if(!m){next[key]=data[key];return}
-      if(+m[2]!=n)next[m[1]+"-"+(+m[2]>n?+m[2]-1:+m[2])]=data[key];
-    });
-    Object.values(next.daily||{}).forEach(day=>{
-      const s={};Object.keys(day).forEach(j=>{if(+j!=n)s[+j>n?+j-1:j]=day[j]});
-      Object.keys(day).forEach(j=>delete day[j]);Object.assign(day,s);
-    });
-    clients.splice(n,1);next.cl=[...clients];data=next;save();build();calc();return;
+    if(parties.length<2||!confirmDel(b))return;
+    const idx=+document.getElementById("rmcl").value,p=parties[idx];
+    if(!p)return;
+    const ids=leavesOf(p).map(l=>l.id);
+    Object.keys(data).forEach(key=>{const at=key.lastIndexOf("@");if(at>0&&ids.includes(key.slice(at+1)))delete data[key]});
+    Object.values(data.daily).forEach(day=>ids.forEach(id=>delete day[id]));
+    parties.splice(idx,1);data.parties=parties;
+    if(selParty==p.name){selParty="ALL";selSub=null}
+    save();render();return;
   }
-  if(d.add){data.extra.push({id:"c"+Date.now(),sec:d.add,name:""});save();build();calc();return}
+  if(d.add){data.extra.push({id:"c"+Date.now(),sec:d.add,name:""});save();render();return}
   if(d.del){
     if(!confirmDel(b))return;
     if(data.extra.some(x=>x.id==d.del)){
       data.extra=data.extra.filter(x=>x.id!=d.del);
-      clients.forEach((c,i)=>delete data[d.del+"-"+i]);
+      leaves().forEach(l=>delete data[d.del+"@"+l.id]);
     }else data.hidden=[...data.hidden,d.del];
-    save();build();calc();return;
+    save();render();return;
   }
 });
 // Data entry and Daily progress are locked behind a password (unlocked for this browser session)
@@ -567,7 +686,7 @@ document.querySelector(".tabbar").addEventListener("click",e=>{
   ["entry","dash","daily"].forEach(x=>document.getElementById(x).hidden=x!=id);
   document.querySelectorAll(".tabbar button[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
 });
-document.getElementById("restore").onclick=()=>{data.hidden=[];save();build();calc()};
+document.getElementById("restore").onclick=()=>{data.hidden=[];save();render()};
 document.getElementById("reload").onclick=loadTargets;
 document.getElementById("save").onclick=saveTargets;
 document.getElementById("csv").onclick=()=>{
@@ -612,14 +731,14 @@ document.title="AMM Projected P&L "+monthName;
 per.onchange=()=>{
   const m=per.value;if(!m||m==period)return;
   try{
-    if(!localStorage.getItem(keyFor(m)))localStorage.setItem(keyFor(m),JSON.stringify({cl:data.cl,extra:data.extra,names:data.names,hidden:data.hidden,pmt:1,bonusRate:1}));
+    if(!localStorage.getItem(keyFor(m)))localStorage.setItem(keyFor(m),JSON.stringify({parties,extra:data.extra,names:data.names,hidden:data.hidden,v:2}));
     localStorage.setItem("amm-period",m);location.reload();
   }catch(e){per.value=period}
 };
 
 // ---------- Start ----------
 oh.value=data.oh??"";
-build();calc();
+render();
 loadTargets();
 </script>
 </body>
