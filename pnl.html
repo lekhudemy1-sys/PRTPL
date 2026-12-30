@@ -620,7 +620,7 @@ const iso=d=>`${period}-${String(d).padStart(2,"0")}`;
 const DEF_SUBS={
   "BALCO":["CPP","IPP","EAC"],
   "HZL":["SECL","CCL","MCL"],
-  "Jhabua Power":["SECL","MCL","NCL","CCL"],
+  "Jhabua Power":["SECL","NCL","CCL","IB","CKP"],
   "Gujarat Power":["TPHS-SECL","GETS-SECL","TPHS-WCL","GETS-WCL"],
   "NALCO":["IB","CKP","Talcher","SCPM (Talcher)"]
 };
@@ -672,11 +672,10 @@ function subFor(party,area,plant,source){
   let a=key(area);const p=key(plant);
   if(party=="BALCO")return ["CPP","IPP","EAC"].includes(a)?a:null;
   if(party=="HZL")return ["SECL","CCL","MCL"].includes(a)?a:null;
-  if(party=="Jhabua Power"){   // PJPB: IB and CKP belong to MCL (same rule as the summary)
+  if(party=="Jhabua Power"){   // PJPB: IB and CKP are their own units; the area column decides, else the source column
     const x=key(source);
-    if(a=="IB"||a=="CKP")a="MCL";
-    else if(!["SECL","MCL","NCL","CCL"].includes(a)&&["IB","CKP"].includes(x))a="MCL";
-    return ["SECL","MCL","NCL","CCL"].includes(a)?a:null;
+    if(!["SECL","NCL","CCL","IB","CKP"].includes(a)&&["IB","CKP"].includes(x))a=x;
+    return ["SECL","NCL","CCL","IB","CKP"].includes(a)?a:null;
   }
   if(party=="Gujarat Power")return ["TPHS","GETS"].includes(p)&&["SECL","WCL"].includes(a)?p+"-"+a:null;
   if(party=="NALCO"){if(a=="TALCHER")return "Talcher";if(a=="IB")return "IB";if(a=="CKP")return "CKP";return null}
@@ -720,7 +719,6 @@ async function loadActuals(){
   ACT={day:{},mon:{}};
   let unmatched=0;const MISS={};const miss=t=>{unmatched++;MISS[t]=(MISS[t]||0)+1};
   const leafOf=(party,sub)=>sub?party+SEP+sub:party;
-  const standalone=(party)=>!!findParty(party)&&!findParty(party).subs.length;
 
   // Rakes and RR quantity: one row per rake, counted on its date and sub-unit
   bal.forEach(r=>{const s=subFor("BALCO",r.unit);if(!s){miss("mis_rake_log unit '"+r.unit+"'");return}bump(leafOf("BALCO",s),r.rake_date,1,+r.rr_weight||0,0)});
@@ -837,6 +835,7 @@ async function loadAll(){
     ent.forEach(r=>{if(r.value!==null)S.entry[r.field+"@"+r.unit_key]=+r.value});
     S.daily={};
     dly.forEach(r=>{if(r.value===null)return;const dd=(S.daily[r.day]=S.daily[r.day]||{});(dd[r.unit_key]=dd[r.unit_key]||{})[r.field]=+r.value});
+    S.layout.parties=S.layout.parties.map(p=>p.name=="Jhabua Power"?{name:p.name,subs:DEF_SUBS["Jhabua Power"].slice()}:p);
     parties=S.layout.parties;
     oh.value=S.oh;
     loaded=true;
